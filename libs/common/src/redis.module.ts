@@ -21,7 +21,6 @@ export const REDIS = Symbol('REDIS');
         const client = new Redis(url, {
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
-          lazyConnect: true,
         });
         const logger = new Logger('RedisModule');
         client.on('error', (err) => {

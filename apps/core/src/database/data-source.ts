@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
 import { ServiceCategory } from '../categories/entities/service-category.entity.js';
 import { Offer } from '../offers/entities/offer.entity.js';
@@ -9,6 +10,10 @@ import { AdminNote } from '../reviews/entities/admin-note.entity.js';
 import { Review } from '../reviews/entities/review.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { InitCore1764200000000 } from './migrations/1764200000000-InitCore.js';
+
+if (existsSync('.env')) {
+  process.loadEnvFile('.env');
+}
 
 export const coreDataSource = new DataSource({
   type: 'postgres',
@@ -29,5 +34,3 @@ export const coreDataSource = new DataSource({
   synchronize: false,
   migrationsRun: false,
 });
-
-export default coreDataSource;
