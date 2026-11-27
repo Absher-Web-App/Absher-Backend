@@ -1,0 +1,40 @@
+import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import compression from 'compression';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { HttpErrorFilter } from './http-error.filter.js';
+import { TimingInterceptor } from './timing.interceptor.js';
+import { validationExceptionFactory } from './validation-exception.factory.js';
+
+export interface ConfigureAppOptions {
+  excludePrefix?: string[];
+  corsOrigins?: string[];
+}
+
+export function configureApp(
+  app: INestApplication,
+  options: ConfigureAppOptions = {},
+): INestApplication {
+  app.setGlobalPrefix('v1', { exclude: options.excludePrefix ?? [] });
+  app.use(helmet());
+  app.use(compression());
+  app.use(cookieParser());
+  app.enableCors({
+    origin: options.corsOrigins?.length
+      ? options.corsOrigins
+      : ['http://localhost:5173', 'http://localhost:3000'],
+    credentials: true,
+  });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      exceptionFactory: validationExceptionFactory,
+    }),
+  );
+  app.useGlobalFilters(new HttpErrorFilter());
+  app.useGlobalInterceptors(new TimingInterceptor());
+  app.enableShutdownHooks();
+  return app;
+}

@@ -1,0 +1,47 @@
+import { HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
+import { Test } from '@nestjs/testing';
+import { REDIS } from '@absher/common';
+import { HealthController } from './health.controller.js';
+
+describe('HealthController', () => {
+  let controller: HealthController;
+  const mockDb = { pingCheck: vi.fn() };
+  const mockRedis = { ping: vi.fn() };
+  const mockHealthCheckService = {
+    check: vi.fn(async (indicators: Array<() => Promise<unknown>>) => {
+      const results = await Promise.all(indicators.map((fn) => fn()));
+      return { status: 'ok', details: results };
+    }),
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const moduleRef = await Test.createTestingModule({
+      controllers: [HealthController],
+      providers: [
+        { provide: HealthCheckService, useValue: mockHealthCheckService },
+        { provide: TypeOrmHealthIndicator, useValue: mockDb },
+        { provide: REDIS, useValue: mockRedis },
+      ],
+    }).compile();
+
+    controller = moduleRef.get(HealthController);
+  });
+
+  it('returns { status: "ok" } on /live without touching DB or Redis', () => {
+    expect(controller.getLive()).toEqual({ status: 'ok' });
+    expect(mockDb.pingCheck).not.toHaveBeenCalled();
+    expect(mockRedis.ping).not.toHaveBeenCalled();
+  });
+
+  it('checks Postgres and Redis on /health readiness probe', async () => {
+    mockDb.pingCheck.mockResolvedValue({ database: { status: 'up' } });
+    mockRedis.ping.mockResolvedValue('PONG');
+
+    const result = await controller.getReady();
+
+    expect(mockDb.pingCheck).toHaveBeenCalledWith('database');
+    expect(mockRedis.ping).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe('ok');
+  });
+});
