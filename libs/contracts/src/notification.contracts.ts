@@ -7,8 +7,9 @@ export type NotificationEventType =
   | 'provider.verification_updated';
 
 export interface NotificationJob {
-  eventId: string; // jobId = `notify-${eventId}`
+  eventId: string; // jobId = `notify-${eventId}` and UNIQUE(event_id) in notifications_db
   type: NotificationEventType;
+  recipientUserId: string;
   recipientEmail: string;
   recipientName: string;
   postId?: string;

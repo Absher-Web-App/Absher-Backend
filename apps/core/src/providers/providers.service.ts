@@ -31,13 +31,29 @@ export class ProvidersService {
     private readonly profilesRepo: Repository<ProviderProfile>,
   ) {}
 
+  async findByUserId(userId: string): Promise<ProviderProfile | null> {
+    void this.profilesRepo;
+    void userId;
+    throw new NotImplementedException(
+      'TODO(BE-2): ProvidersService.findByUserId',
+    );
+  }
+
+  async findByUserIds(
+    userIds: string[],
+  ): Promise<Map<string, ProviderProfile>> {
+    void userIds;
+    throw new NotImplementedException(
+      'TODO(BE-2): ProvidersService.findByUserIds',
+    );
+  }
+
   async updateStats(
     manager: EntityManager,
     providerId: string,
     avgRating: number,
     completedJobsCount: number,
   ): Promise<void> {
-    void this.profilesRepo;
     void manager;
     void providerId;
     void avgRating;

@@ -1,6 +1,6 @@
 import { Injectable, NotImplementedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 import type { AdminStatus, ModerationItemResponse } from '@absher/contracts';
 import { Offer } from './entities/offer.entity.js';
 import { PostCancellation } from './entities/post-cancellation.entity.js';
@@ -14,12 +14,23 @@ export class OffersService {
     private readonly cancellationsRepo: Repository<PostCancellation>,
   ) {}
 
+  async findAcceptedOfferByPostId(
+    postId: string,
+    manager?: EntityManager,
+  ): Promise<Offer | null> {
+    void this.offersRepo;
+    void postId;
+    void manager;
+    throw new NotImplementedException(
+      'TODO(BE-3): OffersService.findAcceptedOfferByPostId',
+    );
+  }
+
   async listCancellationsForAdmin(filter: {
     adminStatus?: AdminStatus;
     page: number;
     limit: number;
   }): Promise<{ items: ModerationItemResponse[]; total: number }> {
-    void this.offersRepo;
     void this.cancellationsRepo;
     void filter;
     throw new NotImplementedException(

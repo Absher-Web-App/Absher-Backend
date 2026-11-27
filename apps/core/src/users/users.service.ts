@@ -41,8 +41,13 @@ export class UsersService {
     private readonly usersRepo: Repository<User>,
   ) {}
 
-  async setSuspension(userId: string, isSuspended: boolean): Promise<User> {
+  async findById(userId: string): Promise<User | null> {
     void this.usersRepo;
+    void userId;
+    throw new NotImplementedException('TODO(BE-2): UsersService.findById');
+  }
+
+  async setSuspension(userId: string, isSuspended: boolean): Promise<User> {
     void userId;
     void isSuspended;
     throw new NotImplementedException('TODO(BE-2): UsersService.setSuspension');

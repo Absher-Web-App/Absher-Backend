@@ -72,12 +72,21 @@ export class PostsService {
     private readonly postsRepo: Repository<JobPost>,
   ) {}
 
+  async findById(
+    postId: string,
+    manager?: EntityManager,
+  ): Promise<JobPost | null> {
+    void this.postsRepo;
+    void postId;
+    void manager;
+    throw new NotImplementedException('TODO(BE-2): PostsService.findById');
+  }
+
   async markAssigned(
     manager: EntityManager,
     postId: string,
     providerId: string,
   ): Promise<JobPost> {
-    void this.postsRepo;
     void manager;
     void postId;
     void providerId;
