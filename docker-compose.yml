@@ -1,0 +1,203 @@
+services:
+  # ---------------------------------------------------------------------------
+  # Local Backing Infrastructure (Fast dev: `docker compose up -d postgres redis mailpit`)
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:17-alpine
+    container_name: absher-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-absher}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-absher_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-core_db}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-dbs.sql:/docker-entrypoint-initdb.d/01-init-dbs.sql:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U "${POSTGRES_USER:-absher}" -d "${POSTGRES_DB:-core_db}"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    container_name: absher-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+  mailpit:
+    image: axllent/mailpit:v1.24
+    container_name: absher-mailpit
+    restart: unless-stopped
+    ports:
+      - '${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+  # ---------------------------------------------------------------------------
+  # 3 Isolated NestJS Microservices (Shared Multi-Stage Image)
+  # ---------------------------------------------------------------------------
+  core:
+    image: absher-backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: absher-core
+    restart: unless-stopped
+    command: ['node', 'dist/apps/core/main.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Local Docker Compose uses development so local Postgres (no SSL) & HTTP cookies work;
+      # Dockerfile defaults to NODE_ENV=production for real deployments.
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/core_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-32-char-random-secret-key}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:8080}
+      UPLOAD_DIR: /app/uploads/verifications
+      PAYMENTS_SERVICE_URL: http://payments:3002
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-replace-with-a-32-char-internal-api-key}
+      PLATFORM_FEE_PERCENT: ${PLATFORM_FEE_PERCENT:-10}
+    volumes:
+      # Private storage for Provider ID verification photos — NEVER mounted in Nginx
+      - uploads_data:/app/uploads
+    ports:
+      - '${CORE_PORT:-3001}:3001'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null http://127.0.0.1:3001/v1/health/live || exit 1',
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  payments:
+    image: absher-backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: absher-payments
+    restart: unless-stopped
+    command: ['node', 'dist/apps/payments/main.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3002
+      PAYMENTS_PORT: 3002
+      PAYMENTS_DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/payments_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-32-char-random-secret-key}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:8080}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-replace-with-a-32-char-internal-api-key}
+      PLATFORM_FEE_PERCENT: ${PLATFORM_FEE_PERCENT:-10}
+    healthcheck:
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 3002 || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  notifications:
+    image: absher-backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: absher-notifications
+    restart: unless-stopped
+    command: ['node', 'dist/apps/notifications/main.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3003
+      NOTIFICATIONS_PORT: 3003
+      NOTIFICATIONS_DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/notifications_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-32-char-random-secret-key}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:8080}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@absher.sa}
+    healthcheck:
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 3003 || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # Nginx API Gateway (Single External Entry Point: http://localhost:8080/v1)
+  # ---------------------------------------------------------------------------
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: absher-nginx
+    restart: unless-stopped
+    depends_on:
+      core:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+      notifications:
+        condition: service_healthy
+    ports:
+      - '${GATEWAY_PORT:-8080}:80'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null http://127.0.0.1/v1/health/live || exit 1',
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:
