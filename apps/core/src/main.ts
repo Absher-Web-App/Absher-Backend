@@ -21,7 +21,7 @@ async function bootstrap(): Promise<void> {
     .setDescription('Absher (أبشر) Reverse-Marketplace Core Service')
     .setVersion('1.0.0')
     .addBearerAuth()
-    .addCookieAuth('absher_refresh_token')
+    .addCookieAuth('absher_refresh_token', undefined, 'RefreshCookieAuth')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

@@ -1,4 +1,5 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { UpdateUserRequest } from './update-user.dto.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import type { UserRole } from '@absher/common';
@@ -42,15 +43,37 @@ export class UsersService {
   ) {}
 
   async findById(userId: string): Promise<User | null> {
-    void this.usersRepo;
-    void userId;
-    throw new NotImplementedException('TODO(BE-2): UsersService.findById');
+    return this.usersRepo.findOneBy({ id: userId });
+  }
+
+  async getMe(userId: string): Promise<User> {
+    const user = await this.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+
+  async updateMe(userId: string, dto: UpdateUserRequest): Promise<User> {
+    const fields: UpdateUserRequest = {};
+    if (dto.fullName !== undefined) fields.fullName = dto.fullName;
+    if (dto.city !== undefined) fields.city = dto.city;
+    if (dto.avatarUrl !== undefined) fields.avatarUrl = dto.avatarUrl;
+    if (Object.keys(fields).length) await this.usersRepo.update(userId, fields);
+    return this.getMe(userId);
   }
 
   async setSuspension(userId: string, isSuspended: boolean): Promise<User> {
-    void userId;
-    void isSuspended;
-    throw new NotImplementedException('TODO(BE-2): UsersService.setSuspension');
+    const result = await this.usersRepo.update(
+      { id: userId },
+      isSuspended
+        ? {
+            isSuspended: true,
+            refreshTokenHash: null,
+            refreshTokenExpiresAt: null,
+          }
+        : { isSuspended: false },
+    );
+    if (!result.affected) throw new NotFoundException('User not found');
+    return this.getMe(userId);
   }
 
   async listUsersForAdmin(filter: {
@@ -60,15 +83,90 @@ export class UsersService {
     page: number;
     limit: number;
   }): Promise<PaginatedAdminUsersResponse> {
-    void filter;
-    throw new NotImplementedException(
-      'TODO(BE-2): UsersService.listUsersForAdmin',
-    );
+    const query = this.usersRepo
+      .createQueryBuilder('account')
+      .leftJoin('provider_profiles', 'profile', 'profile.user_id = account.id')
+      .addSelect('profile.verification_status', 'profile_verification_status')
+      .addSelect('profile.avg_rating', 'profile_avg_rating')
+      .addSelect('profile.completed_jobs_count', 'profile_completed_jobs_count')
+      .where('account.role IN (:...roles)', { roles: ['client', 'provider'] });
+    if (filter.role && filter.role !== 'all') {
+      query.andWhere('account.role = :role', { role: filter.role });
+    }
+    if (filter.isSuspended !== undefined) {
+      query.andWhere('account.is_suspended = :isSuspended', {
+        isSuspended: filter.isSuspended,
+      });
+    }
+    if (filter.search) {
+      query.andWhere(
+        '(account.full_name ILIKE :search OR account.email ILIKE :search OR account.phone ILIKE :search)',
+        {
+          search: `%${filter.search}%`,
+        },
+      );
+    }
+    const total = await query.clone().getCount();
+    const { entities, raw } = await query
+      .orderBy('account.created_at', 'DESC')
+      .addOrderBy('account.id', 'DESC')
+      .offset((filter.page - 1) * filter.limit)
+      .limit(filter.limit)
+      .getRawAndEntities<{
+        profile_verification_status: VerificationStatus | null;
+        profile_avg_rating: string | null;
+        profile_completed_jobs_count: number | null;
+      }>();
+    const data = entities.map((user, index): AdminUserItemResponse => ({
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      city: user.city,
+      avatarUrl: user.avatarUrl,
+      isSuspended: user.isSuspended,
+      verificationStatus: raw[index].profile_verification_status ?? null,
+      avgRating:
+        raw[index].profile_avg_rating === null
+          ? null
+          : Number(raw[index].profile_avg_rating),
+      completedJobsCount: raw[index].profile_completed_jobs_count ?? null,
+      createdAt: user.createdAt.toISOString(),
+    }));
+    return { data, total, page: filter.page, limit: filter.limit };
   }
 
   async getUserOverviewCounts(): Promise<UserOverviewCounts> {
-    throw new NotImplementedException(
-      'TODO(BE-2): UsersService.getUserOverviewCounts',
-    );
+    const counts = await this.usersRepo
+      .createQueryBuilder('account')
+      .select(
+        "COUNT(*) FILTER (WHERE account.role IN ('client', 'provider'))",
+        'totalUsers',
+      )
+      .addSelect(
+        "COUNT(*) FILTER (WHERE account.role = 'client')",
+        'clientsCount',
+      )
+      .addSelect(
+        "COUNT(*) FILTER (WHERE account.role = 'provider')",
+        'providersCount',
+      )
+      .addSelect(
+        "COUNT(*) FILTER (WHERE account.role = 'provider' AND account.is_suspended = true)",
+        'suspendedProvidersCount',
+      )
+      .getRawOne<{
+        totalUsers: string;
+        clientsCount: string;
+        providersCount: string;
+        suspendedProvidersCount: string;
+      }>();
+    return {
+      totalUsers: Number(counts!.totalUsers),
+      clientsCount: Number(counts!.clientsCount),
+      providersCount: Number(counts!.providersCount),
+      suspendedProvidersCount: Number(counts!.suspendedProvidersCount),
+    };
   }
 }

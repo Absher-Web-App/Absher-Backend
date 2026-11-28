@@ -44,18 +44,40 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## Database migrations
+
+Run each service's migrations once before starting that service against its database. Set the database URLs in the environment or in `.env` as shown in `.env.example`:
+
+```bash
+npm run migration:run:core
+npm run migration:run:notifications
+```
+
+The core migration creates the notification outbox used for reliable departure events. The notifications migration creates the inbox table in its separate database. Deployments need to run both migrations before starting the updated services.
+
+The current Docker runtime image contains the compiled core migration but not the notifications migration. Until the image build is updated, run the notifications migration from the repository against the target database as shown above; Compose does not run migrations automatically.
+
 ## Run tests
 
 ```bash
 # unit tests
 $ npm run test
 
-# e2e tests
-$ npm run test:e2e
-
 # test coverage
 $ npm run test:cov
 ```
+
+The core and notifications E2E tests use dedicated local services by default; they do not inherit the application's database, Redis, or SMTP connection values from `.env`. Start PostgreSQL on `127.0.0.1:15432` with user `postgres`, password `be2_local_test`, and two empty databases named `absher_be2_test` and `absher_be2_notifications_test`. Start Redis on `127.0.0.1:16379` and Mailpit on SMTP port `11025` and HTTP port `18025`. These must be disposable test services, not shared development or production instances.
+
+Run migrations against the two test databases, then run the suites:
+
+```bash
+DATABASE_URL=postgresql://postgres:be2_local_test@127.0.0.1:15432/absher_be2_test npm run migration:run:core
+NOTIFICATIONS_DATABASE_URL=postgresql://postgres:be2_local_test@127.0.0.1:15432/absher_be2_notifications_test npm run migration:run:notifications
+npm run test:e2e -- apps/core/test/app.e2e-spec.ts apps/notifications/test/app.e2e-spec.ts
+```
+
+To use different isolated services, set `TEST_DATABASE_URL`, `TEST_NOTIFICATIONS_DATABASE_URL`, `TEST_REDIS_URL`, `TEST_SMTP_HOST`, `TEST_SMTP_PORT`, and `TEST_MAILPIT_URL` before running the tests. The Mailpit HTTP address must correspond to the configured SMTP server.
 
 ## Deployment
 

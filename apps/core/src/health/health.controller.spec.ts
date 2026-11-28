@@ -1,4 +1,8 @@
-import { HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
+import {
+  HealthCheckService,
+  HealthIndicatorService,
+  TypeOrmHealthIndicator,
+} from '@nestjs/terminus';
 import { Test } from '@nestjs/testing';
 import { REDIS } from '@absher/common';
 import { HealthController } from './health.controller.js';
@@ -21,6 +25,7 @@ describe('HealthController', () => {
       providers: [
         { provide: HealthCheckService, useValue: mockHealthCheckService },
         { provide: TypeOrmHealthIndicator, useValue: mockDb },
+        HealthIndicatorService,
         { provide: REDIS, useValue: mockRedis },
       ],
     }).compile();

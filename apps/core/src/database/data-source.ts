@@ -10,6 +10,7 @@ import { AdminNote } from '../reviews/entities/admin-note.entity.js';
 import { Review } from '../reviews/entities/review.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { InitCore1764200000000 } from './migrations/1764200000000-InitCore.js';
+import { CreateNotificationOutbox1764200000002 } from './migrations/1764200000002-CreateNotificationOutbox.js';
 
 if (existsSync('.env')) {
   process.loadEnvFile('.env');
@@ -30,7 +31,7 @@ export const coreDataSource = new DataSource({
     Review,
     AdminNote,
   ],
-  migrations: [InitCore1764200000000],
+  migrations: [InitCore1764200000000, CreateNotificationOutbox1764200000002],
   synchronize: false,
   migrationsRun: false,
 });
