@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { type Job, UnrecoverableError } from 'bullmq';
@@ -26,6 +27,15 @@ describe('calculateSettlementAmounts', () => {
     expect(sum).toBeCloseTo(15.01, 2);
   });
 
+  it('conserves 1 minor unit on split_50_50 (0.01 -> 0.00 provider + 0.01 client)', () => {
+    expect(calculateSettlementAmounts('0.01', 'split_50_50', 10)).toEqual({
+      status: 'split_50_50',
+      providerPayoutAmount: '0.00',
+      clientRefundAmount: '0.01',
+      platformFeeAmount: '0.00',
+    });
+  });
+
   it('computes release with PLATFORM_FEE_PERCENT and exact integer rounding', () => {
     expect(calculateSettlementAmounts('65.50', 'release', 10)).toEqual({
       status: 'released',
@@ -41,6 +51,20 @@ describe('calculateSettlementAmounts', () => {
       clientRefundAmount: '0.00',
       platformFeeAmount: '1.51',
     });
+
+    expect(calculateSettlementAmounts('50.00', 'release', 0)).toEqual({
+      status: 'released',
+      providerPayoutAmount: '50.00',
+      clientRefundAmount: '0.00',
+      platformFeeAmount: '0.00',
+    });
+
+    expect(calculateSettlementAmounts('50.00', 'release', 100)).toEqual({
+      status: 'released',
+      providerPayoutAmount: '0.00',
+      clientRefundAmount: '0.00',
+      platformFeeAmount: '50.00',
+    });
   });
 
   it('computes refund_full with 100% client refund and zero fee', () => {
@@ -52,7 +76,16 @@ describe('calculateSettlementAmounts', () => {
     });
   });
 
-  it('throws a descriptive Error on unknown settlement action', () => {
+  it('rejects invalid totalAmount or unknown settlement action', () => {
+    expect(() => calculateSettlementAmounts('0', 'release', 10)).toThrow(
+      'Invalid payment totalAmount: 0',
+    );
+    expect(() => calculateSettlementAmounts('-5.00', 'release', 10)).toThrow(
+      'Invalid payment totalAmount: -5.00',
+    );
+    expect(() => calculateSettlementAmounts('abc', 'release', 10)).toThrow(
+      'Invalid payment totalAmount: abc',
+    );
     expect(() =>
       calculateSettlementAmounts('80.00', 'invalid' as never, 10),
     ).toThrow('Unknown settlement action: invalid');
@@ -154,8 +187,10 @@ describe('PaymentsService.settlePayment & SettlementsProcessor', () => {
     expect(mockRepo.save).not.toHaveBeenCalled();
   });
 
-  it('SettlementsProcessor re-throws errors so BullMQ retries or routes to DLQ', async () => {
-    mockRepo.findOne.mockRejectedValue(new Error('transient DB glitch'));
+  it('SettlementsProcessor re-throws transient and UnrecoverableError and logs DLQ failures', async () => {
+    const errorSpy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
 
     const job = {
       id: 'settle-44444444-4444-4444-8444-444444444444',
@@ -168,9 +203,30 @@ describe('PaymentsService.settlePayment & SettlementsProcessor', () => {
       },
     } as Job<SettlePaymentJob>;
 
+    mockRepo.findOne.mockRejectedValueOnce(new Error('transient DB glitch'));
     await expect(processor.process(job)).rejects.toThrow('transient DB glitch');
-    expect(() =>
-      processor.onFailed(job, new UnrecoverableError('poison')),
-    ).not.toThrow();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('failed on attempt 1: transient DB glitch'),
+    );
+
+    mockRepo.findOne.mockResolvedValueOnce(null);
+    await expect(processor.process(job)).rejects.toThrow(UnrecoverableError);
+
+    errorSpy.mockClear();
+    processor.onFailed(job, new UnrecoverableError('poison'));
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('DLQ: settlement job'),
+    );
+
+    errorSpy.mockClear();
+    processor.onFailed(
+      { ...job, attemptsMade: 3 } as Job<SettlePaymentJob>,
+      new Error('exhausted'),
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('DLQ: settlement job'),
+    );
+
+    errorSpy.mockRestore();
   });
 });

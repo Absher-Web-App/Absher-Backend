@@ -4,9 +4,10 @@ import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { UnrecoverableError } from 'bullmq';
+import type { Redis } from 'ioredis';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { configureApp, type JwtPayload } from '@absher/common';
+import { configureApp, type JwtPayload, REDIS } from '@absher/common';
 import { PaymentsModule } from '../src/payments.module.js';
 import { PaymentsService } from '../src/payments.service.js';
 
@@ -25,8 +26,26 @@ describe('Payments Service (e2e)', () => {
   let app: INestApplication<Server>;
   let dataSource: DataSource;
   let paymentsService: PaymentsService;
+  let redis: Redis;
   let internalApiKey: string;
   let jwtService: JwtService;
+
+  const clearThrottleKeys = async (): Promise<void> => {
+    let cursor = '0';
+    do {
+      const [nextCursor, keys] = await redis.scan(
+        cursor,
+        'MATCH',
+        'throttle:*',
+        'COUNT',
+        100,
+      );
+      cursor = nextCursor;
+      if (keys.length > 0) {
+        await redis.del(...keys);
+      }
+    } while (cursor !== '0');
+  };
 
   const clientId = '11111111-1111-4111-8111-111111111111';
   const otherClientId = '99999999-9999-4999-8999-999999999999';
@@ -61,15 +80,18 @@ describe('Payments Service (e2e)', () => {
 
     dataSource = app.get(DataSource);
     paymentsService = app.get(PaymentsService);
+    redis = app.get<Redis>(REDIS);
     internalApiKey = process.env.INTERNAL_API_KEY ?? '';
     jwtService = new JwtService({ secret: process.env.JWT_SECRET });
   });
 
   beforeEach(async () => {
     await dataSource.query('TRUNCATE TABLE payments RESTART IDENTITY CASCADE');
+    await clearThrottleKeys();
   });
 
   afterAll(async () => {
+    await clearThrottleKeys();
     await app.close();
   });
 
@@ -163,7 +185,27 @@ describe('Payments Service (e2e)', () => {
     expect(rows[0]?.count).toBe('1');
   });
 
-  it('POST /internal/payments/hold returns 409 on conflicting offerId or mismatched replay payload', async () => {
+  it('POST /internal/payments/hold validates fields, forbids extra keys, and rejects oversized totalAmount with 400', async () => {
+    const key = `hold-${basePayload.offerId}`;
+
+    const overflowRes = await request(app.getHttpServer())
+      .post('/internal/payments/hold')
+      .set('x-internal-api-key', internalApiKey)
+      .set('Idempotency-Key', key)
+      .send({ ...basePayload, totalAmount: 1e10 })
+      .expect(400);
+    expect(overflowRes.body.error.code).toBe('VALIDATION_FAILED');
+
+    const extraFieldRes = await request(app.getHttpServer())
+      .post('/internal/payments/hold')
+      .set('x-internal-api-key', internalApiKey)
+      .set('Idempotency-Key', key)
+      .send({ ...basePayload, status: 'released' })
+      .expect(400);
+    expect(extraFieldRes.body.error.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('POST /internal/payments/hold returns 409 CONFLICT on conflicting offerId or any mismatched replay field', async () => {
     const key = `hold-${basePayload.offerId}`;
 
     await request(app.getHttpServer())
@@ -173,19 +215,29 @@ describe('Payments Service (e2e)', () => {
       .send(basePayload)
       .expect(201);
 
-    await request(app.getHttpServer())
+    const diffKeyRes = await request(app.getHttpServer())
       .post('/internal/payments/hold')
       .set('x-internal-api-key', internalApiKey)
       .set('Idempotency-Key', `${key}-different`)
       .send(basePayload)
       .expect(409);
+    expect(diffKeyRes.body.error.code).toBe('CONFLICT');
 
-    await request(app.getHttpServer())
-      .post('/internal/payments/hold')
-      .set('x-internal-api-key', internalApiKey)
-      .set('Idempotency-Key', key)
-      .send({ ...basePayload, totalAmount: 99 })
-      .expect(409);
+    for (const override of [
+      { totalAmount: 99 },
+      { postId: '22222222-2222-4222-8222-222222222299' },
+      { clientId: otherClientId },
+      { providerId: otherProviderId },
+      { offerId: '44444444-4444-4444-8444-444444444499' },
+    ]) {
+      const mismatchRes = await request(app.getHttpServer())
+        .post('/internal/payments/hold')
+        .set('x-internal-api-key', internalApiKey)
+        .set('Idempotency-Key', key)
+        .send({ ...basePayload, ...override })
+        .expect(409);
+      expect(mismatchRes.body.error.code).toBe('CONFLICT');
+    }
   });
 
   it('POST /internal/payments/hold handles concurrent duplicate requests cleanly without 500s', async () => {
@@ -213,18 +265,32 @@ describe('Payments Service (e2e)', () => {
     expect(rows[0]?.count).toBe('1');
   });
 
-  it('GET /v1/payments/mine enforces JWT (401), client role (403), and Query DTO validation (400)', async () => {
-    await request(app.getHttpServer()).get('/v1/payments/mine').expect(401);
+  it('GET /v1/payments/mine enforces JWT (401 incl. expired), client role (403), and Query DTO validation (400)', async () => {
+    const unauth = await request(app.getHttpServer())
+      .get('/v1/payments/mine')
+      .expect(401);
+    expect(unauth.body.error.code).toBe('UNAUTHORIZED');
+
+    const expiredToken = jwtService.sign(
+      { sub: clientId, email: 'client@absher.sa', role: 'client' },
+      { expiresIn: -10 },
+    );
+    const expired = await request(app.getHttpServer())
+      .get('/v1/payments/mine')
+      .set('Authorization', `Bearer ${expiredToken}`)
+      .expect(401);
+    expect(expired.body.error.code).toBe('UNAUTHORIZED');
 
     const providerToken = signToken({
       sub: providerId,
       email: 'provider@absher.sa',
       role: 'provider',
     });
-    await request(app.getHttpServer())
+    const wrongRole = await request(app.getHttpServer())
       .get('/v1/payments/mine')
       .set('Authorization', `Bearer ${providerToken}`)
       .expect(403);
+    expect(wrongRole.body.error.code).toBe('FORBIDDEN');
 
     const clientToken = signToken({
       sub: clientId,
@@ -402,5 +468,28 @@ describe('Payments Service (e2e)', () => {
         action: 'release',
       }),
     ).rejects.toThrow(UnrecoverableError);
+  });
+
+  it('ThrottlerGuard enforces Redis-backed rate limiting (429) on public user routes', async () => {
+    const clientToken = signToken({
+      sub: clientId,
+      email: 'client@absher.sa',
+      role: 'client',
+    });
+
+    await Promise.all(
+      Array.from({ length: 120 }, () =>
+        request(app.getHttpServer())
+          .get('/v1/payments/mine')
+          .set('Authorization', `Bearer ${clientToken}`)
+          .expect(200),
+      ),
+    );
+
+    const throttled = await request(app.getHttpServer())
+      .get('/v1/payments/mine')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .expect(429);
+    expect(throttled.body.error.code).toBe('TOO_MANY_REQUESTS');
   });
 });

@@ -1,4 +1,4 @@
-import { IsNumber, IsPositive, IsUUID } from 'class-validator';
+import { IsNumber, IsPositive, IsUUID, Max } from 'class-validator';
 import type { CreatePaymentHoldRequest } from '@absher/contracts';
 
 export class CreatePaymentHoldDto implements CreatePaymentHoldRequest {
@@ -16,5 +16,6 @@ export class CreatePaymentHoldDto implements CreatePaymentHoldRequest {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
+  @Max(9_999_999_999.99)
   totalAmount: number;
 }
