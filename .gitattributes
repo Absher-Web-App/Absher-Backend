@@ -1,0 +1,13 @@
+# Enforce consistent LF line endings across Windows, macOS, and Linux CI/Docker
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
