@@ -23,32 +23,10 @@ import type { PostStatus, TimingType } from '@absher/contracts';
 import type { CategoryResponseDto } from '../categories/categories.service.js';
 import { JobPost } from './entities/job-post.entity.js';
 
-export interface PostResponseDto {
-  id: string;
-  clientId: string;
-  assignedProviderId: string | null;
-  category: CategoryResponseDto;
-  description: string;
-  city: string;
-  area: string;
-  exactAddress: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  counterpartyPhone: string | null;
-  maxPrice: number;
-  timingType: TimingType;
-  scheduledAt: string | null;
-  expiresAt: string | null;
-  status: PostStatus;
-  isExpired: boolean;
-  offersCount: number;
-  assignedAt: string | null;
-  departedAt: string | null;
-  startedAt: string | null;
-  completedAt: string | null;
-  cancelledAt: string | null;
-  createdAt: string;
-}
+import type { PostResponse } from './post-responses.dto.js';
+
+// Retain the frozen helper's exported type name for sibling-module callers.
+export type PostResponseDto = PostResponse;
 
 export interface AdminPostItemResponse {
   id: string;
@@ -253,8 +231,10 @@ export class PostsService {
         .split('|');
       const validValue =
         sort === 'newest'
-          ? /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(value ?? '') &&
-            Number.isFinite(Date.parse(value))
+          ? /^[0-9]{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(value ?? '') &&
+            !value.startsWith('0000-') &&
+            Number.isFinite(Date.parse(value)) &&
+            new Date(value).toISOString() === `${value.slice(0, 23)}Z`
           : /^\d{1,10}\.\d{2}$/.test(value ?? '');
       if (
         cursorSort !== sort ||

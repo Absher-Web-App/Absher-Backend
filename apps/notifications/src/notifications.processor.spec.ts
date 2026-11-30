@@ -1,8 +1,9 @@
+import { Test, type TestingModule } from '@nestjs/testing';
 import { UnrecoverableError, type Job } from 'bullmq';
 import type { NotificationJob } from '@absher/contracts';
-import type { MailerService } from './mailer.service.js';
+import { MailerService } from './mailer.service.js';
 import { NotificationsProcessor } from './notifications.processor.js';
-import type { NotificationsService } from './notifications.service.js';
+import { NotificationsService } from './notifications.service.js';
 
 const payload: NotificationJob = {
   eventId: 'test-event',
@@ -13,18 +14,37 @@ const payload: NotificationJob = {
   amount: 65,
 };
 
-function setup() {
-  const record = vi.fn<NotificationsService['record']>().mockResolvedValue();
-  const send = vi.fn<MailerService['send']>().mockResolvedValue();
-  const processor = new NotificationsProcessor({ record }, { send });
-  const job = (data: NotificationJob) =>
-    ({ id: 'test-job', attemptsMade: 0, data }) as Job<NotificationJob>;
-  return { record, send, processor, job };
+function mocks() {
+  return {
+    record: vi.fn<NotificationsService['record']>().mockResolvedValue(),
+    send: vi.fn<MailerService['send']>().mockResolvedValue(),
+  };
 }
 
+const job = (data: NotificationJob) =>
+  ({ id: 'test-job', attemptsMade: 0, data }) as Job<NotificationJob>;
+
 describe('NotificationsProcessor', () => {
+  let moduleRef: TestingModule;
+  let processor: NotificationsProcessor;
+  let record: ReturnType<typeof mocks>['record'];
+  let send: ReturnType<typeof mocks>['send'];
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    ({ record, send } = mocks());
+    moduleRef = await Test.createTestingModule({
+      providers: [
+        NotificationsProcessor,
+        { provide: NotificationsService, useValue: { record } },
+        { provide: MailerService, useValue: { send } },
+      ],
+    }).compile();
+    processor = moduleRef.get(NotificationsProcessor);
+  });
+
+  afterEach(async () => moduleRef.close());
   it('persists the notification before sending email and propagates SMTP failures for retry', async () => {
-    const { record, send, processor, job } = setup();
     const error = new Error('Temporary SMTP failure');
     send.mockRejectedValueOnce(error);
     await expect(processor.process(job(payload))).rejects.toBe(error);
@@ -38,7 +58,6 @@ describe('NotificationsProcessor', () => {
   });
 
   it('rejects a verification event without a valid result', async () => {
-    const { record, send, processor, job } = setup();
     await expect(
       processor.process(
         job({ ...payload, type: 'provider.verification_updated' }),
@@ -49,7 +68,6 @@ describe('NotificationsProcessor', () => {
   });
 
   it('preserves the inbox entry and sends malformed addresses straight to the failed queue', async () => {
-    const { record, send, processor, job } = setup();
     await expect(
       processor.process(job({ ...payload, recipientEmail: 'not-an-email' })),
     ).rejects.toBeInstanceOf(UnrecoverableError);

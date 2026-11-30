@@ -52,6 +52,18 @@ export class ProvidersService {
     private readonly upload: ConfigType<typeof uploadConfig>,
   ) {}
 
+  async createInitialProfile(
+    userId: string,
+    bio: string | null,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(ProviderProfile).insert({
+      userId,
+      bio,
+      verificationStatus: 'unverified',
+    });
+  }
+
   async submitVerification(
     userId: string,
     file?: VerificationImage,

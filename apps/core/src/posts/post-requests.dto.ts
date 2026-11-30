@@ -13,6 +13,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateBy,
 } from 'class-validator';
 import type { PostStatus, TimingType } from '@absher/contracts';
 
@@ -83,7 +84,15 @@ export class CreatePostRequest {
     exclusiveMinimum: true,
     maximum: 9999999999.99,
   })
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber()
+  @ValidateBy({
+    name: 'maxPricePrecision',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'number' && /^\d+(?:\.\d{1,2})?$/.test(String(value)),
+      defaultMessage: () => 'maxPrice must have at most two decimal places',
+    },
+  })
   @IsPositive()
   @Max(9999999999.99)
   maxPrice: number;

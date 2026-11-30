@@ -79,6 +79,18 @@ npm run test:e2e -- apps/core/test/app.e2e-spec.ts apps/notifications/test/app.e
 
 To use different isolated services, set `TEST_DATABASE_URL`, `TEST_NOTIFICATIONS_DATABASE_URL`, `TEST_REDIS_URL`, `TEST_SMTP_HOST`, `TEST_SMTP_PORT`, and `TEST_MAILPIT_URL` before running the tests. The Mailpit HTTP address must correspond to the configured SMTP server.
 
+## PR #4 integration and review gates
+
+Auth persistence belongs to UsersService and ProvidersService; provider signup shares one transaction manager across both. Refresh rotation and expired-session cleanup remain conditional on the old hash and database-time expiry. The exported `PostResponseDto` type remains available as an alias of `PostResponse`, preserving the frozen helper contract.
+
+This refactor does not close the following review findings:
+
+- **BE-1 integration:** Core E2E overrides CategoriesService. Post timing/pin validation tests do not prove that deployed post creation works. The real lookup must land and pass a test without that override.
+- **BE-2 fixes completed:** Late replay/lost-rotation responses no longer clear the winning refresh cookie; confirmed expired hashes and cookies are still cleared before `401`. Small scientific-notation prices and impossible cursor dates now return `400`, with regression coverage.
+- **BE-2/BE-3 gateway follow-up:** Verify trusted-proxy handling and per-client throttling through Nginx before release. Do not change teammate-owned gateway files as part of this refactor.
+
+Run repository-wide formatting and report baseline failures separately. Changed-file formatting must pass without reformatting unrelated or teammate-owned files. Deferrals do not waive release checks.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Body,
-  HttpCode,
-  Post,
-  Req,
-  Res,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Controller, Body, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ApiBearerAuth,
@@ -28,6 +20,7 @@ import {
   RegisterProviderRequest,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
+import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.js';
 
 const REFRESH_COOKIE = 'absher_refresh_token';
 
@@ -91,7 +84,9 @@ export class AuthController {
         await this.auth.refresh(typeof token === 'string' ? token : undefined),
       );
     } catch (error) {
-      if (error instanceof UnauthorizedException)
+      // A replay or lost rotation may arrive after another tab set a valid cookie.
+      // Only clear when the presented hash was actually removed as expired.
+      if (error instanceof ExpiredRefreshTokenException)
         response.clearCookie(REFRESH_COOKIE, this.cookieOptions());
       throw error;
     }

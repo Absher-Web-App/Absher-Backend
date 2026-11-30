@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { UpdateUserRequest } from './update-user.dto.js';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 import type { UserRole } from '@absher/common';
 import type { VerificationStatus } from '@absher/contracts';
 import { User } from './entities/user.entity.js';
@@ -35,12 +35,81 @@ export interface UserOverviewCounts {
   suspendedProvidersCount: number;
 }
 
+export interface RefreshSession {
+  refreshTokenHash: string | null;
+  refreshTokenExpiresAt: Date | null;
+}
+
+export interface CreateUserInput extends RefreshSession {
+  fullName: string;
+  email: string;
+  phone: string;
+  city: string;
+  role: 'client' | 'provider';
+  passwordHash: string;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly usersRepo: Repository<User>,
   ) {}
+
+  async createAccount(
+    input: CreateUserInput,
+    manager: EntityManager,
+  ): Promise<User> {
+    const repo = manager.getRepository(User);
+    return repo.save(repo.create(input));
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    return this.usersRepo.findOneBy({ email });
+  }
+
+  async findByRefreshTokenHash(refreshTokenHash: string): Promise<User | null> {
+    return this.usersRepo.findOneBy({ refreshTokenHash });
+  }
+
+  async updateRefreshSession(
+    userId: string,
+    session: RefreshSession,
+  ): Promise<void> {
+    await this.usersRepo.update(userId, session);
+  }
+
+  async rotateRefreshSession(
+    userId: string,
+    oldHash: string,
+    session: RefreshSession,
+  ): Promise<boolean> {
+    const result = await this.usersRepo
+      .createQueryBuilder()
+      .update()
+      .set(session)
+      .where({ id: userId, refreshTokenHash: oldHash })
+      .andWhere('refresh_token_expires_at > NOW()')
+      .execute();
+    return Boolean(result.affected);
+  }
+
+  async clearExpiredRefreshSession(
+    userId: string,
+    oldHash: string,
+  ): Promise<boolean> {
+    // Never clear a replacement session created by a concurrent rotation.
+    const result = await this.usersRepo
+      .createQueryBuilder()
+      .update()
+      .set({ refreshTokenHash: null, refreshTokenExpiresAt: null })
+      .where({ id: userId, refreshTokenHash: oldHash })
+      .andWhere(
+        '(refresh_token_expires_at IS NULL OR refresh_token_expires_at <= NOW())',
+      )
+      .execute();
+    return Boolean(result.affected);
+  }
 
   async findById(userId: string): Promise<User | null> {
     return this.usersRepo.findOneBy({ id: userId });

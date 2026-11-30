@@ -5,8 +5,9 @@ import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcrypt';
 import { DataSource } from 'typeorm';
 import { jwtConfig } from '../config/jwt.config.js';
-import { ProviderProfile } from '../providers/entities/provider-profile.entity.js';
-import { User } from '../users/entities/user.entity.js';
+import { ProvidersService } from '../providers/providers.service.js';
+import { UsersService } from '../users/users.service.js';
+import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.js';
 import {
   type AccessTokenResponse,
   type AuthResponse,
@@ -30,6 +31,8 @@ export class AuthService {
   constructor(
     private readonly db: DataSource,
     private readonly jwt: JwtService,
+    private readonly users: UsersService,
+    private readonly providers: ProvidersService,
     @Inject(jwtConfig.KEY)
     private readonly config: ConfigType<typeof jwtConfig>,
   ) {}
@@ -53,8 +56,8 @@ export class AuthService {
     const passwordHash = await hash(dto.password, 10);
     const session = this.createSession();
     return this.db.transaction(async (manager) => {
-      const user = await manager.save(
-        manager.create(User, {
+      const user = await this.users.createAccount(
+        {
           fullName: dto.fullName,
           email: dto.email,
           phone: dto.phone,
@@ -62,22 +65,22 @@ export class AuthService {
           role,
           passwordHash,
           ...session.fields,
-        }),
+        },
+        manager,
       );
       if (role === 'provider') {
-        await manager.insert(ProviderProfile, {
-          userId: user.id,
-          bio: dto.bio ?? null,
-          verificationStatus: 'unverified',
-        });
+        await this.providers.createInitialProfile(
+          user.id,
+          dto.bio ?? null,
+          manager,
+        );
       }
       return this.authResponse(user, session.token);
     });
   }
 
   async login(dto: LoginRequest) {
-    const users = this.db.getRepository(User);
-    const user = await users.findOneBy({ email: dto.email });
+    const user = await this.users.findByEmail(dto.email);
     const matches = await compare(
       dto.password,
       user?.passwordHash ?? DUMMY_HASH,
@@ -86,7 +89,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
     const session = this.createSession();
-    await users.update(user.id, session.fields);
+    await this.users.updateRefreshSession(user.id, session.fields);
     return this.authResponse(user, session.token);
   }
 
@@ -96,39 +99,32 @@ export class AuthService {
     const invalid = () =>
       new UnauthorizedException('Invalid or expired refresh token');
     if (!token) throw invalid();
-    const users = this.db.getRepository(User);
     const refreshTokenHash = digest(token);
-    const user = await users.findOneBy({ refreshTokenHash });
+    const user = await this.users.findByRefreshTokenHash(refreshTokenHash);
     if (!user) throw invalid();
 
     const session = this.createSession();
-    const updated = await users
-      .createQueryBuilder()
-      .update()
-      .set(session.fields)
-      .where({ id: user.id, refreshTokenHash })
-      .andWhere('refresh_token_expires_at > NOW()')
-      .execute();
-    if (!updated.affected) {
-      // Match the old hash so a concurrent rotation cannot be revoked here.
-      await users
-        .createQueryBuilder()
-        .update()
-        .set({ refreshTokenHash: null, refreshTokenExpiresAt: null })
-        .where({ id: user.id, refreshTokenHash })
-        .andWhere(
-          '(refresh_token_expires_at IS NULL OR refresh_token_expires_at <= NOW())',
-        )
-        .execute();
+    const rotated = await this.users.rotateRefreshSession(
+      user.id,
+      refreshTokenHash,
+      session.fields,
+    );
+    if (!rotated) {
+      const expired = await this.users.clearExpiredRefreshSession(
+        user.id,
+        refreshTokenHash,
+      );
+      if (expired) throw new ExpiredRefreshTokenException();
       throw invalid();
     }
     return { body: this.accessToken(user), token: session.token };
   }
 
   async logout(userId: string): Promise<void> {
-    await this.db
-      .getRepository(User)
-      .update(userId, { refreshTokenHash: null, refreshTokenExpiresAt: null });
+    await this.users.updateRefreshSession(userId, {
+      refreshTokenHash: null,
+      refreshTokenExpiresAt: null,
+    });
   }
 
   private createSession() {
@@ -142,7 +138,9 @@ export class AuthService {
     };
   }
 
-  private accessToken(user: User): AccessTokenResponse {
+  private accessToken(
+    user: Awaited<ReturnType<UsersService['getMe']>>,
+  ): AccessTokenResponse {
     const accessToken = this.jwt.sign({
       sub: user.id,
       email: user.email,
@@ -155,11 +153,14 @@ export class AuthService {
   }
 
   private authResponse(
-    user: User,
+    user: Awaited<ReturnType<UsersService['getMe']>>,
     token: string,
   ): { body: AuthResponse; token: string } {
     return {
-      body: { user: UserResponse.from(user), ...this.accessToken(user) },
+      body: {
+        user: UserResponse.from(user),
+        ...this.accessToken(user),
+      },
       token,
     };
   }

@@ -104,7 +104,11 @@ describe('Core App (e2e)', () => {
         .expect(200);
       const newCookie = cookie(refreshed);
       expect(newCookie).not.toBe(oldCookie);
-      await http.post('/v1/auth/refresh').set('Cookie', oldCookie).expect(401);
+      const replay = await http
+        .post('/v1/auth/refresh')
+        .set('Cookie', oldCookie)
+        .expect(401);
+      expect(replay.headers['set-cookie']).toBeUndefined();
       await http
         .post('/v1/auth/logout')
         .set('Authorization', `Bearer ${refreshed.body.accessToken}`)
@@ -130,6 +134,55 @@ describe('Core App (e2e)', () => {
         .set('Cookie', expiredCookie)
         .expect(401);
       expect(cookie(expired)).toBe('absher_refresh_token=');
+      expect(await userRepo.findOneBy({ id: userId })).toMatchObject({
+        refreshTokenHash: null,
+        refreshTokenExpiresAt: null,
+      });
+
+      // Exercise the real SQL predicates, not only the auth service mocks.
+      const usersService = app.get(UsersService);
+      const winningSession = {
+        refreshTokenHash: createHash('sha256')
+          .update(randomUUID())
+          .digest('hex'),
+        refreshTokenExpiresAt: new Date(Date.now() + 3600_000),
+      };
+      const losingSession = {
+        refreshTokenHash: createHash('sha256')
+          .update(randomUUID())
+          .digest('hex'),
+        refreshTokenExpiresAt: new Date(Date.now() + 3600_000),
+      };
+      await userRepo.update(userId, {
+        refreshTokenHash,
+        refreshTokenExpiresAt: new Date(Date.now() + 3600_000),
+      });
+      const rotations = await Promise.all([
+        usersService.rotateRefreshSession(
+          userId,
+          refreshTokenHash,
+          winningSession,
+        ),
+        usersService.rotateRefreshSession(
+          userId,
+          refreshTokenHash,
+          losingSession,
+        ),
+      ]);
+      expect(rotations.filter(Boolean)).toHaveLength(1);
+      const winner = rotations[0] ? winningSession : losingSession;
+      await usersService.clearExpiredRefreshSession(userId, refreshTokenHash);
+      expect(await userRepo.findOneBy({ id: userId })).toMatchObject(winner);
+      // Even an expired replacement must not be cleared by a stale hash.
+      await userRepo.update(userId, { refreshTokenExpiresAt: new Date(0) });
+      await usersService.clearExpiredRefreshSession(userId, refreshTokenHash);
+      expect(await userRepo.findOneBy({ id: userId })).toMatchObject({
+        refreshTokenHash: winner.refreshTokenHash,
+      });
+      await usersService.clearExpiredRefreshSession(
+        userId,
+        winner.refreshTokenHash,
+      );
       expect(await userRepo.findOneBy({ id: userId })).toMatchObject({
         refreshTokenHash: null,
         refreshTokenExpiresAt: null,
@@ -397,6 +450,19 @@ describe('Core App (e2e)', () => {
         .set('Authorization', client.bearer)
         .send({ ...payload, expiresAt: new Date(0).toISOString() })
         .expect(400);
+      for (const maxPrice of [1e-7, 5e-324, 12.345]) {
+        const invalid = await http
+          .post('/v1/posts')
+          .set('Authorization', client.bearer)
+          .send({ ...payload, maxPrice })
+          .expect(400);
+        expect(invalid.body.error.code).toBe('VALIDATION_FAILED');
+        expect(invalid.body.error.details).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ field: 'maxPrice' }),
+          ]),
+        );
+      }
       const create = () =>
         http
           .post('/v1/posts')
@@ -412,6 +478,20 @@ describe('Core App (e2e)', () => {
       expect(first.headers.location).toBe(`/v1/posts/${first.body.id}`);
       const browse = () =>
         http.get('/v1/posts').set('Authorization', provider.bearer);
+      for (const timestamp of [
+        '2026-02-31T00:00:00.000000Z',
+        '2025-02-29T00:00:00.000000Z',
+      ]) {
+        const cursor = Buffer.from(
+          `newest|${timestamp}|${first.body.id}`,
+        ).toString('base64url');
+        await browse().query({ cursor }).expect(400);
+        await http
+          .get('/v1/posts/mine')
+          .set('Authorization', client.bearer)
+          .query({ cursor })
+          .expect(400);
+      }
       const page = await browse().query({ city, limit: 1 }).expect(200);
       expect(page.body.data).toHaveLength(1);
       expect(page.body.data[0]).not.toHaveProperty('exactAddress');

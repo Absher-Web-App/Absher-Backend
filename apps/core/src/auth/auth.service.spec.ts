@@ -1,0 +1,200 @@
+import { createHash } from 'node:crypto';
+import { UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { DataSource, type EntityManager } from 'typeorm';
+import { jwtConfig } from '../config/jwt.config.js';
+import { ProvidersService } from '../providers/providers.service.js';
+import { UsersService } from '../users/users.service.js';
+import { AuthService } from './auth.service.js';
+import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.js';
+
+const token = 'presented-opaque-token';
+const oldHash = createHash('sha256').update(token).digest('hex');
+
+function mocks() {
+  return {
+    users: {
+      findByRefreshTokenHash: vi.fn().mockResolvedValue({
+        id: 'user-1',
+        email: 'person@example.test',
+        role: 'provider',
+      }),
+      rotateRefreshSession: vi.fn().mockResolvedValue(true),
+      clearExpiredRefreshSession: vi.fn().mockResolvedValue(undefined),
+      updateRefreshSession: vi.fn().mockResolvedValue(undefined),
+      createAccount: vi.fn(),
+    },
+    providers: { createInitialProfile: vi.fn().mockResolvedValue(undefined) },
+    jwt: {
+      sign: vi.fn().mockReturnValue('access-token'),
+      decode: vi.fn().mockReturnValue({ iat: 100, exp: 1000 }),
+    },
+    db: { transaction: vi.fn() },
+  };
+}
+
+describe('AuthService', () => {
+  let moduleRef: TestingModule;
+  let deps: ReturnType<typeof mocks>;
+  let service: AuthService;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    deps = mocks();
+    moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: UsersService, useValue: deps.users },
+        { provide: ProvidersService, useValue: deps.providers },
+        { provide: JwtService, useValue: deps.jwt },
+        { provide: DataSource, useValue: deps.db },
+        { provide: jwtConfig.KEY, useValue: { refreshTtlDays: 7 } },
+      ],
+    }).compile();
+    service = moduleRef.get(AuthService);
+  });
+
+  afterEach(async () => moduleRef.close());
+
+  it('awaits expired old-hash cleanup before rejecting with 401', async () => {
+    deps.users.rotateRefreshSession.mockResolvedValue(false);
+    let finishCleanup!: () => void;
+    deps.users.clearExpiredRefreshSession.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishCleanup = () => resolve(true);
+        }),
+    );
+    let settled = false;
+    const pending = service.refresh(token).catch((error: unknown) => {
+      settled = true;
+      return error;
+    });
+    await vi.waitFor(() =>
+      expect(deps.users.clearExpiredRefreshSession).toHaveBeenCalledWith(
+        'user-1',
+        oldHash,
+      ),
+    );
+    expect(settled).toBe(false);
+    finishCleanup();
+    const error = await pending;
+    expect(error).toBeInstanceOf(ExpiredRefreshTokenException);
+    expect((error as UnauthorizedException).getStatus()).toBe(401);
+    expect(deps.jwt.sign).not.toHaveBeenCalled();
+  });
+
+  it('hashes and rotates a valid token and returns only the new raw cookie token', async () => {
+    const before = Date.now();
+    const result = await service.refresh(token);
+    expect(deps.users.findByRefreshTokenHash).toHaveBeenCalledWith(oldHash);
+    const session = deps.users.rotateRefreshSession.mock.calls[0][2];
+    expect(session.refreshTokenHash).toBe(
+      createHash('sha256').update(result.token).digest('hex'),
+    );
+    expect(result.token).not.toBe(token);
+    expect(session.refreshTokenExpiresAt.getTime()).toBeGreaterThanOrEqual(
+      before + 7 * 86_400_000,
+    );
+    expect(result.body).toEqual({
+      accessToken: 'access-token',
+      expiresIn: 900,
+    });
+    expect(deps.users.clearExpiredRefreshSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects a lost concurrent rotation without unconditionally revoking the winner', async () => {
+    deps.users.rotateRefreshSession
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const [winner, loser] = await Promise.allSettled([
+      service.refresh(token),
+      service.refresh(token),
+    ]);
+    expect(winner.status).toBe('fulfilled');
+    expect(loser.status).toBe('rejected');
+    if (loser.status === 'rejected') {
+      expect(loser.reason).toBeInstanceOf(UnauthorizedException);
+      expect(loser.reason).not.toBeInstanceOf(ExpiredRefreshTokenException);
+    }
+    expect(deps.users.clearExpiredRefreshSession).toHaveBeenCalledWith(
+      'user-1',
+      oldHash,
+    );
+    expect(deps.users.updateRefreshSession).not.toHaveBeenCalled();
+    expect(deps.jwt.sign).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an unknown or missing token without attempting rotation or cleanup', async () => {
+    deps.users.findByRefreshTokenHash.mockResolvedValue(null);
+    await expect(service.refresh(token)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(service.refresh(undefined)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(deps.users.rotateRefreshSession).not.toHaveBeenCalled();
+    expect(deps.users.clearExpiredRefreshSession).not.toHaveBeenCalled();
+  });
+
+  it('passes the same transaction manager to both owning services during provider signup', async () => {
+    const manager = {} as EntityManager;
+    deps.db.transaction.mockImplementation(async (work) => work(manager));
+    deps.users.createAccount.mockResolvedValue({
+      id: 'provider-1',
+      fullName: 'Test Provider',
+      email: 'provider@example.test',
+      phone: '+966500000001',
+      city: 'Riyadh',
+      role: 'provider',
+      createdAt: new Date(),
+      isSuspended: false,
+    });
+    await service.registerProvider({
+      fullName: 'Test Provider',
+      email: 'provider@example.test',
+      phone: '+966500000001',
+      city: 'Riyadh',
+      password: 'Password123!',
+      bio: 'Test bio',
+    });
+    expect(deps.users.createAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'provider' }),
+      manager,
+    );
+    expect(deps.providers.createInitialProfile).toHaveBeenCalledWith(
+      'provider-1',
+      'Test bio',
+      manager,
+    );
+    expect(deps.users.createAccount).toHaveBeenCalledBefore(
+      deps.providers.createInitialProfile,
+    );
+  });
+
+  it('propagates profile creation failure through the signup transaction', async () => {
+    deps.db.transaction.mockImplementation(async (work) => work({}));
+    deps.users.createAccount.mockResolvedValue({ id: 'provider-1' });
+    const error = new Error('Profile insert failed');
+    deps.providers.createInitialProfile.mockRejectedValue(error);
+    await expect(
+      service.registerProvider({
+        fullName: 'Test Provider',
+        email: 'provider@example.test',
+        phone: '+966500000001',
+        city: 'Riyadh',
+        password: 'Password123!',
+      }),
+    ).rejects.toBe(error);
+    expect(deps.jwt.sign).not.toHaveBeenCalled();
+  });
+
+  it('revokes the refresh session on logout through UsersService', async () => {
+    await service.logout('user-1');
+    expect(deps.users.updateRefreshSession).toHaveBeenCalledWith('user-1', {
+      refreshTokenHash: null,
+      refreshTokenExpiresAt: null,
+    });
+  });
+});
