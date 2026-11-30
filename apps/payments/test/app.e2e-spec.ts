@@ -185,7 +185,7 @@ describe('Payments Service (e2e)', () => {
     expect(rows[0]?.count).toBe('1');
   });
 
-  it('POST /internal/payments/hold validates fields, forbids extra keys, and rejects oversized totalAmount with 400', async () => {
+  it('POST /internal/payments/hold validates fields, forbids extra keys, and rejects oversized or scientific-notation totalAmount with 400', async () => {
     const key = `hold-${basePayload.offerId}`;
 
     const overflowRes = await request(app.getHttpServer())
@@ -195,6 +195,22 @@ describe('Payments Service (e2e)', () => {
       .send({ ...basePayload, totalAmount: 1e10 })
       .expect(400);
     expect(overflowRes.body.error.code).toBe('VALIDATION_FAILED');
+
+    const expRes = await request(app.getHttpServer())
+      .post('/internal/payments/hold')
+      .set('x-internal-api-key', internalApiKey)
+      .set('Idempotency-Key', key)
+      .send({ ...basePayload, totalAmount: 1e-7 })
+      .expect(400);
+    expect(expRes.body.error.code).toBe('VALIDATION_FAILED');
+
+    const longKeyRes = await request(app.getHttpServer())
+      .post('/internal/payments/hold')
+      .set('x-internal-api-key', internalApiKey)
+      .set('Idempotency-Key', 'k'.repeat(256))
+      .send(basePayload)
+      .expect(400);
+    expect(longKeyRes.body.error.code).toBe('VALIDATION_FAILED');
 
     const extraFieldRes = await request(app.getHttpServer())
       .post('/internal/payments/hold')
@@ -468,6 +484,13 @@ describe('Payments Service (e2e)', () => {
         action: 'release',
       }),
     ).rejects.toThrow(UnrecoverableError);
+
+    await expect(
+      dataSource.query(
+        `UPDATE payments SET provider_payout_amount = 999.00 WHERE offer_id = $1`,
+        [offerSplit],
+      ),
+    ).rejects.toThrow(/chk_payments_conservation/);
   });
 
   it('ThrottlerGuard enforces Redis-backed rate limiting (429) on public user routes', async () => {
@@ -491,5 +514,16 @@ describe('Payments Service (e2e)', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .expect(429);
     expect(throttled.body.error.code).toBe('TOO_MANY_REQUESTS');
+
+    const [, throttleKeys] = await redis.scan(
+      '0',
+      'MATCH',
+      'throttle:*',
+      'COUNT',
+      100,
+    );
+    expect(throttleKeys.length).toBeGreaterThan(0);
+    const pttl = await redis.pttl(throttleKeys[0]!);
+    expect(pttl).toBeGreaterThan(0);
   });
 });

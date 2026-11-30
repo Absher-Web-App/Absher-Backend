@@ -213,6 +213,10 @@ describe('PaymentsService.settlePayment & SettlementsProcessor', () => {
     await expect(processor.process(job)).rejects.toThrow(UnrecoverableError);
 
     errorSpy.mockClear();
+    processor.onFailed(job, new Error('transient retry remaining'));
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    errorSpy.mockClear();
     processor.onFailed(job, new UnrecoverableError('poison'));
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('DLQ: settlement job'),

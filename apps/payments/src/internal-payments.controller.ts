@@ -56,14 +56,18 @@ export class InternalPaymentsController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const trimmedKey = idempotencyKey?.trim();
-    if (!trimmedKey) {
+    if (!trimmedKey || trimmedKey.length > 255) {
       throw new BadRequestException({
         code: 'VALIDATION_FAILED',
-        message: 'Idempotency-Key header is required',
+        message: !trimmedKey
+          ? 'Idempotency-Key header is required'
+          : 'Idempotency-Key header must be at most 255 characters',
         details: [
           {
             field: 'Idempotency-Key',
-            message: 'Idempotency-Key header must be a non-empty string',
+            message: !trimmedKey
+              ? 'Idempotency-Key header must be a non-empty string'
+              : 'Idempotency-Key header must be at most 255 characters',
           },
         ],
       });
