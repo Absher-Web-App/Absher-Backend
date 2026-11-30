@@ -26,6 +26,7 @@
     "test:int": "vitest run --config ./vitest.config.int.ts",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "migration:run:core": "tsc -p apps/core/tsconfig.cli.json && npx typeorm migration:run -d dist-cli/core/apps/core/src/database/data-source.js",
+    "migration:run:payments": "tsc -p apps/payments/tsconfig.cli.json && npx typeorm migration:run -d dist-cli/payments/apps/payments/src/database/data-source.js",
     "seed:core": "tsc -p apps/core/tsconfig.cli.json && node dist-cli/core/apps/core/src/database/seed.js"
   },
   "dependencies": {
