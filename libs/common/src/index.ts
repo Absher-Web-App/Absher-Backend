@@ -1,4 +1,5 @@
 export * from './configure-app.js';
+export * from './config-helpers.js';
 export * from './redis.module.js';
 export * from './redis-throttler.storage.js';
 export * from './app-throttler.guard.js';

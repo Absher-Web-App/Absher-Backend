@@ -130,6 +130,9 @@ jobs:
       - name: Run Payments migrations against payments_test
         run: npm run migration:run:payments
 
+      - name: Run integration test suite (if present)
+        run: npx vitest run --config ./vitest.config.int.ts --passWithNoTests
+
       - name: Run E2E test suite (Vitest + Supertest)
         run: npm run test:e2e
 
@@ -145,7 +148,7 @@ jobs:
       - name: Build production multi-stage Docker image
         run: docker build -t absher-backend:ci .
 
-      - name: Verify non-root user, ESM entrypoints, and bcrypt native prebuild
+      - name: Verify non-root user, ESM entrypoints, CLI data-sources, and bcrypt native prebuild
         run: |
           docker run --rm absher-backend:ci node --input-type=module -e "
             import { existsSync } from 'node:fs';
@@ -157,8 +160,17 @@ jobs:
               'dist/apps/notifications/main.js',
               'dist-cli/core/apps/core/src/database/data-source.js',
               'dist-cli/core/apps/core/src/database/seed.js',
+              'dist-cli/payments/apps/payments/src/database/data-source.js',
             ]) {
               if (!existsSync(f)) throw new Error('Missing build artifact: ' + f);
+            }
+            const { coreDataSource } = await import('./dist-cli/core/apps/core/src/database/data-source.js');
+            const { paymentsDataSource } = await import('./dist-cli/payments/apps/payments/src/database/data-source.js');
+            if (coreDataSource.options.ssl?.rejectUnauthorized !== true) {
+              throw new Error('Core data-source production SSL rejectUnauthorized must be true');
+            }
+            if (paymentsDataSource.options.ssl?.rejectUnauthorized !== true) {
+              throw new Error('Payments data-source production SSL rejectUnauthorized must be true');
             }
             const hash = await bcrypt.hash('smoke-test', 4);
             if (!(await bcrypt.compare('smoke-test', hash))) {

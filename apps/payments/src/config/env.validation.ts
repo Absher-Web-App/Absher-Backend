@@ -8,6 +8,9 @@ export const envValidationSchema = Joi.object({
   PAYMENTS_DATABASE_URL: Joi.string()
     .uri({ scheme: ['postgres', 'postgresql'] })
     .required(),
+  DATABASE_SSL: Joi.boolean().optional(),
+  DATABASE_SSL_REJECT_UNAUTHORIZED: Joi.boolean().default(true),
+  DATABASE_SSL_CA: Joi.string().optional(),
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })
     .required(),

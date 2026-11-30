@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
+import { resolveDatabaseSslConfig } from '../../../../libs/common/src/config-helpers.js';
 import { ServiceCategory } from '../categories/entities/service-category.entity.js';
 import { Offer } from '../offers/entities/offer.entity.js';
 import { PostCancellation } from '../offers/entities/post-cancellation.entity.js';
@@ -15,25 +16,12 @@ if (existsSync('.env')) {
   process.loadEnvFile('.env');
 }
 
-const sslEnabled =
-  process.env.DATABASE_SSL !== undefined
-    ? process.env.DATABASE_SSL === 'true'
-    : process.env.NODE_ENV === 'production';
-
 export const coreDataSource = new DataSource({
   type: 'postgres',
   url:
     process.env.DATABASE_URL ??
     'postgresql://absher:absher_dev_pass@localhost:5432/core_db',
-  ssl: sslEnabled
-    ? {
-        rejectUnauthorized:
-          process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false',
-        ...(process.env.DATABASE_SSL_CA
-          ? { ca: process.env.DATABASE_SSL_CA.replace(/\\n/g, '\n') }
-          : {}),
-      }
-    : false,
+  ssl: resolveDatabaseSslConfig(),
   entities: [
     User,
     ServiceCategory,

@@ -25,6 +25,6 @@ export const envValidationSchema = Joi.object({
     .uri({ scheme: ['http', 'https'] })
     .default('http://localhost:3002'),
   INTERNAL_API_KEY: Joi.string().min(16).required(),
-  PLATFORM_FEE_PERCENT: Joi.number().min(0).max(50).default(10),
+  PLATFORM_FEE_PERCENT: Joi.number().min(0).max(100).default(10),
   SEED_DEFAULT_PASSWORD: Joi.string().min(12).optional(),
 });

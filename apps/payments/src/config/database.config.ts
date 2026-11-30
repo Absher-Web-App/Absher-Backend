@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
+import { parseDatabaseConfig } from '@absher/common';
 
-export const databaseConfig = registerAs('database', () => ({
-  url: process.env.PAYMENTS_DATABASE_URL ?? '',
-  ssl: process.env.NODE_ENV === 'production',
-}));
+export const databaseConfig = registerAs('database', () =>
+  parseDatabaseConfig('PAYMENTS_DATABASE_URL'),
+);

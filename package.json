@@ -16,7 +16,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/apps/core/main",
+    "start:prod": "node dist/apps/core/main.js",
     "lint": "oxlint apps/ libs/",
     "lint:check": "oxlint apps/ libs/",
     "test": "vitest run",

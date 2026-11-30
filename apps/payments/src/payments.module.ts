@@ -3,10 +3,11 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { PassportModule } from '@nestjs/passport';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { Redis } from 'ioredis';
 import {
+  AppThrottlerGuard,
   JwtAuthGuard,
   REDIS,
   RedisModule,
@@ -51,7 +52,12 @@ import { SettlementsProcessor } from './settlements.processor.js';
         synchronize: false,
         migrationsRun: false,
         maxQueryExecutionTime: 200,
-        ssl: db.ssl ? { rejectUnauthorized: false } : false,
+        ssl: db.ssl
+          ? {
+              rejectUnauthorized: db.rejectUnauthorized,
+              ...(db.ca ? { ca: db.ca } : {}),
+            }
+          : false,
       }),
     }),
     TypeOrmModule.forFeature([Payment]),
@@ -83,7 +89,7 @@ import { SettlementsProcessor } from './settlements.processor.js';
     JwtStrategy,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })
 export class PaymentsModule {}

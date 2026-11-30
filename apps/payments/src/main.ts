@@ -32,7 +32,7 @@ async function bootstrap(): Promise<void> {
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document);
+  SwaggerModule.setup('docs/payments', app, document);
 
   const paymentsCfg = app.get<ConfigType<typeof paymentsConfig>>(
     paymentsConfig.KEY,

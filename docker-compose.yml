@@ -57,6 +57,30 @@ services:
       start_period: 3s
 
   # ---------------------------------------------------------------------------
+  # One-Shot Database Migrations (Runs before Core & Payments boot)
+  # ---------------------------------------------------------------------------
+  migrate:
+    image: absher-backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: absher-migrate
+    restart: 'no'
+    command:
+      [
+        'sh',
+        '-c',
+        'node ./node_modules/typeorm/cli.js migration:run -d dist-cli/core/apps/core/src/database/data-source.js && node ./node_modules/typeorm/cli.js migration:run -d dist-cli/payments/apps/payments/src/database/data-source.js',
+      ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/${POSTGRES_DB:-core_db}
+      PAYMENTS_DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/payments_db
+
+  # ---------------------------------------------------------------------------
   # 3 Isolated NestJS Microservices (Shared Multi-Stage Image)
   # ---------------------------------------------------------------------------
   core:
@@ -72,12 +96,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       # Local Docker Compose uses development so local Postgres (no SSL) & HTTP cookies work;
       # Dockerfile defaults to NODE_ENV=production for real deployments.
       NODE_ENV: development
       PORT: 3001
-      DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/core_db
+      DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/${POSTGRES_DB:-core_db}
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-replace-with-a-32-char-random-secret-key}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
@@ -116,6 +142,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: development
       PORT: 3002

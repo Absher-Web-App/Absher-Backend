@@ -10,6 +10,7 @@ import {
   ErrorResponseDto,
   type JwtPayload,
   Roles,
+  ThrottleFailClosed,
 } from '@absher/common';
 import { PaymentsPaginationQueryDto } from './dto/pagination-query.dto.js';
 import type {
@@ -20,6 +21,7 @@ import { PaymentsService } from './payments.service.js';
 
 @ApiTags('Payments')
 @ApiBearerAuth()
+@ThrottleFailClosed()
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}

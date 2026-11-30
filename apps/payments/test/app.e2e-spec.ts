@@ -500,14 +500,16 @@ describe('Payments Service (e2e)', () => {
       role: 'client',
     });
 
-    await Promise.all(
-      Array.from({ length: 120 }, () =>
-        request(app.getHttpServer())
-          .get('/v1/payments/mine')
-          .set('Authorization', `Bearer ${clientToken}`)
-          .expect(200),
-      ),
-    );
+    for (let batch = 0; batch < 4; batch++) {
+      await Promise.all(
+        Array.from({ length: 30 }, () =>
+          request(app.getHttpServer())
+            .get('/v1/payments/mine')
+            .set('Authorization', `Bearer ${clientToken}`)
+            .expect(200),
+        ),
+      );
+    }
 
     const throttled = await request(app.getHttpServer())
       .get('/v1/payments/mine')
