@@ -7,6 +7,55 @@ export interface SettlementAmounts {
   platformFeeAmount: string;
 }
 
+interface MinorSplit {
+  status: Exclude<PaymentStatus, 'held'>;
+  providerMinor: number;
+  clientMinor: number;
+  feeMinor: number;
+}
+
+const SETTLEMENT_STRATEGIES: Record<
+  SettlementAction,
+  (totalMinor: number, platformFeePercent: number) => MinorSplit
+> = {
+  refund_full: (totalMinor) => ({
+    status: 'refunded_full',
+    providerMinor: 0,
+    clientMinor: totalMinor,
+    feeMinor: 0,
+  }),
+  split_50_50: (totalMinor) => {
+    const providerMinor = Math.floor(totalMinor / 2);
+    return {
+      status: 'split_50_50',
+      providerMinor,
+      clientMinor: totalMinor - providerMinor,
+      feeMinor: 0,
+    };
+  },
+  release: (totalMinor, platformFeePercent) => {
+    const feeMinor = Math.round((totalMinor * platformFeePercent) / 100);
+    return {
+      status: 'released',
+      providerMinor: totalMinor - feeMinor,
+      clientMinor: 0,
+      feeMinor,
+    };
+  },
+};
+
+export function formatMinorUnits(minor: number): string {
+  return (minor / 100).toFixed(2);
+}
+
+export function isSettlementAction(
+  action: unknown,
+): action is SettlementAction {
+  return (
+    typeof action === 'string' && Object.hasOwn(SETTLEMENT_STRATEGIES, action)
+  );
+}
+
 export function calculateSettlementAmounts(
   totalAmount: string | number,
   action: SettlementAction,
@@ -17,40 +66,16 @@ export function calculateSettlementAmounts(
     throw new Error(`Invalid payment totalAmount: ${totalAmount}`);
   }
 
-  let providerMinor: number;
-  let clientMinor: number;
-  let feeMinor: number;
-  let status: Exclude<PaymentStatus, 'held'>;
-
-  switch (action) {
-    case 'refund_full':
-      providerMinor = 0;
-      clientMinor = totalMinor;
-      feeMinor = 0;
-      status = 'refunded_full';
-      break;
-    case 'split_50_50':
-      providerMinor = Math.floor(totalMinor / 2);
-      clientMinor = totalMinor - providerMinor;
-      feeMinor = 0;
-      status = 'split_50_50';
-      break;
-    case 'release':
-      feeMinor = Math.round((totalMinor * platformFeePercent) / 100);
-      providerMinor = totalMinor - feeMinor;
-      clientMinor = 0;
-      status = 'released';
-      break;
-    default: {
-      const exhaustive: never = action;
-      throw new Error(`Unknown settlement action: ${String(exhaustive)}`);
-    }
-  }
+  const strategy = SETTLEMENT_STRATEGIES[action];
+  const { status, providerMinor, clientMinor, feeMinor } = strategy(
+    totalMinor,
+    platformFeePercent,
+  );
 
   return {
     status,
-    providerPayoutAmount: (providerMinor / 100).toFixed(2),
-    clientRefundAmount: (clientMinor / 100).toFixed(2),
-    platformFeeAmount: (feeMinor / 100).toFixed(2),
+    providerPayoutAmount: formatMinorUnits(providerMinor),
+    clientRefundAmount: formatMinorUnits(clientMinor),
+    platformFeeAmount: formatMinorUnits(feeMinor),
   };
 }

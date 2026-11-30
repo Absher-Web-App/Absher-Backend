@@ -16,5 +16,5 @@ export const envValidationSchema = Joi.object({
     'http://localhost:5173,http://localhost:3000',
   ),
   INTERNAL_API_KEY: Joi.string().min(16).required(),
-  PLATFORM_FEE_PERCENT: Joi.number().min(0).max(50).default(10),
+  PLATFORM_FEE_PERCENT: Joi.number().min(0).max(100).default(10),
 });

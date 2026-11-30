@@ -12,18 +12,16 @@ import {
   toPaymentResponse,
 } from './dto/payment-response.dto.js';
 import { Payment } from './entities/payment.entity.js';
-import { calculateSettlementAmounts } from './settlement-math.js';
+import {
+  calculateSettlementAmounts,
+  formatMinorUnits,
+  isSettlementAction,
+} from './settlement-math.js';
 
 export interface HoldResult {
   payment: Payment;
   created: boolean;
 }
-
-const VALID_SETTLEMENT_ACTIONS: ReadonlyArray<SettlePaymentJob['action']> = [
-  'release',
-  'refund_full',
-  'split_50_50',
-];
 
 @Injectable()
 export class PaymentsService {
@@ -41,10 +39,9 @@ export class PaymentsService {
     dto: CreatePaymentHoldDto,
     idempotencyKey: string,
   ): Promise<HoldResult> {
-    const existing = await this.paymentsRepo.findOneBy({ idempotencyKey });
+    const existing = await this.findAndValidateReplay(idempotencyKey, dto);
     if (existing) {
-      this.assertHoldMatches(existing, dto);
-      return { payment: existing, created: false };
+      return existing;
     }
 
     const totalMinor = Math.round(dto.totalAmount * 100);
@@ -54,7 +51,7 @@ export class PaymentsService {
       clientId: dto.clientId,
       providerId: dto.providerId,
       idempotencyKey,
-      totalAmount: (totalMinor / 100).toFixed(2),
+      totalAmount: formatMinorUnits(totalMinor),
       providerPayoutAmount: '0.00',
       clientRefundAmount: '0.00',
       platformFeeAmount: '0.00',
@@ -70,10 +67,9 @@ export class PaymentsService {
         err instanceof QueryFailedError &&
         (err.driverError as { code?: string } | undefined)?.code === '23505'
       ) {
-        const replayed = await this.paymentsRepo.findOneBy({ idempotencyKey });
+        const replayed = await this.findAndValidateReplay(idempotencyKey, dto);
         if (replayed) {
-          this.assertHoldMatches(replayed, dto);
-          return { payment: replayed, created: false };
+          return replayed;
         }
         throw new ConflictException({
           code: 'CONFLICT',
@@ -143,7 +139,7 @@ export class PaymentsService {
   }
 
   async settlePayment(jobData: SettlePaymentJob): Promise<Payment> {
-    if (!VALID_SETTLEMENT_ACTIONS.includes(jobData.action)) {
+    if (!isSettlementAction(jobData.action)) {
       throw new UnrecoverableError(
         `Unsupported settlement action: ${String(jobData.action)}`,
       );
@@ -191,10 +187,15 @@ export class PaymentsService {
     });
   }
 
-  private assertHoldMatches(
-    existing: Payment,
+  private async findAndValidateReplay(
+    idempotencyKey: string,
     dto: CreatePaymentHoldDto,
-  ): void {
+  ): Promise<HoldResult | null> {
+    const existing = await this.paymentsRepo.findOneBy({ idempotencyKey });
+    if (!existing) {
+      return null;
+    }
+
     const existingMinor = Math.round(Number(existing.totalAmount) * 100);
     const incomingMinor = Math.round(dto.totalAmount * 100);
     if (
@@ -210,5 +211,7 @@ export class PaymentsService {
           'Idempotency-Key already used with different payment parameters',
       });
     }
+
+    return { payment: existing, created: false };
   }
 }

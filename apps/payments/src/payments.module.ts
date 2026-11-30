@@ -3,8 +3,16 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { PassportModule } from '@nestjs/passport';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtAuthGuard, RedisModule, RolesGuard } from '@absher/common';
+import type { Redis } from 'ioredis';
+import {
+  JwtAuthGuard,
+  REDIS,
+  RedisModule,
+  RedisThrottlerStorage,
+  RolesGuard,
+} from '@absher/common';
 import { PAYMENT_SETTLEMENTS_QUEUE } from '@absher/contracts';
 import { JwtStrategy } from './auth/jwt.strategy.js';
 import { databaseConfig } from './config/database.config.js';
@@ -27,6 +35,13 @@ import { SettlementsProcessor } from './settlements.processor.js';
       load: [databaseConfig, redisConfig, jwtConfig, paymentsConfig],
     }),
     RedisModule,
+    ThrottlerModule.forRootAsync({
+      inject: [REDIS],
+      useFactory: (redis: Redis) => ({
+        throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+        storage: new RedisThrottlerStorage(redis),
+      }),
+    }),
     TypeOrmModule.forRootAsync({
       inject: [databaseConfig.KEY],
       useFactory: (db: ConfigType<typeof databaseConfig>) => ({
@@ -53,7 +68,6 @@ import { SettlementsProcessor } from './settlements.processor.js';
         defaultJobOptions: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 1000 },
-          removeOnComplete: 1000,
           removeOnFail: false,
         },
       }),
@@ -69,6 +83,7 @@ import { SettlementsProcessor } from './settlements.processor.js';
     JwtStrategy,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class PaymentsModule {}

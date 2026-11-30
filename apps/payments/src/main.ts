@@ -1,5 +1,6 @@
 import { ConfigService, type ConfigType } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { configureApp } from '@absher/common';
 import { paymentsConfig } from './config/payments.config.js';
 import { PaymentsModule } from './payments.module.js';
@@ -18,6 +19,20 @@ async function bootstrap(): Promise<void> {
     excludePrefix: ['internal/payments/hold'],
     corsOrigins,
   });
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Absher Payments API')
+    .setDescription('Absher (أبشر) Escrow Payments & Settlements Service')
+    .setVersion('1.0.0')
+    .addBearerAuth()
+    .addApiKey(
+      { type: 'apiKey', in: 'header', name: 'x-internal-api-key' },
+      'InternalApiKeyAuth',
+    )
+    .build();
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('docs', app, document);
 
   const paymentsCfg = app.get<ConfigType<typeof paymentsConfig>>(
     paymentsConfig.KEY,
