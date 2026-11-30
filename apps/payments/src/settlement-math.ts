@@ -61,6 +61,10 @@ export function calculateSettlementAmounts(
   action: SettlementAction,
   platformFeePercent: number,
 ): SettlementAmounts {
+  if (!isSettlementAction(action)) {
+    throw new Error(`Unknown settlement action: ${String(action)}`);
+  }
+
   const totalMinor = Math.round(Number(totalAmount) * 100);
   if (!Number.isFinite(totalMinor) || totalMinor <= 0) {
     throw new Error(`Invalid payment totalAmount: ${totalAmount}`);

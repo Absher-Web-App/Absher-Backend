@@ -51,6 +51,12 @@ describe('calculateSettlementAmounts', () => {
       platformFeeAmount: '0.00',
     });
   });
+
+  it('throws a descriptive Error on unknown settlement action', () => {
+    expect(() =>
+      calculateSettlementAmounts('80.00', 'invalid' as never, 10),
+    ).toThrow('Unknown settlement action: invalid');
+  });
 });
 
 describe('PaymentsService.settlePayment & SettlementsProcessor', () => {
