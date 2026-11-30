@@ -28,4 +28,18 @@ describe('Core App (e2e)', () => {
       .expect(200)
       .expect({ status: 'ok' });
   });
+
+  it('GET /v1/health returns 200 ok when Postgres and Redis are ready', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/v1/health')
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      status: 'ok',
+      details: {
+        database: { status: 'up' },
+        redis: { status: 'up' },
+      },
+    });
+  });
 });

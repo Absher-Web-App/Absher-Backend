@@ -26,7 +26,12 @@ import { uploadConfig } from './config/upload.config.js';
         synchronize: false,
         migrationsRun: false,
         maxQueryExecutionTime: 200,
-        ssl: db.ssl ? { rejectUnauthorized: false } : false,
+        ssl: db.ssl
+          ? {
+              rejectUnauthorized: db.rejectUnauthorized,
+              ...(db.ca ? { ca: db.ca } : {}),
+            }
+          : false,
       }),
     }),
     BullModule.forRootAsync({

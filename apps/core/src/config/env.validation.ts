@@ -8,6 +8,9 @@ export const envValidationSchema = Joi.object({
   DATABASE_URL: Joi.string()
     .uri({ scheme: ['postgres', 'postgresql'] })
     .required(),
+  DATABASE_SSL: Joi.boolean().optional(),
+  DATABASE_SSL_REJECT_UNAUTHORIZED: Joi.boolean().default(true),
+  DATABASE_SSL_CA: Joi.string().optional(),
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })
     .required(),
@@ -23,4 +26,5 @@ export const envValidationSchema = Joi.object({
     .default('http://localhost:3002'),
   INTERNAL_API_KEY: Joi.string().min(16).required(),
   PLATFORM_FEE_PERCENT: Joi.number().min(0).max(50).default(10),
+  SEED_DEFAULT_PASSWORD: Joi.string().min(12).optional(),
 });

@@ -1,4 +1,4 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 
@@ -16,9 +16,14 @@ describe('NotificationsController', () => {
     );
   });
 
-  describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(notificationsController.getHello()).toBe('Hello World!');
+  it('returns { status: "ok" } on liveness probe', () => {
+    expect(notificationsController.getHealthLive()).toEqual({ status: 'ok' });
+  });
+
+  it('returns service status on root notifications route', () => {
+    expect(notificationsController.getStatus()).toEqual({
+      status: 'ok',
+      service: 'notifications',
     });
   });
 });

@@ -129,3 +129,37 @@ jobs:
 
       - name: Run E2E test suite (Vitest + Supertest)
         run: npm run test:e2e
+
+  docker:
+    name: Docker Image Build & Runtime Smoke Check
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production multi-stage Docker image
+        run: docker build -t absher-backend:ci .
+
+      - name: Verify non-root user, ESM entrypoints, and bcrypt native prebuild
+        run: |
+          docker run --rm absher-backend:ci node --input-type=module -e "
+            import { existsSync } from 'node:fs';
+            import bcrypt from 'bcrypt';
+            if (process.getuid() === 0) throw new Error('Container running as root');
+            for (const f of [
+              'dist/apps/core/main.js',
+              'dist/apps/payments/main.js',
+              'dist/apps/notifications/main.js',
+              'dist-cli/core/apps/core/src/database/data-source.js',
+              'dist-cli/core/apps/core/src/database/seed.js',
+            ]) {
+              if (!existsSync(f)) throw new Error('Missing build artifact: ' + f);
+            }
+            const hash = await bcrypt.hash('smoke-test', 4);
+            if (!(await bcrypt.compare('smoke-test', hash))) {
+              throw new Error('bcrypt native check failed');
+            }
+            console.log('Docker runtime smoke check passed');
+          "

@@ -162,7 +162,11 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@absher.sa}
     healthcheck:
-      test: ['CMD-SHELL', 'nc -z 127.0.0.1 3003 || exit 1']
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null http://127.0.0.1:3003/v1/notifications/health/live || exit 1',
+        ]
       interval: 10s
       timeout: 3s
       retries: 10

@@ -10,8 +10,8 @@ export const redisConfig = registerAs('redis', () => {
     url,
     host: parsed.hostname,
     port: parsed.port ? Number(parsed.port) : 6379,
-    username: parsed.username || undefined,
-    password: parsed.password || undefined,
+    username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+    password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
     db: Number.isNaN(db) ? 0 : db,
   };
 });
