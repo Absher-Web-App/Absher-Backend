@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-cli
+coverage
+.git
+.env*
+docs
+uploads
+*.log
+*.tsbuildinfo

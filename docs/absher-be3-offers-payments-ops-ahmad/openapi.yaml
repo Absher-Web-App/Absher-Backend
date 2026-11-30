@@ -1,0 +1,2770 @@
+openapi: 3.0.3
+info:
+  title: Absher (أبشر) API
+  version: 1.0.0
+  description: |
+    Contract-first REST API specification for the **Absher** Job-Post & Offers web platform.
+    Runs behind an Nginx API Gateway (`/v1/*`) across 3 NestJS microservices (`apps/core`, `apps/payments`, `apps/notifications`).
+
+    ### Key Conventions
+    - **Base prefix:** `/v1`
+    - **JSON naming:** `camelCase` in all request/response payloads (PostgreSQL columns remain `snake_case`).
+    - **Fail-closed auth & HttpOnly refresh cookie:** Every endpoint requires `BearerAuth` (short-lived `15m` JWT access token held in FE memory) unless explicitly marked public (`security: []`). Rotating opaque refresh tokens are delivered and rotated strictly via the **`absher_refresh_token`** `HttpOnly; SameSite=Lax; Path=/v1/auth` cookie (`Secure` in production) — never returned in JSON bodies.
+    - **Error envelope:** All `4xx`/`5xx` responses use the canonical `ErrorEnvelope` schema (`{ error: { code, message, details } }`).
+    - **Phone & Map-Pin Privacy:** Owners always see their own data; counterparty `phone`, `exactAddress`, `latitude`, and `longitude` are returned **only** while `post.status` is `assigned`, `on_the_way`, or `in_progress`.
+
+servers:
+  - url: http://localhost:8080/v1
+    description: Local Docker Compose (Nginx Gateway)
+  - url: http://localhost:3001/v1
+    description: Direct apps/core (Local Dev)
+  - url: http://localhost:3002/v1
+    description: Direct apps/payments (Local Dev)
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Health
+    description: Liveness and readiness probes (`apps/core` & `apps/payments`)
+  - name: Auth
+    description: Fail-closed JWT auth, role-hardcoded registration, and SHA-256 refresh rotation (`apps/core`)
+  - name: Users & Providers
+    description: Own account profile and public provider profiles (`apps/core`)
+  - name: Categories
+    description: 5 predefined service categories from the spec (غسيل سيارة, تسوق, توصيل, استلام, انتظار) cached in Redis (`apps/core`)
+  - name: Posts
+    description: Client service posts, provider open feed, and departure/start transitions (`apps/core`)
+  - name: Offers
+    description: Bidding (`<= maxPrice`), declining, accepting (payment hold), and 2-tier cancel & re-open (`apps/core`)
+  - name: Reviews
+    description: Job completion, public 1-5 star rating, and strictly Admin-only private notes (`apps/core`)
+  - name: Admin
+    description: Moderation inbox (private notes & cancellation logs) and provider suspension (`apps/core`)
+  - name: Payments
+    description: Escrow holds, client payment history, and provider earnings (`apps/payments`)
+  - name: Notifications
+    description: Client & Provider in-app bell notification inbox (`apps/notifications`, `notifications_db`)
+  - name: Internal
+    description: Service-to-service routes blocked from public access by Nginx (`apps/payments`)
+
+paths:
+  # ============================================================
+  # HEALTH
+  # ============================================================
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe (no DB check)
+      operationId: getHealthLive
+      security: []
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /health:
+    get:
+      tags: [Health]
+      summary: Readiness probe (checks PostgreSQL & Redis)
+      operationId: getHealthReady
+      security: []
+      responses:
+        '200':
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  info:
+                    type: object
+                    additionalProperties: true
+        '503':
+          description: One or more dependencies unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  # ============================================================
+  # AUTH
+  # ============================================================
+  /auth/register/client:
+    post:
+      tags: [Auth]
+      summary: Register a new Client account (role hardcoded server-side)
+      operationId: registerClient
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterClientRequest'
+      responses:
+        '201':
+          description: Client registered; accessToken returned in JSON and rotating refresh token set via HttpOnly cookie
+          headers:
+            Set-Cookie:
+              description: "Sets `absher_refresh_token` (`HttpOnly; SameSite=Lax; Path=/v1/auth; Max-Age=604800`; `Secure` in production)"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+
+  /auth/register/provider:
+    post:
+      tags: [Auth]
+      summary: Register a new Provider account (role hardcoded server-side; creates profile atomically)
+      operationId: registerProvider
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterProviderRequest'
+      responses:
+        '201':
+          description: Provider registered; accessToken returned in JSON and rotating refresh token set via HttpOnly cookie
+          headers:
+            Set-Cookie:
+              description: "Sets `absher_refresh_token` (`HttpOnly; SameSite=Lax; Path=/v1/auth; Max-Age=604800`; `Secure` in production)"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email and password (uniform 401 on failure)
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated successfully; accessToken returned in JSON and rotating refresh token set via HttpOnly cookie
+          headers:
+            Set-Cookie:
+              description: "Sets `absher_refresh_token` (`HttpOnly; SameSite=Lax; Path=/v1/auth; Max-Age=604800`; `Secure` in production)"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate HttpOnly `absher_refresh_token` cookie and issue a fresh 15m access token (no request body)
+      description: "Reads the `absher_refresh_token` HttpOnly cookie automatically sent via `withCredentials: true` / `credentials: 'include'`. Verifies SHA-256 hash and expiry, rotates the cookie, and returns `{ accessToken, expiresIn }`. Clears stale DB hash and cookie on 401."
+      operationId: refreshToken
+      security:
+        - RefreshCookieAuth: []
+      responses:
+        '200':
+          description: Fresh access token returned and refresh cookie rotated
+          headers:
+            Set-Cookie:
+              description: "Rotates `absher_refresh_token` (`HttpOnly; SameSite=Lax; Path=/v1/auth; Max-Age=604800`; `Secure` in production)"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessTokenResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current user's stored refresh token hash and clear the HttpOnly refresh cookie
+      operationId: logout
+      responses:
+        '204':
+          description: Logged out, refresh token hash revoked, and `absher_refresh_token` cookie cleared
+          headers:
+            Set-Cookie:
+              description: "Clears `absher_refresh_token` (`Max-Age=0; Path=/v1/auth; HttpOnly; SameSite=Lax`)"
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  # ============================================================
+  # USERS & PROVIDERS
+  # ============================================================
+  /users/me:
+    get:
+      tags: [Users & Providers]
+      summary: Get current authenticated user profile
+      operationId: getMe
+      responses:
+        '200':
+          description: Current user details (includes own phone; never password or token hashes)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+    patch:
+      tags: [Users & Providers]
+      summary: Update current authenticated user details
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Updated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /providers/me:
+    get:
+      tags: [Users & Providers]
+      summary: Get current Provider's own profile & ID verification status (`@Roles('provider')`; declare ABOVE `/providers/{id}`!)
+      operationId: getMyProviderProfile
+      responses:
+        '200':
+          description: Current provider profile including verificationStatus, hasIdDocument, and rejection reason
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProviderProfileResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+    patch:
+      tags: [Users & Providers]
+      summary: Update current Provider's bio (`@Roles('provider')`)
+      operationId: updateMyProviderProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProviderProfileRequest'
+      responses:
+        '200':
+          description: Updated provider profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProviderProfileResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /providers/me/verification:
+    post:
+      tags: [Users & Providers]
+      summary: Upload or re-upload Provider ID image for manual Admin verification (`@Roles('provider')`)
+      description: Accepts a single JPEG, PNG, or WebP image (<= 5MB) via `multipart/form-data` (field `file`). Stored privately on backend volume (never served publicly by Nginx), sets `verificationStatus = pending`, and clears any previous rejection reason. Rejected with `409` if already `verified`.
+      operationId: submitProviderVerification
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: National ID or official ID photo (JPEG, PNG, or WebP; max 5MB)
+      responses:
+        '200':
+          description: ID photo uploaded; provider status moved to `pending` for Admin manual review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProviderProfileResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLargeError'
+
+  /providers/{id}:
+    get:
+      tags: [Users & Providers]
+      summary: Get public Provider profile (bio, star rating, completed jobs count; no phone, ID image, or admin notes)
+      operationId: getProviderProfile
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Public provider profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderPublicProfileResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================
+  # CATEGORIES
+  # ============================================================
+  /categories:
+    get:
+      tags: [Categories]
+      summary: List active predefined service categories (5 spec services; Redis cached)
+      operationId: listCategories
+      security: []
+      responses:
+        '200':
+          description: List of active categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CategoryResponse'
+    post:
+      tags: [Categories]
+      summary: Create a service category (`@Roles('admin')`)
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryRequest'
+      responses:
+        '201':
+          description: Category created (invalidates Redis cache)
+          headers:
+            Location:
+              description: URI of the created category
+              schema:
+                type: string
+                example: /v1/categories/11111111-1111-4111-8111-111111111111
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  /categories/{id}:
+    patch:
+      tags: [Categories]
+      summary: Update or enable/disable a service category (`@Roles('admin')`)
+      operationId: updateCategory
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCategoryRequest'
+      responses:
+        '200':
+          description: Category updated (invalidates Redis cache)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  # ============================================================
+  # POSTS
+  # ============================================================
+  /posts:
+    post:
+      tags: [Posts]
+      summary: Create a new service request post (`@Roles('client')`, description-only)
+      operationId: createPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Service post published with status `open`
+          headers:
+            Location:
+              description: URI of the created post
+              schema:
+                type: string
+                example: /v1/posts/22222222-2222-4222-8222-222222222222
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    get:
+      tags: [Posts]
+      summary: Browse Open Service Posts Feed (`@Roles('provider')`, bounded pagination, hides expired ASAP posts)
+      operationId: listOpenPosts
+      parameters:
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: timingType
+          in: query
+          schema:
+            $ref: '#/components/schemas/TimingType'
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+            minimum: 0
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+            minimum: 0
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, maxPriceDesc, maxPriceAsc]
+            default: newest
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          description: Opaque cursor (`createdAt_id`) for keyset pagination
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated open posts (counterparty phone, exactAddress, and map pin omitted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPostsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /posts/mine:
+    get:
+      tags: [Posts]
+      summary: List current Client's own posts (`@Roles('client')`; declare ABOVE `/posts/:id` in controller)
+      operationId: listMyPosts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/PostStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated client posts including `offersCount` and `isExpired`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPostsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /posts/{id}:
+    get:
+      tags: [Posts]
+      summary: Get single post details (anti-oracle 404; unlocks counterparty contact & pin ONLY while active)
+      operationId: getPostById
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Post detail DTO tailored to the caller's role and relationship
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /posts/{id}/cancel:
+    post:
+      tags: [Posts]
+      summary: Permanently cancel an `open` post (`@Roles('client')`, post owner)
+      operationId: cancelOpenPost
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Post moved to `cancelled` and all pending offers marked `rejected`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  /posts/{id}/depart:
+    post:
+      tags: [Posts]
+      summary: Provider marks "Left my place / On the way" (`assigned -> on_the_way`; enables 50% cancel split)
+      operationId: departForPost
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Post transitioned to `on_the_way` with `departedAt` stamped; notification enqueued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  /posts/{id}/start:
+    post:
+      tags: [Posts]
+      summary: Provider marks "Started working" (`on_the_way -> in_progress`; locks client cancellation)
+      operationId: startPostWork
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Post transitioned to `in_progress` with `startedAt` stamped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  # ============================================================
+  # OFFERS & CANCELLATION SETTLEMENT
+  # ============================================================
+  /posts/{id}/offers:
+    post:
+      tags: [Offers]
+      summary: Submit a price offer on an open post (`@Roles('provider')`, requires `verificationStatus = verified` & `offeredPrice <= maxPrice`)
+      description: Hard verification gate — unverified, pending, rejected, or suspended providers receive `403 Forbidden`. Rejects offers on closed/expired posts or duplicate active bids with `409 Conflict`.
+      operationId: createOffer
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOfferRequest'
+      responses:
+        '201':
+          description: Offer submitted (`pending`) and notification enqueued for client
+          headers:
+            Location:
+              description: URI of the offers collection for this post
+              schema:
+                type: string
+                example: /v1/posts/22222222-2222-4222-8222-222222222222/offers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+    get:
+      tags: [Offers]
+      summary: List incoming offers on a Client's post (`@Roles('client')`, post owner; no phones yet)
+      operationId: listPostOffers
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [offeredPriceAsc, ratingDesc, completedJobsDesc, newest]
+            default: offeredPriceAsc
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Offers joined with provider rating & completed jobs count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOffersResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /offers/mine:
+    get:
+      tags: [Offers]
+      summary: List current Provider's offers & active jobs (`@Roles('provider')`)
+      operationId: listMyOffers
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/OfferStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Provider offers (includes unlocked client phone, exactAddress & map pin ONLY on active accepted jobs)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyOffersResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /posts/{id}/offers/{offerId}/decline:
+    post:
+      tags: [Offers]
+      summary: Decline an individual pending offer while keeping post `open` (`@Roles('client')`)
+      operationId: declineOffer
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/OfferId'
+      responses:
+        '200':
+          description: Offer transitioned to `rejected`; post remains `open`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  /posts/{id}/offers/{offerId}/accept:
+    post:
+      tags: [Offers]
+      summary: Accept one offer, place escrow hold in `apps/payments`, and unlock two-way phones & map pin
+      operationId: acceptOffer
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/OfferId'
+      responses:
+        '200':
+          description: Offer accepted, hold created, competing offers rejected, post assigned with provider phone unlocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptOfferResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '502':
+          description: Payments service unavailable while creating hold
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '504':
+          description: Payments service hold request timed out (>2000ms)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /posts/{id}/cancel-and-reopen:
+    post:
+      tags: [Offers]
+      summary: 2-Tier Client Cancel & Re-open (`assigned` -> 100% refund; `on_the_way` -> 50/50 split; `in_progress` -> 409)
+      operationId: cancelAndReopenPost
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelReopenRequest'
+      responses:
+        '200':
+          description: Auto-accepted cancellation logged for Admin, settlement job queued, post re-opened, phones re-hidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelReopenResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  # ============================================================
+  # REVIEWS & COMPLETION
+  # ============================================================
+  /posts/{id}/complete:
+    post:
+      tags: [Reviews]
+      summary: Complete job, submit 1-5 star public rating + optional Admin-only private note, and queue payment release
+      operationId: completePost
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletePostRequest'
+      responses:
+        '200':
+          description: Post completed, provider stats updated, payment release & notification queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompletePostResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  # ============================================================
+  # ADMIN DASHBOARD (OVERVIEW, USERS, POSTS, MODERATION, VERIFICATIONS)
+  # ============================================================
+  /admin/overview:
+    get:
+      tags: [Admin]
+      summary: Get live platform KPI counts for Admin Dashboard home (`@Roles('admin')`)
+      operationId: getAdminOverview
+      responses:
+        '200':
+          description: Aggregated live counts for users, posts, unread moderation items, and pending ID verifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOverviewResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: List and filter Clients and Providers for Admin Users Management (`@Roles('admin')`)
+      operationId: listAdminUsers
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [all, client, provider]
+            default: all
+        - name: isSuspended
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          description: Optional case-insensitive search across fullName, email, or phone
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated Clients and Providers list (never exposes passwordHash, refreshTokenHash, or idDocumentUrl)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAdminUsersResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/posts:
+    get:
+      tags: [Admin]
+      summary: List and filter all platform Service Requests for Admin monitoring (`@Roles('admin')`)
+      description: "Click any post row to open full details via `GET /v1/posts/{id}`."
+      operationId: listAdminPosts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/PostStatus'
+        - name: city
+          in: query
+          schema:
+            type: string
+            maxLength: 60
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of all platform posts ordered by createdAt DESC, id DESC
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAdminPostsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/moderation:
+    get:
+      tags: [Admin]
+      summary: List private client notes and post-assignment cancellation logs (`@Roles('admin')`)
+      operationId: listModerationItems
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [all, admin_note, cancellation]
+            default: all
+        - name: adminStatus
+          in: query
+          schema:
+            $ref: '#/components/schemas/AdminStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated private moderation records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedModerationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/moderation/{type}/{id}:
+    patch:
+      tags: [Admin]
+      summary: Mark a private note or cancellation log as `reviewed` or `action_taken` (`@Roles('admin')`)
+      operationId: updateModerationStatus
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [admin_note, cancellation]
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateModerationStatusRequest'
+      responses:
+        '200':
+          description: Moderation record updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationItemResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /admin/users/{id}/suspend:
+    patch:
+      tags: [Admin]
+      summary: Suspend or unsuspend a user account (`@Roles('admin')`; blocks self-suspension 403)
+      operationId: setUserSuspension
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuspendUserRequest'
+      responses:
+        '200':
+          description: Suspension updated (clears refresh token when suspending)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /admin/verifications:
+    get:
+      tags: [Admin]
+      summary: List Provider manual ID verification requests (`@Roles('admin')`)
+      operationId: listProviderVerifications
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, pending, verified, rejected, unverified]
+            default: pending
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated provider verification queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProviderVerificationsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /admin/verifications/{id}/document:
+    get:
+      tags: [Admin]
+      summary: Stream a Provider's private uploaded ID photo (`@Roles('admin')` ONLY; never served publicly)
+      description: "Returns binary image (`image/jpeg`, `image/png`, or `image/webp`) with `Cache-Control: private, no-store`. Frontend fetches with `Authorization: Bearer` as a Blob (`URL.createObjectURL`). `{id}` is the provider's `userId`."
+      operationId: getProviderVerificationDocument
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Private provider ID image stream
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /admin/verifications/{id}:
+    patch:
+      tags: [Admin]
+      summary: Manually approve (`verified`) or reject (`rejected`) a Provider's ID (`@Roles('admin')`)
+      description: Requires an uploaded ID document when approving (`409` otherwise) and a non-empty `reason` when rejecting (`400` otherwise). Enqueues `provider.verification_updated` email notification. `{id}` is the provider's `userId`.
+      operationId: reviewProviderVerification
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewProviderVerificationRequest'
+      responses:
+        '200':
+          description: Provider verification status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderVerificationItemResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  # ============================================================
+  # PAYMENTS (apps/payments)
+  # ============================================================
+  /payments/mine:
+    get:
+      tags: [Payments]
+      summary: List current Client's payment holds, refunds, and releases (`@Roles('client')`)
+      operationId: listMyPayments
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated client payments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPaymentsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /payments/earnings:
+    get:
+      tags: [Payments]
+      summary: Get current Provider's earnings summary and payout history (`@Roles('provider')`)
+      operationId: getMyEarnings
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Aggregated total earnings plus paginated payout records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderEarningsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # ============================================================
+  # IN-APP NOTIFICATIONS (apps/notifications — :3003)
+  # ============================================================
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List current Client or Provider's in-app bell notifications (`@Roles('client', 'provider')`)
+      description: Offset-paginated inbox ordered newest-first (`created_at DESC, id DESC`), including live `unreadCount` for the navbar bell badge. Frontend polls every ~15-30s and refetches on window focus.
+      operationId: listMyNotifications
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated in-app notifications with unread badge count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark a single in-app notification as read (`@Roles('client', 'provider')`)
+      description: Idempotent. Enforces ownership (`user_id === req.user.sub`) with anti-oracle `404` if missing or owned by another user.
+      operationId: markNotificationRead
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all of the caller's unread notifications as read (`@Roles('client', 'provider')`)
+      operationId: markAllNotificationsRead
+      responses:
+        '200':
+          description: All unread notifications marked as read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllNotificationsReadResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # ============================================================
+  # INTERNAL SERVICE-TO-SERVICE (Blocked by Nginx)
+  # ============================================================
+  /internal/payments/hold:
+    servers:
+      - url: http://payments:3002
+        description: Internal Docker network only (blocked externally by Nginx)
+    post:
+      tags: [Internal]
+      summary: Internal sync escrow hold called by `apps/core` during offer acceptance (blocked by Nginx)
+      operationId: createInternalPaymentHold
+      security:
+        - InternalApiKeyAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Deterministic key (`hold-{offerId}`) preventing duplicate holds on retry
+          schema:
+            type: string
+            example: hold-44444444-4444-4444-8444-444444444444
+        - name: X-Correlation-Id
+          in: header
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentHoldRequest'
+      responses:
+        '201':
+          description: Payment hold created (`status = held`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '200':
+          description: Existing payment hold returned via `Idempotency-Key` replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+# ============================================================
+# COMPONENTS
+# ============================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived (15m) JWT access token held in FE memory
+    RefreshCookieAuth:
+      type: apiKey
+      in: cookie
+      name: absher_refresh_token
+      description: "Rotating opaque refresh token delivered via HttpOnly, SameSite=Lax, Path=/v1/auth cookie (`Secure` in production)"
+    InternalApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-internal-api-key
+      description: Shared internal service secret (never exposed via Nginx)
+
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OfferId:
+      name: offerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationError:
+      description: Validation failed or unknown properties supplied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Request payload is invalid
+              details:
+                - field: offeredPrice
+                  message: offeredPrice must not exceed post maxPrice
+    UnauthorizedError:
+      description: Missing, invalid, or expired credentials/token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Invalid email or password
+              details: []
+    ForbiddenError:
+      description: Authenticated user lacks required role or is suspended
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Insufficient permissions
+              details: []
+    NotFoundError:
+      description: Resource not found (or unowned by non-admin caller — anti-oracle)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Resource not found
+              details: []
+    ConflictError:
+      description: Duplicate record (PG 23505) or invalid state transition (e.g., expired post, cancel during in_progress)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: CONFLICT
+              message: Cannot cancel post once work is in progress
+              details: []
+    PayloadTooLargeError:
+      description: Uploaded file exceeds maximum allowed size (5MB)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: File exceeds maximum size of 5MB
+              details: []
+    RateLimitError:
+      description: Too many requests (`@nestjs/throttler`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: TOO_MANY_REQUESTS
+              message: Rate limit exceeded, try again later
+              details: []
+
+  schemas:
+    # ---------- Shared Enums & Envelopes ----------
+    UserRole:
+      type: string
+      enum: [client, provider, admin]
+
+    VerificationStatus:
+      type: string
+      enum: [unverified, pending, verified, rejected]
+
+    TimingType:
+      type: string
+      enum: [asap, scheduled]
+
+    PostStatus:
+      type: string
+      enum: [open, assigned, on_the_way, in_progress, completed, cancelled]
+
+    OfferStatus:
+      type: string
+      enum: [pending, accepted, rejected, cancelled]
+
+    PaymentStatus:
+      type: string
+      enum: [held, released, refunded_full, split_50_50]
+
+    AdminStatus:
+      type: string
+      enum: [unread, reviewed, action_taken]
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_FAILED
+            message:
+              type: string
+              example: Request payload is invalid
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+
+    # ---------- Auth ----------
+    RegisterClientRequest:
+      type: object
+      additionalProperties: false
+      required: [fullName, email, phone, city, password]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Ahmad Al-Mansour
+        email:
+          type: string
+          format: email
+          example: ahmad@example.com
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+          example: '+966501234567'
+        city:
+          type: string
+          minLength: 2
+          maxLength: 60
+          example: Riyadh
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          example: StrongPass123!
+
+    RegisterProviderRequest:
+      type: object
+      additionalProperties: false
+      required: [fullName, email, phone, city, password]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Omar Al-Harbi
+        email:
+          type: string
+          format: email
+          example: omar@example.com
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+          example: '+966559876543'
+        city:
+          type: string
+          minLength: 2
+          maxLength: 60
+          example: Riyadh
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          example: StrongPass123!
+        bio:
+          type: string
+          maxLength: 500
+          nullable: true
+          example: Fast and reliable personal errands across North Riyadh.
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: ahmad@example.com
+        password:
+          type: string
+          format: password
+          example: StrongPass123!
+
+    AccessTokenResponse:
+      type: object
+      required: [accessToken, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Access token TTL in seconds
+          example: 900
+
+    AuthResponse:
+      type: object
+      required: [user, accessToken, expiresIn]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserResponse'
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Access token TTL in seconds
+          example: 900
+
+    # ---------- Users & Providers ----------
+    UserResponse:
+      type: object
+      required: [id, fullName, email, phone, role, city, isSuspended, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        city:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        isSuspended:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        city:
+          type: string
+          minLength: 2
+          maxLength: 60
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+
+    ProviderPublicProfileResponse:
+      type: object
+      required: [userId, fullName, city, verificationStatus, avgRating, completedJobsCount]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        city:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        verificationStatus:
+          $ref: '#/components/schemas/VerificationStatus'
+        avgRating:
+          type: number
+          format: double
+          example: 4.85
+        completedJobsCount:
+          type: integer
+          example: 24
+
+    MyProviderProfileResponse:
+      type: object
+      required:
+        - userId
+        - fullName
+        - city
+        - verificationStatus
+        - hasIdDocument
+        - avgRating
+        - completedJobsCount
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        city:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        verificationStatus:
+          $ref: '#/components/schemas/VerificationStatus'
+        hasIdDocument:
+          type: boolean
+        verificationRejectionReason:
+          type: string
+          nullable: true
+        avgRating:
+          type: number
+          format: double
+          example: 4.85
+        completedJobsCount:
+          type: integer
+          example: 24
+
+    UpdateProviderProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        bio:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    # ---------- Categories ----------
+    CategoryResponse:
+      type: object
+      required: [id, nameAr, nameEn, slug, iconName, isActive]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nameAr:
+          type: string
+          example: غسيل سيارة
+        nameEn:
+          type: string
+          example: Car Wash
+        slug:
+          type: string
+          example: car-wash
+        iconName:
+          type: string
+          example: car
+        isActive:
+          type: boolean
+
+    CreateCategoryRequest:
+      type: object
+      additionalProperties: false
+      required: [nameAr, nameEn, slug, iconName]
+      properties:
+        nameAr:
+          type: string
+          minLength: 2
+          maxLength: 80
+        nameEn:
+          type: string
+          minLength: 2
+          maxLength: 80
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          maxLength: 80
+        iconName:
+          type: string
+          maxLength: 40
+
+    UpdateCategoryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        nameAr:
+          type: string
+          minLength: 2
+          maxLength: 80
+        nameEn:
+          type: string
+          minLength: 2
+          maxLength: 80
+        iconName:
+          type: string
+          maxLength: 40
+        isActive:
+          type: boolean
+
+    # ---------- Posts ----------
+    CreatePostRequest:
+      type: object
+      additionalProperties: false
+      required: [categoryId, description, city, area, maxPrice, timingType]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Main task details (no custom title; category acts as heading)
+          example: Wash my sedan parked outside Building B before 4 PM.
+        city:
+          type: string
+          minLength: 2
+          maxLength: 60
+          example: Riyadh
+        area:
+          type: string
+          minLength: 2
+          maxLength: 80
+          example: Al Olaya
+        exactAddress:
+          type: string
+          maxLength: 250
+          nullable: true
+          description: Hidden from public feed; revealed to assigned provider only while active
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          nullable: true
+          description: Must be provided together with longitude; revealed only while active
+          example: 24.713552
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          nullable: true
+          example: 46.675296
+        maxPrice:
+          type: number
+          exclusiveMinimum: 0
+          example: 80
+        timingType:
+          $ref: '#/components/schemas/TimingType'
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Required future timestamp when timingType is `scheduled`; must be null when `asap`
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Required future timestamp when timingType is `asap`; must be null when `scheduled`
+
+    PostResponse:
+      type: object
+      required:
+        - id
+        - clientId
+        - category
+        - description
+        - city
+        - area
+        - maxPrice
+        - timingType
+        - status
+        - isExpired
+        - offersCount
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        assignedProviderId:
+          type: string
+          format: uuid
+          nullable: true
+        category:
+          $ref: '#/components/schemas/CategoryResponse'
+        description:
+          type: string
+        city:
+          type: string
+        area:
+          type: string
+        exactAddress:
+          type: string
+          nullable: true
+          description: Included ONLY for post owner or assigned provider while status is assigned/on_the_way/in_progress
+        latitude:
+          type: number
+          nullable: true
+          description: Included ONLY for post owner or assigned provider while active
+        longitude:
+          type: number
+          nullable: true
+          description: Included ONLY for post owner or assigned provider while active
+        counterpartyPhone:
+          type: string
+          nullable: true
+          description: Provider phone (for Client) or Client phone (for Provider) ONLY while assigned/on_the_way/in_progress
+        maxPrice:
+          type: number
+          example: 80
+        timingType:
+          $ref: '#/components/schemas/TimingType'
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/PostStatus'
+        isExpired:
+          type: boolean
+          description: Computed true if status is open and ASAP expiresAt has passed
+        offersCount:
+          type: integer
+          description: Number of pending/active offers on this post (lets FE show Waiting vs Offers Received)
+          example: 3
+        assignedAt:
+          type: string
+          format: date-time
+          nullable: true
+        departedAt:
+          type: string
+          format: date-time
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PaginatedPostsResponse:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostResponse'
+        nextCursor:
+          type: string
+          nullable: true
+
+    # ---------- Offers & Cancellations ----------
+    CreateOfferRequest:
+      type: object
+      additionalProperties: false
+      required: [offeredPrice]
+      properties:
+        offeredPrice:
+          type: number
+          exclusiveMinimum: 0
+          description: Must be <= post.maxPrice
+          example: 65
+        note:
+          type: string
+          maxLength: 300
+          nullable: true
+          example: I am 10 minutes away and bring my own supplies.
+
+    OfferResponse:
+      type: object
+      required: [id, postId, provider, offeredPrice, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        postId:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/ProviderPublicProfileResponse'
+        offeredPrice:
+          type: number
+          example: 65
+        note:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/OfferStatus'
+        createdAt:
+          type: string
+          format: date-time
+
+    MyOfferResponse:
+      allOf:
+        - $ref: '#/components/schemas/OfferResponse'
+        - type: object
+          required: [post]
+          properties:
+            post:
+              $ref: '#/components/schemas/PostResponse'
+
+    PaginatedOffersResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    PaginatedMyOffersResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyOfferResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    AcceptOfferResponse:
+      type: object
+      required: [post, acceptedOfferId, paymentHoldId, heldAmount]
+      properties:
+        post:
+          $ref: '#/components/schemas/PostResponse'
+        acceptedOfferId:
+          type: string
+          format: uuid
+        paymentHoldId:
+          type: string
+          format: uuid
+        heldAmount:
+          type: number
+          example: 65
+
+    CancelReopenRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          example: Provider did not answer my calls for 20 minutes.
+        newExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Optional new future expiry if an ASAP post's original expiresAt has already passed
+
+    CancelReopenResponse:
+      type: object
+      required: [post, settlementQueued, postStatusAtCancel]
+      properties:
+        post:
+          $ref: '#/components/schemas/PostResponse'
+        postStatusAtCancel:
+          type: string
+          enum: [assigned, on_the_way]
+        settlementQueued:
+          type: string
+          enum: [refund_full, split_50_50]
+          description: Settlement job enqueued to apps/payments via BullMQ
+
+    # ---------- Reviews & Completion ----------
+    CompletePostRequest:
+      type: object
+      additionalProperties: false
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        privateNote:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: Strictly visible to Admin only; never shown to providers or other clients
+
+    CompletePostResponse:
+      type: object
+      required: [postId, status, rating, paymentReleaseQueued, completedAt]
+      properties:
+        postId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [completed]
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        paymentReleaseQueued:
+          type: boolean
+          example: true
+        completedAt:
+          type: string
+          format: date-time
+
+    # ---------- Admin Moderation ----------
+    ModerationItemResponse:
+      type: object
+      required: [id, type, postId, clientName, providerId, providerName, providerSuspended, text, adminStatus, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [admin_note, cancellation]
+        postId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        clientName:
+          type: string
+        providerId:
+          type: string
+          format: uuid
+        providerName:
+          type: string
+        providerSuspended:
+          type: boolean
+        postStatusAtCancel:
+          type: string
+          enum: [assigned, on_the_way]
+          nullable: true
+        rating:
+          type: integer
+          nullable: true
+        text:
+          type: string
+          description: Client's privateNote (for admin_note) or mandatory reason (for cancellation)
+        adminStatus:
+          $ref: '#/components/schemas/AdminStatus'
+        adminActionLog:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PaginatedModerationResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationItemResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    UpdateModerationStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [adminStatus]
+      properties:
+        adminStatus:
+          type: string
+          enum: [reviewed, action_taken]
+        adminActionLog:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    AdminOverviewResponse:
+      type: object
+      required:
+        - totalUsers
+        - clientsCount
+        - providersCount
+        - suspendedProvidersCount
+        - openPostsCount
+        - activePostsCount
+        - completedPostsCount
+        - cancelledPostsCount
+        - unreadModerationCount
+        - pendingVerificationsCount
+      properties:
+        totalUsers:
+          type: integer
+          example: 125
+        clientsCount:
+          type: integer
+          example: 80
+        providersCount:
+          type: integer
+          example: 45
+        suspendedProvidersCount:
+          type: integer
+          example: 2
+        openPostsCount:
+          type: integer
+          example: 14
+        activePostsCount:
+          type: integer
+          description: Posts currently in assigned, on_the_way, or in_progress
+          example: 9
+        completedPostsCount:
+          type: integer
+          example: 62
+        cancelledPostsCount:
+          type: integer
+          example: 5
+        unreadModerationCount:
+          type: integer
+          description: Unread ADMIN_NOTES plus unread POST_CANCELLATIONS
+          example: 4
+        pendingVerificationsCount:
+          type: integer
+          description: Providers awaiting manual Admin ID verification
+          example: 3
+
+    AdminUserItemResponse:
+      type: object
+      required:
+        - id
+        - fullName
+        - email
+        - phone
+        - role
+        - city
+        - isSuspended
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        city:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        isSuspended:
+          type: boolean
+        verificationStatus:
+          $ref: '#/components/schemas/VerificationStatus'
+          nullable: true
+        avgRating:
+          type: number
+          format: double
+          nullable: true
+        completedJobsCount:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PaginatedAdminUsersResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserItemResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    AdminPostItemResponse:
+      type: object
+      required:
+        - id
+        - clientId
+        - clientName
+        - category
+        - description
+        - city
+        - area
+        - maxPrice
+        - timingType
+        - status
+        - isExpired
+        - offersCount
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        clientName:
+          type: string
+        assignedProviderId:
+          type: string
+          format: uuid
+          nullable: true
+        assignedProviderName:
+          type: string
+          nullable: true
+        category:
+          $ref: '#/components/schemas/CategoryResponse'
+        description:
+          type: string
+        city:
+          type: string
+        area:
+          type: string
+        maxPrice:
+          type: number
+          example: 80
+        timingType:
+          $ref: '#/components/schemas/TimingType'
+        status:
+          $ref: '#/components/schemas/PostStatus'
+        isExpired:
+          type: boolean
+        offersCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    PaginatedAdminPostsResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPostItemResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    SuspendUserRequest:
+      type: object
+      additionalProperties: false
+      required: [isSuspended]
+      properties:
+        isSuspended:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 300
+          nullable: true
+
+    ProviderVerificationItemResponse:
+      type: object
+      required:
+        - userId
+        - fullName
+        - email
+        - phone
+        - city
+        - verificationStatus
+        - hasIdDocument
+        - updatedAt
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        city:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        verificationStatus:
+          $ref: '#/components/schemas/VerificationStatus'
+        hasIdDocument:
+          type: boolean
+        verificationRejectionReason:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+
+    PaginatedProviderVerificationsResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderVerificationItemResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    ReviewProviderVerificationRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [verified, rejected]
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
+          nullable: true
+          description: Required when status is `rejected` (shown to the provider so they can re-upload)
+
+    # ---------- Payments ----------
+    CreatePaymentHoldRequest:
+      type: object
+      additionalProperties: false
+      required: [postId, offerId, clientId, providerId, totalAmount]
+      properties:
+        postId:
+          type: string
+          format: uuid
+        offerId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        providerId:
+          type: string
+          format: uuid
+        totalAmount:
+          type: number
+          exclusiveMinimum: 0
+          example: 65
+
+    PaymentResponse:
+      type: object
+      required:
+        - id
+        - postId
+        - offerId
+        - clientId
+        - providerId
+        - totalAmount
+        - providerPayoutAmount
+        - clientRefundAmount
+        - platformFeeAmount
+        - status
+        - heldAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        postId:
+          type: string
+          format: uuid
+        offerId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        providerId:
+          type: string
+          format: uuid
+        totalAmount:
+          type: number
+          example: 65
+        providerPayoutAmount:
+          type: number
+          example: 58.5
+        clientRefundAmount:
+          type: number
+          example: 0
+        platformFeeAmount:
+          type: number
+          example: 6.5
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        heldAt:
+          type: string
+          format: date-time
+        settledAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    PaginatedPaymentsResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    ProviderEarningsResponse:
+      type: object
+      required: [totalEarned, heldPending, payouts]
+      properties:
+        totalEarned:
+          type: number
+          description: Sum of providerPayoutAmount across released and split_50_50 payments
+          example: 420.5
+        heldPending:
+          type: number
+          description: Sum of totalAmount currently held on active jobs
+          example: 65
+        payouts:
+          $ref: '#/components/schemas/PaginatedPaymentsResponse'
+
+    # ---------- In-App Notifications ----------
+    NotificationEventType:
+      type: string
+      enum:
+        - offer.created
+        - offer.accepted
+        - provider.departed
+        - post.cancelled
+        - job.completed
+        - provider.verification_updated
+
+    NotificationResponse:
+      type: object
+      required: [id, type, title, body, isRead, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationEventType'
+        title:
+          type: string
+          example: New offer received
+        body:
+          type: string
+          example: Omar Al-Harbi offered 65 SAR on your Car Wash request.
+        postId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Present for post-related events to deep-link directly to the post page; null on provider.verification_updated
+        isRead:
+          type: boolean
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PaginatedNotificationsResponse:
+      type: object
+      required: [data, unreadCount, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+        unreadCount:
+          type: integer
+          minimum: 0
+          description: Total unread notifications for the authenticated user (drives navbar bell badge)
+          example: 3
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    MarkAllNotificationsReadResponse:
+      type: object
+      required: [updatedCount]
+      properties:
+        updatedCount:
+          type: integer
+          minimum: 0
+          example: 3

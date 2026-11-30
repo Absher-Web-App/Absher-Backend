@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, Lint, Typecheck, Build & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install dependencies (lockfile-deterministic)
+        run: npm ci
+
+      - name: Check formatting (Prettier)
+        run: npm run format:check
+
+      - name: Check lint (oxlint)
+        run: npm run lint:check
+
+      - name: Typecheck (tsc)
+        run: npm run typecheck
+
+      - name: Build all apps (core, payments, notifications)
+        run: npm run build:all
+
+      - name: Run unit tests (Vitest)
+        run: npm test
+
+  integration:
+    name: Migrations & E2E Tests (Postgres + Redis)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: absher
+          POSTGRES_PASSWORD: absher_test_pass
+          POSTGRES_DB: core_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U absher -d core_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      PORT: 3001
+      DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/core_test
+      PAYMENTS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/payments_test
+      NOTIFICATIONS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/notifications_test
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-test-jwt-secret-key-minimum-32-chars
+      JWT_EXPIRES_IN: 15m
+      REFRESH_TOKEN_TTL_DAYS: 7
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      UPLOAD_DIR: ./uploads/verifications
+      PAYMENTS_SERVICE_URL: http://localhost:3002
+      INTERNAL_API_KEY: ci-test-internal-api-key-minimum-32-chars
+      PLATFORM_FEE_PERCENT: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install dependencies (lockfile-deterministic)
+        run: npm ci
+
+      - name: Create isolated service test databases
+        run: |
+          node --input-type=module <<'EOF'
+          import { Client } from 'pg';
+
+          const client = new Client({ connectionString: process.env.DATABASE_URL });
+          await client.connect();
+          try {
+            for (const db of ['payments_test', 'notifications_test']) {
+              const exists = await client.query(
+                'SELECT 1 FROM pg_database WHERE datname = $1',
+                [db],
+              );
+              if (exists.rowCount === 0) {
+                await client.query(`CREATE DATABASE ${db}`);
+              }
+            }
+          } finally {
+            await client.end();
+          }
+          EOF
+
+      - name: Run Core migrations against core_test
+        run: npm run migration:run:core
+
+      - name: Run Payments migrations against payments_test
+        run: npm run migration:run:payments
+
+      - name: Run E2E test suite (Vitest + Supertest)
+        run: npm run test:e2e
