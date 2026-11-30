@@ -127,7 +127,11 @@ services:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-replace-with-a-32-char-internal-api-key}
       PLATFORM_FEE_PERCENT: ${PLATFORM_FEE_PERCENT:-10}
     healthcheck:
-      test: ['CMD-SHELL', 'nc -z 127.0.0.1 3002 || exit 1']
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null http://127.0.0.1:3002/v1/health/live || exit 1',
+        ]
       interval: 10s
       timeout: 3s
       retries: 10
