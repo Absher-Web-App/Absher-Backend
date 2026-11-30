@@ -43,6 +43,7 @@ import { uploadConfig } from './config/upload.config.js';
           username: redis.username,
           password: redis.password,
           db: redis.db,
+          ...(redis.tls ? { tls: redis.tls } : {}),
         },
         defaultJobOptions: {
           attempts: 3,

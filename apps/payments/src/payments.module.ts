@@ -70,6 +70,7 @@ import { SettlementsProcessor } from './settlements.processor.js';
           username: redis.username,
           password: redis.password,
           db: redis.db,
+          ...(redis.tls ? { tls: redis.tls } : {}),
         },
         defaultJobOptions: {
           attempts: 3,
@@ -87,9 +88,9 @@ import { SettlementsProcessor } from './settlements.processor.js';
     PaymentsService,
     SettlementsProcessor,
     JwtStrategy,
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
-    { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })
 export class PaymentsModule {}

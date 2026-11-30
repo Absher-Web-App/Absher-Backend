@@ -1,7 +1,7 @@
 import { ConfigService, type ConfigType } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { configureApp } from '@absher/common';
+import { configureApp, parseTrustProxy } from '@absher/common';
 import { paymentsConfig } from './config/payments.config.js';
 import { PaymentsModule } from './payments.module.js';
 
@@ -18,6 +18,7 @@ async function bootstrap(): Promise<void> {
   configureApp(app, {
     excludePrefix: ['internal/payments/hold'],
     corsOrigins,
+    trustProxy: parseTrustProxy(config.get<string>('TRUST_PROXY')),
   });
 
   const swaggerConfig = new DocumentBuilder()

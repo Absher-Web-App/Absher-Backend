@@ -18,6 +18,7 @@ export const envValidationSchema = Joi.object({
   CORS_ORIGINS: Joi.string().default(
     'http://localhost:5173,http://localhost:3000',
   ),
+  TRUST_PROXY: Joi.string().invalid('true').default('uniquelocal'),
   INTERNAL_API_KEY: Joi.string().min(16).required(),
   PLATFORM_FEE_PERCENT: Joi.number().min(0).max(100).default(10),
 });

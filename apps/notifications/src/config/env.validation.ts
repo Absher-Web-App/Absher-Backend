@@ -16,6 +16,7 @@ export const notificationsEnvValidationSchema = Joi.object({
   CORS_ORIGINS: Joi.string().default(
     'http://localhost:5173,http://localhost:3000',
   ),
+  TRUST_PROXY: Joi.string().invalid('true').default('uniquelocal'),
   SMTP_HOST: Joi.string().default('localhost'),
   SMTP_PORT: Joi.number().port().default(1025),
   SMTP_USER: Joi.string().allow('').default(''),

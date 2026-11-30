@@ -25,7 +25,16 @@ describe('Payments config', () => {
     });
   });
 
-  it('percent-decodes username and password from REDIS_URL', () => {
+  it('parses escaped newlines in DATABASE_SSL_CA', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.PAYMENTS_DATABASE_URL =
+      'postgresql://user:pass@db.internal:5432/payments_db';
+    process.env.DATABASE_SSL_CA = 'cert-header\\ncert-body';
+
+    expect(databaseConfig().ca).toBe('cert-header\ncert-body');
+  });
+
+  it('percent-decodes username and password and sets tls on rediss://', () => {
     process.env.REDIS_URL =
       'rediss://pay%40user:s%40cret%231@redis.internal:6380/3';
 
@@ -36,6 +45,7 @@ describe('Payments config', () => {
       username: 'pay@user',
       password: 's@cret#1',
       db: 3,
+      tls: {},
     });
   });
 
@@ -54,5 +64,6 @@ describe('Payments config', () => {
     expect(error).toBeUndefined();
     expect(value.DATABASE_SSL).toBe(true);
     expect(value.DATABASE_SSL_REJECT_UNAUTHORIZED).toBe(true);
+    expect(value.DATABASE_SSL_CA).toBe('pem');
   });
 });

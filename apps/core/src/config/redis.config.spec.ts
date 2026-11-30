@@ -11,7 +11,7 @@ describe('redisConfig', () => {
     }
   });
 
-  it('percent-decodes username and password from REDIS_URL', () => {
+  it('percent-decodes username and password and enables TLS on rediss://', () => {
     process.env.REDIS_URL =
       'rediss://absher%40user:p%40ss%3A123%2F@redis.internal:6380/2';
 
@@ -24,6 +24,13 @@ describe('redisConfig', () => {
       username: 'absher@user',
       password: 'p@ss:123/',
       db: 2,
+      tls: {},
     });
+  });
+
+  it('omits tls on plaintext redis:// URLs', () => {
+    process.env.REDIS_URL = 'redis://localhost:6379/0';
+
+    expect(redisConfig().tls).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { configureApp } from '@absher/common';
+import { configureApp, parseTrustProxy } from '@absher/common';
 import { NotificationsModule } from './notifications.module.js';
 
 async function bootstrap(): Promise<void> {
@@ -13,7 +13,10 @@ async function bootstrap(): Promise<void> {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  configureApp(app, { corsOrigins });
+  configureApp(app, {
+    corsOrigins,
+    trustProxy: parseTrustProxy(config.get<string>('TRUST_PROXY')),
+  });
 
   const port =
     config.get<number>('NOTIFICATIONS_PORT') ??

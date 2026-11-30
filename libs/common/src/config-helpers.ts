@@ -5,6 +5,7 @@ export interface ParsedRedisConfig {
   username: string | undefined;
   password: string | undefined;
   db: number;
+  tls: Record<string, never> | undefined;
 }
 
 export function parseRedisUrl(
@@ -21,6 +22,7 @@ export function parseRedisUrl(
     username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
     password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
     db: Number.isNaN(db) ? 0 : db,
+    tls: parsed.protocol === 'rediss:' ? {} : undefined,
   };
 }
 
@@ -55,6 +57,38 @@ export function resolveDatabaseSslConfig(): DatabaseSslOptions | false {
       process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false',
     ...(ca ? { ca } : {}),
   };
+}
+
+export type TrustProxySetting = boolean | string | string[];
+
+/**
+ * Parses TRUST_PROXY into a bounded Express `trust proxy` setting.
+ * Never allows blanket `true` (which trusts arbitrary client X-Forwarded-For).
+ */
+export function parseTrustProxy(
+  raw = process.env.TRUST_PROXY,
+): TrustProxySetting {
+  const normalized = raw?.trim();
+  if (!normalized) {
+    return 'uniquelocal';
+  }
+
+  const lower = normalized.toLowerCase();
+  if (lower === 'false' || lower === '0') {
+    return false;
+  }
+  if (lower === 'true') {
+    throw new Error(
+      'TRUST_PROXY=true is unsafe and disallowed; specify a named subnet (e.g. uniquelocal, loopback) or explicit proxy CIDR/IP',
+    );
+  }
+
+  const entries = normalized
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  return entries.length === 1 ? entries[0]! : entries;
 }
 
 export function parseDatabaseConfig(
