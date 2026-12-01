@@ -6,6 +6,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import { NoNulCharacters } from '@absher/common';
 
 export class ReviewVerificationRequest {
   @ApiProperty({ enum: ['verified', 'rejected'] })
@@ -22,5 +23,6 @@ export class ReviewVerificationRequest {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
+  @NoNulCharacters()
   reason?: string;
 }

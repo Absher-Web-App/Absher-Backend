@@ -6,6 +6,7 @@ export * from './app-throttler.guard.js';
 export * from './http-error.filter.js';
 export * from './timing.interceptor.js';
 export * from './validation-exception.factory.js';
+export * from './no-nul-characters.decorator.js';
 export * from './dto/error-response.dto.js';
 export * from './guards/public.decorator.js';
 export * from './guards/roles.decorator.js';

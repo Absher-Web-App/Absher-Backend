@@ -157,8 +157,9 @@ export class PostsService {
     ) {
       throw new NotFoundException('Post not found');
     }
-    const counts = await this.offerCounts([id]);
-    return this.toPostResponseDto(post, viewer, counts.get(id) ?? 0);
+    // The URL may contain an uppercase UUID; database IDs are lowercase.
+    const counts = await this.offerCounts([post.id]);
+    return this.toPostResponseDto(post, viewer, counts.get(post.id) ?? 0);
   }
 
   async advance(
@@ -192,7 +193,7 @@ export class PostsService {
         const payload: NotificationJob = {
           eventId,
           type: 'provider.departed',
-          postId: id,
+          postId: current.id,
           recipientUserId: current.clientId,
           recipientEmail: current.client.email,
           recipientName: current.client.fullName,
@@ -203,8 +204,12 @@ export class PostsService {
           [eventId, JSON.stringify(payload)],
         );
       }
-      const counts = await this.offerCounts([id], manager);
-      return this.toPostResponseDto(current, viewer, counts.get(id) ?? 0);
+      const counts = await this.offerCounts([current.id], manager);
+      return this.toPostResponseDto(
+        current,
+        viewer,
+        counts.get(current.id) ?? 0,
+      );
     });
   }
 

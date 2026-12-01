@@ -174,6 +174,41 @@ describe('Payments Service (e2e)', () => {
     expect(rows[0]?.count).toBe('1');
   });
 
+  it('treats UUIDs as case-insensitive for hold replay and settlement', async () => {
+    const lower = {
+      postId: 'abcdefab-cdef-4abc-8def-abcdefabcde1',
+      offerId: 'abcdefab-cdef-4abc-8def-abcdefabcde2',
+      clientId: 'abcdefab-cdef-4abc-8def-abcdefabcde3',
+      providerId: 'abcdefab-cdef-4abc-8def-abcdefabcde4',
+    };
+    const upper = {
+      postId: lower.postId.toUpperCase(),
+      offerId: lower.offerId.toUpperCase(),
+      clientId: lower.clientId.toUpperCase(),
+      providerId: lower.providerId.toUpperCase(),
+    };
+    const hold = (ids: typeof lower) =>
+      request(app.getHttpServer())
+        .post('/internal/payments/hold')
+        .set('x-internal-api-key', internalApiKey)
+        .set('Idempotency-Key', 'hold-mixed-case')
+        .send({ ...ids, totalAmount: 50 });
+
+    const first = await hold(upper).expect(201);
+    expect(first.body).toMatchObject(lower);
+    for (const ids of [upper, lower]) {
+      const replay = await hold(ids).expect(200);
+      expect(replay.body.id).toBe(first.body.id);
+    }
+
+    const settled = await paymentsService.settlePayment({
+      offerId: upper.offerId,
+      postId: upper.postId,
+      action: 'release',
+    });
+    expect(settled.status).toBe('released');
+  });
+
   it('POST /internal/payments/hold validates fields, forbids extra keys, and rejects oversized or scientific-notation totalAmount with 400', async () => {
     const key = `hold-${basePayload.offerId}`;
 
@@ -311,6 +346,28 @@ describe('Payments Service (e2e)', () => {
       .get('/v1/payments/mine?limit=51')
       .set('Authorization', `Bearer ${clientToken}`)
       .expect(400);
+  });
+
+  it.each([
+    ['/v1/payments/mine', 'client'],
+    ['/v1/payments/earnings', 'provider'],
+  ] as const)('%s limits page to 2147483647', async (path, role) => {
+    const token = signToken({
+      sub: role === 'client' ? clientId : providerId,
+      email: `${role}@absher.sa`,
+      role,
+    });
+    const list = (page: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .query({ page, limit: 50 })
+        .set('Authorization', `Bearer ${token}`);
+
+    await list('2147483647').expect(200);
+    for (const page of ['2147483648', '1000000000000000000']) {
+      const invalid = await list(page).expect(400);
+      expect(invalid.body.error.code).toBe('VALIDATION_FAILED');
+    }
   });
 
   it('GET /v1/payments/mine returns only caller payments ordered newest-first with pagination', async () => {

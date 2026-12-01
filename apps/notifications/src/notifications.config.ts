@@ -7,6 +7,9 @@ export const notificationsEnv = Joi.object({
   NOTIFICATIONS_DATABASE_URL: Joi.string()
     .uri({ scheme: ['postgres', 'postgresql'] })
     .required(),
+  DATABASE_SSL: Joi.boolean().optional(),
+  DATABASE_SSL_REJECT_UNAUTHORIZED: Joi.boolean().default(true),
+  DATABASE_SSL_CA: Joi.string().optional(),
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })
     .required(),
@@ -29,6 +32,7 @@ export const notificationsConfig = registerAs('notifications', () => ({
 }));
 
 export const smtpConfig = registerAs('smtp', () => ({
+  isProduction: process.env.NODE_ENV === 'production',
   host: process.env.SMTP_HOST!,
   port: Number(process.env.SMTP_PORT ?? 1025),
   user: process.env.SMTP_USER,

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { NoNulCharacters } from '@absher/common';
 import type { VerificationStatus } from '@absher/contracts';
 import type { ProviderProfile } from './entities/provider-profile.entity.js';
 
@@ -13,6 +14,7 @@ export class UpdateProviderRequest {
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  @NoNulCharacters()
   bio?: string | null;
 }
 

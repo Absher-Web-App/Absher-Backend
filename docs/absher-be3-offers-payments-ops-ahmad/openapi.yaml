@@ -10,6 +10,7 @@ info:
     - **Base prefix:** `/v1`
     - **JSON naming:** `camelCase` in all request/response payloads (PostgreSQL columns remain `snake_case`).
     - **Fail-closed auth & HttpOnly refresh cookie:** Every endpoint requires `BearerAuth` (short-lived `15m` JWT access token held in FE memory) unless explicitly marked public (`security: []`). Rotating opaque refresh tokens are delivered and rotated strictly via the **`absher_refresh_token`** `HttpOnly; SameSite=Lax; Path=/v1/auth` cookie (`Secure` in production) — never returned in JSON bodies.
+    - **NUL characters:** Text fields and text filters that contain a NUL character (`\u0000`) are rejected with `400`; password contents are not affected.
     - **Error envelope:** All `4xx`/`5xx` responses use the canonical `ErrorEnvelope` schema (`{ error: { code, message, details } }`).
     - **Phone & Map-Pin Privacy:** Owners always see their own data; counterparty `phone`, `exactAddress`, `latitude`, and `longitude` are returned **only** while `post.status` is `assigned`, `on_the_way`, or `in_progress`.
 
@@ -511,11 +512,13 @@ paths:
             $ref: '#/components/schemas/TimingType'
         - name: minPrice
           in: query
+          description: A blank or whitespace-only value is treated as not provided.
           schema:
             type: number
             minimum: 0
         - name: maxPrice
           in: query
+          description: A blank or whitespace-only value is treated as not provided.
           schema:
             type: number
             minimum: 0
@@ -1234,7 +1237,7 @@ paths:
     patch:
       tags: [Admin]
       summary: Manually approve (`verified`) or reject (`rejected`) a Provider's ID (`@Roles('admin')`)
-      description: Requires an uploaded ID document when approving (`409` otherwise) and a non-empty `reason` when rejecting (`400` otherwise). Enqueues `provider.verification_updated` email notification. `{id}` is the provider's `userId`.
+      description: Requires an uploaded ID document when approving (`409` otherwise) and a non-empty `reason` when rejecting (`400` otherwise). Repeating the same decision for the same document (including the same `reason` when rejecting) returns `200` and does not send another notification. A different decision on an already reviewed document returns `409`. Enqueues `provider.verification_updated` email notification. `{id}` is the provider's `userId`.
       operationId: reviewProviderVerification
       parameters:
         - $ref: '#/components/parameters/ResourceId'
@@ -1276,6 +1279,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
             default: 1
         - name: limit
           in: query
@@ -1309,6 +1313,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
             default: 1
         - name: limit
           in: query

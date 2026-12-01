@@ -38,22 +38,26 @@ export interface ParsedDatabaseConfig {
   ca: string | undefined;
 }
 
+function parseBooleanEnv(key: string): boolean | undefined {
+  const raw = process.env[key];
+  if (raw === undefined) return undefined;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  throw new Error(`${key} must be true or false`);
+}
+
 export function resolveDatabaseSslConfig(
   url?: string,
 ): DatabaseSslOptions | false {
   if (url) validateDatabaseUrlTls(url);
   const production = process.env.NODE_ENV === 'production';
-  if (
-    production &&
-    (process.env.DATABASE_SSL === 'false' ||
-      process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === 'false')
-  ) {
+  const ssl = parseBooleanEnv('DATABASE_SSL') ?? production;
+  const rejectUnauthorized =
+    parseBooleanEnv('DATABASE_SSL_REJECT_UNAUTHORIZED') ?? true;
+  if (production && (!ssl || !rejectUnauthorized)) {
     throw new Error('Production databases require verified TLS');
   }
-  const ssl =
-    process.env.DATABASE_SSL !== undefined
-      ? process.env.DATABASE_SSL === 'true'
-      : process.env.NODE_ENV === 'production';
 
   if (!ssl) {
     return false;
@@ -64,8 +68,7 @@ export function resolveDatabaseSslConfig(
     : undefined;
 
   return {
-    rejectUnauthorized:
-      process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false',
+    rejectUnauthorized,
     ...(ca ? { ca } : {}),
   };
 }

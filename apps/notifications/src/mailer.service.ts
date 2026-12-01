@@ -12,6 +12,10 @@ export function createMailTransport(
     host: config.host,
     port: config.port,
     secure: config.port === 465,
+    // Plaintext is allowed only for local mail servers such as Mailpit:
+    // unauthenticated and outside production. Port 465 already uses TLS.
+    requireTLS:
+      config.port !== 465 && (config.isProduction || Boolean(config.user)),
     ...(config.user
       ? { auth: { user: config.user, pass: config.password } }
       : {}),

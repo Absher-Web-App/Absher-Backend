@@ -36,9 +36,17 @@ export class PaymentsService {
   ) {}
 
   async createHold(
-    dto: CreatePaymentHoldDto,
+    request: CreatePaymentHoldDto,
     idempotencyKey: string,
   ): Promise<HoldResult> {
+    // PostgreSQL returns lowercase UUIDs, so normalize before comparing them.
+    const dto: CreatePaymentHoldDto = {
+      ...request,
+      postId: request.postId.toLowerCase(),
+      offerId: request.offerId.toLowerCase(),
+      clientId: request.clientId.toLowerCase(),
+      providerId: request.providerId.toLowerCase(),
+    };
     const existing = await this.findAndValidateReplay(idempotencyKey, dto);
     if (existing) {
       return existing;
@@ -158,7 +166,9 @@ export class PaymentsService {
         );
       }
 
-      if (payment.postId !== jobData.postId) {
+      // Job payloads are not validated; String() keeps a missing postId an
+      // unrecoverable mismatch instead of a retried TypeError.
+      if (payment.postId !== String(jobData.postId).toLowerCase()) {
         throw new UnrecoverableError(
           `Payment offer ${jobData.offerId} post mismatch: expected ${payment.postId}, got ${jobData.postId}`,
         );

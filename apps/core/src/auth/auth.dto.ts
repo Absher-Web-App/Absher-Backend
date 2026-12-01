@@ -9,7 +9,7 @@ import {
   Validate,
   ValidatorConstraint,
 } from 'class-validator';
-import type { UserRole } from '@absher/common';
+import { NoNulCharacters, type UserRole } from '@absher/common';
 import type { User } from '../users/entities/user.entity.js';
 
 @ValidatorConstraint({ name: 'bcryptPasswordLength' })
@@ -23,6 +23,7 @@ export class RegisterClientRequest {
   @ApiProperty({ minLength: 2, maxLength: 100 })
   @IsString()
   @Length(2, 100)
+  @NoNulCharacters()
   fullName: string;
 
   @ApiProperty({ format: 'email' })
@@ -35,11 +36,13 @@ export class RegisterClientRequest {
   @ApiProperty({ minLength: 8, maxLength: 20 })
   @IsString()
   @Length(8, 20)
+  @NoNulCharacters()
   phone: string;
 
   @ApiProperty({ minLength: 2, maxLength: 60 })
   @IsString()
   @Length(2, 60)
+  @NoNulCharacters()
   city: string;
 
   @ApiProperty({
@@ -66,6 +69,7 @@ export class RegisterProviderRequest extends RegisterClientRequest {
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  @NoNulCharacters()
   bio?: string | null;
 }
 

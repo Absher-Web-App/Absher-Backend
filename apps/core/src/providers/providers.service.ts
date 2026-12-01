@@ -279,6 +279,29 @@ export class ProvidersService {
           'Verification document changed; reload before reviewing',
         );
       }
+      if (
+        reviewedDocumentVersion !== undefined &&
+        (profile.verificationStatus === 'verified' ||
+          profile.verificationStatus === 'rejected')
+      ) {
+        // The row lock makes this check safe for concurrent reviews. An exact
+        // repeat must not add another outbox event.
+        const sameDecision =
+          profile.verificationStatus === status &&
+          (status === 'verified' ||
+            profile.verificationRejectionReason === reason);
+        if (!sameDecision) {
+          throw new ConflictException(
+            'Verification document has already been reviewed',
+          );
+        }
+        const reviewed = await repo.findOne({
+          where: { userId },
+          relations: { user: true },
+        });
+        if (!reviewed) throw new NotFoundException('Provider not found');
+        return this.toVerificationItem(reviewed);
+      }
       if (status === 'verified' && !profile.idDocumentUrl) {
         throw new ConflictException('An uploaded ID document is required');
       }

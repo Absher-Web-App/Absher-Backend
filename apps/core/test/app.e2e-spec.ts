@@ -693,6 +693,204 @@ describe('Core App (e2e)', () => {
     }
   });
 
+  describe('review regressions', () => {
+    const bearer = (sub: string, role: 'client' | 'provider' | 'admin') =>
+      `Bearer ${new JwtService({ secret: process.env.JWT_SECRET }).sign({
+        sub,
+        role,
+        email: `${role}@example.test`,
+      })}`;
+
+    const createUser = (role: 'client' | 'provider') => {
+      const id = randomUUID();
+      return app
+        .get(DataSource)
+        .getRepository(User)
+        .save({
+          id,
+          fullName: `Test ${role}`,
+          email: `${id}@example.test`,
+          phone: id.slice(0, 18),
+          city: 'Riyadh',
+          role,
+          passwordHash: 'unused-test-hash',
+        });
+    };
+
+    // beforeEach truncates users and categories (cascading to the rest).
+    const createPost = async (id: string = randomUUID()) => {
+      const db = app.get(DataSource);
+      const client = await createUser('client');
+      const provider = await createUser('provider');
+      const category = await db.getRepository(ServiceCategory).save({
+        nameAr: 'اختبار',
+        nameEn: 'Test',
+        slug: `test-${randomUUID()}`,
+        iconName: 'test',
+        isActive: true,
+      });
+      await db.getRepository(JobPost).save({
+        id,
+        clientId: client.id,
+        categoryId: category.id,
+        description: 'Regression test post',
+        city: 'Riyadh',
+        area: 'Test area',
+        maxPrice: '50.00',
+        timingType: 'asap',
+        expiresAt: new Date(Date.now() + 3600_000),
+        status: 'open',
+      });
+      return { id, client, provider, category };
+    };
+
+    it('does not repeat or overwrite a verification review', async () => {
+      const db = app.get(DataSource);
+      const http = request(app.getHttpServer());
+      // Stop polling so outbox rows stay in place to be counted.
+      await app.get(PostNotificationRelay).beforeApplicationShutdown();
+      const adminBearer = bearer(randomUUID(), 'admin');
+
+      const createPending = async () => {
+        const { id } = await createUser('provider');
+        const key = `${randomUUID()}.png`;
+        await db.getRepository(ProviderProfile).insert({
+          userId: id,
+          verificationStatus: 'pending',
+          idDocumentUrl: key,
+        });
+        const documentVersion = createHash('sha256').update(key).digest('hex');
+        return {
+          id,
+          review: (status: 'verified' | 'rejected', reason?: string) =>
+            http
+              .patch(`/v1/admin/verifications/${id}`)
+              .set('Authorization', adminBearer)
+              .send({ status, documentVersion, reason }),
+          events: async () =>
+            (
+              await db.query(
+                `SELECT event_id FROM notification_outbox
+                 WHERE payload->>'recipientUserId' = $1`,
+                [id],
+              )
+            ).length as number,
+        };
+      };
+
+      const approved = await createPending();
+      await approved.review('verified').expect(200);
+      const repeated = await approved.review('verified').expect(200);
+      expect(repeated.body.verificationStatus).toBe('verified');
+      await approved.review('rejected', 'Too late').expect(409);
+      expect(await approved.events()).toBe(1);
+
+      const rejected = await createPending();
+      await rejected.review('rejected', 'Blurry photo').expect(200);
+      await rejected.review('rejected', ' Blurry photo ').expect(200);
+      await rejected.review('rejected', 'Another reason').expect(409);
+      await rejected.review('verified').expect(409);
+      expect(await rejected.events()).toBe(1);
+      expect(
+        await app.get(ProvidersService).getProfile(rejected.id),
+      ).toMatchObject({
+        verificationStatus: 'rejected',
+        verificationRejectionReason: 'Blurry photo',
+      });
+
+      const duplicate = await createPending();
+      const same = await Promise.all([
+        duplicate.review('verified'),
+        duplicate.review('verified'),
+      ]);
+      expect(same.map(({ status }) => status)).toEqual([200, 200]);
+      expect(await duplicate.events()).toBe(1);
+
+      const contested = await createPending();
+      const competing = await Promise.all([
+        contested.review('verified'),
+        contested.review('rejected', 'Blurry photo'),
+      ]);
+      expect(competing.map(({ status }) => status).sort()).toEqual([200, 409]);
+      expect(await contested.events()).toBe(1);
+    });
+
+    it('counts offers when the post ID in the URL is uppercase', async () => {
+      const db = app.get(DataSource);
+      const http = request(app.getHttpServer());
+      await app.get(PostNotificationRelay).beforeApplicationShutdown();
+      const { id, client, provider } = await createPost(
+        `abcdef${randomUUID().slice(6)}`,
+      );
+      await db.getRepository(Offer).save({
+        postId: id,
+        providerId: provider.id,
+        status: 'accepted',
+        offeredPrice: '40.00',
+      });
+      const path = `/v1/posts/${id.toUpperCase()}`;
+
+      const detail = await http
+        .get(path)
+        .set('Authorization', bearer(client.id, 'client'))
+        .expect(200);
+      expect(detail.body).toMatchObject({ id, offersCount: 1 });
+
+      await db.getRepository(JobPost).update(id, {
+        status: 'assigned',
+        assignedProviderId: provider.id,
+        assignedAt: new Date(),
+      });
+      for (const action of ['depart', 'start']) {
+        const advanced = await http
+          .post(`${path}/${action}`)
+          .set('Authorization', bearer(provider.id, 'provider'))
+          .expect(200);
+        expect(advanced.body).toMatchObject({ id, offersCount: 1 });
+      }
+      expect(
+        await db.query(
+          "SELECT event_id FROM notification_outbox WHERE payload->>'postId' = $1",
+          [id],
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('rejects NUL in body and query text, and ignores blank price filters', async () => {
+      const http = request(app.getHttpServer());
+      const { id, client, provider, category } = await createPost();
+      const nulBody = await http
+        .post('/v1/posts')
+        .set('Authorization', bearer(client.id, 'client'))
+        .send({
+          categoryId: category.id,
+          description: 'Please help\0 me today',
+          city: 'Riyadh',
+          area: 'Test area',
+          maxPrice: 20,
+          timingType: 'asap',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        })
+        .expect(400);
+      expect(nulBody.body.error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: [expect.objectContaining({ field: 'description' })],
+      });
+
+      const browse = (query: string) =>
+        http
+          .get(`/v1/posts?${query}`)
+          .set('Authorization', bearer(provider.id, 'provider'));
+      await browse('city=%00').expect(400);
+      for (const query of ['maxPrice=', 'maxPrice=%20', 'minPrice=']) {
+        const result = await browse(`city=Riyadh&${query}`).expect(200);
+        expect(result.body.data).toEqual([expect.objectContaining({ id })]);
+      }
+      const filtered = await browse('city=Riyadh&maxPrice=0').expect(200);
+      expect(filtered.body.data).toEqual([]);
+    });
+  });
+
   describe('admin post helpers', () => {
     const clientId = randomUUID();
     const providerId = randomUUID();

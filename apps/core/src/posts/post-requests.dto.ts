@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -15,6 +15,7 @@ import {
   Min,
   ValidateBy,
 } from 'class-validator';
+import { NoNulCharacters } from '@absher/common';
 import type { PostStatus, TimingType } from '@absher/contracts';
 
 const timingTypes = ['asap', 'scheduled'];
@@ -26,6 +27,12 @@ const postStatuses = [
   'completed',
   'cancelled',
 ];
+// Number('') is 0, so a blank filter must be removed before conversion.
+const toOptionalNumber = ({ value }: { value: unknown }): unknown => {
+  if (typeof value !== 'string') return value;
+  return value.trim() === '' ? undefined : Number(value);
+};
+
 export type PostSort = 'newest' | 'maxPriceDesc' | 'maxPriceAsc';
 
 export class CreatePostRequest {
@@ -36,22 +43,26 @@ export class CreatePostRequest {
   @ApiProperty({ minLength: 10, maxLength: 1000 })
   @IsString()
   @Length(10, 1000)
+  @NoNulCharacters()
   description: string;
 
   @ApiProperty({ minLength: 2, maxLength: 60 })
   @IsString()
   @Length(2, 60)
+  @NoNulCharacters()
   city: string;
 
   @ApiProperty({ minLength: 2, maxLength: 80 })
   @IsString()
   @Length(2, 80)
+  @NoNulCharacters()
   area: string;
 
   @ApiPropertyOptional({ type: String, maxLength: 250, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(250)
+  @NoNulCharacters()
   exactAddress?: string | null;
 
   @ApiPropertyOptional({
@@ -137,6 +148,7 @@ export class FilterPostsQueryDto extends PostPageQuery {
   @ApiPropertyOptional({ type: String })
   @IsOptional()
   @IsString()
+  @NoNulCharacters()
   city?: string;
 
   @ApiPropertyOptional({ enum: timingTypes })
@@ -146,14 +158,14 @@ export class FilterPostsQueryDto extends PostPageQuery {
 
   @ApiPropertyOptional({ type: Number, minimum: 0 })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(toOptionalNumber)
   @IsNumber()
   @Min(0)
   minPrice?: number;
 
   @ApiPropertyOptional({ type: Number, minimum: 0 })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(toOptionalNumber)
   @IsNumber()
   @Min(0)
   maxPrice?: number;
