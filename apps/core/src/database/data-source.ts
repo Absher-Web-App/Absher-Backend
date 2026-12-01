@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
+import { resolveDatabaseSslConfig } from '../../../../libs/common/src/config-helpers.js';
 import { ServiceCategory } from '../categories/entities/service-category.entity.js';
 import { Offer } from '../offers/entities/offer.entity.js';
 import { PostCancellation } from '../offers/entities/post-cancellation.entity.js';
@@ -21,6 +22,7 @@ export const coreDataSource = new DataSource({
   url:
     process.env.DATABASE_URL ??
     'postgresql://absher:absher_dev_pass@localhost:5432/core_db',
+  ssl: resolveDatabaseSslConfig(),
   entities: [
     User,
     ServiceCategory,

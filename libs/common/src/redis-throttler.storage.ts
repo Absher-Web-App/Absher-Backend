@@ -46,6 +46,8 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
         const effectiveBlockMs = blockDuration > 0 ? blockDuration : pttlMs;
         if (blockDuration > 0) {
           await this.redis.psetex(blockKey, effectiveBlockMs, '1');
+          // Clear the hit counter so the next request starts fresh once the block expires
+          await this.redis.del(redisKey);
         }
         timeToBlockExpire = Math.ceil(effectiveBlockMs / 1000);
       }

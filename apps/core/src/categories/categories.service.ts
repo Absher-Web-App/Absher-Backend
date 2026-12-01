@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { ServiceCategory } from './entities/service-category.entity.js';
@@ -20,10 +20,8 @@ export class CategoriesService {
   ) {}
 
   async findActiveById(categoryId: string): Promise<ServiceCategory | null> {
-    void this.categoriesRepo;
-    void categoryId;
-    throw new NotImplementedException(
-      'TODO(BE-1): CategoriesService.findActiveById',
-    );
+    return this.categoriesRepo.findOne({
+      where: { id: categoryId, isActive: true },
+    });
   }
 }

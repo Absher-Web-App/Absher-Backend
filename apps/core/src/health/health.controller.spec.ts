@@ -49,4 +49,29 @@ describe('HealthController', () => {
     expect(mockRedis.ping).toHaveBeenCalledTimes(1);
     expect(result.status).toBe('ok');
   });
+
+  it('fails readiness when Redis returns non-PONG response', async () => {
+    mockDb.pingCheck.mockResolvedValue({ database: { status: 'up' } });
+    mockRedis.ping.mockResolvedValue('LOADING');
+
+    await expect(controller.getReady()).rejects.toThrow(
+      'Unexpected Redis PING response: LOADING',
+    );
+  });
+
+  it('fails readiness when Redis ping rejects', async () => {
+    mockDb.pingCheck.mockResolvedValue({ database: { status: 'up' } });
+    mockRedis.ping.mockRejectedValue(new Error('Redis connection refused'));
+
+    await expect(controller.getReady()).rejects.toThrow(
+      'Redis connection refused',
+    );
+  });
+
+  it('fails readiness when database pingCheck rejects', async () => {
+    mockDb.pingCheck.mockRejectedValue(new Error('DB connection lost'));
+    mockRedis.ping.mockResolvedValue('PONG');
+
+    await expect(controller.getReady()).rejects.toThrow('DB connection lost');
+  });
 });

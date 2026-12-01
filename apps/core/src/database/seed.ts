@@ -75,10 +75,21 @@ async function seed(): Promise<void> {
   await coreDataSource.initialize();
 
   try {
-    const passwordHash = await bcrypt.hash(
-      process.env.SEED_DEFAULT_PASSWORD ?? 'AbsherDemo123!',
-      10,
-    );
+    const rawPassword = process.env.SEED_DEFAULT_PASSWORD;
+    if (process.env.NODE_ENV === 'production') {
+      if (process.env.ALLOW_PRODUCTION_SEED !== 'true') {
+        throw new Error(
+          'Refusing to run demo seed in production without ALLOW_PRODUCTION_SEED=true',
+        );
+      }
+      if (!rawPassword || rawPassword.length < 12) {
+        throw new Error(
+          'SEED_DEFAULT_PASSWORD (minimum 12 characters) is required when seeding in production',
+        );
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(rawPassword ?? 'AbsherDemo123!', 10);
 
     const uploadDir = process.env.UPLOAD_DIR ?? './uploads/verifications';
     await mkdir(uploadDir, { recursive: true });

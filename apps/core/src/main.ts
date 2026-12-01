@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { configureApp } from '@absher/common';
+import { configureApp, parseTrustProxy } from '@absher/common';
 import { AppModule } from './app.module.js';
 
 async function bootstrap(): Promise<void> {
@@ -14,7 +14,10 @@ async function bootstrap(): Promise<void> {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  configureApp(app, { corsOrigins });
+  configureApp(app, {
+    corsOrigins,
+    trustProxy: parseTrustProxy(config.get<string>('TRUST_PROXY')),
+  });
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Absher Core API')
