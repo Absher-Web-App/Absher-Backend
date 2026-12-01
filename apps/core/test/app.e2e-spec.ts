@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { JwtService } from '@nestjs/jwt';
 import { uploadConfig } from '../src/config/upload.config.js';
 import type { Server } from 'node:http';
 import { DataSource, In } from 'typeorm';
@@ -18,7 +19,6 @@ import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
 import request from 'supertest';
 import { configureApp } from '@absher/common';
 import { AppModule } from '../src/app.module.js';
-import { CategoriesService } from '../src/categories/categories.service.js';
 import { ServiceCategory } from '../src/categories/entities/service-category.entity.js';
 import { JobPost } from '../src/posts/entities/job-post.entity.js';
 import { Offer } from '../src/offers/entities/offer.entity.js';
@@ -39,19 +39,23 @@ describe('Core App (e2e)', () => {
         verificationDir: uploadDir,
         maxFileSizeBytes: 5 * 1024 * 1024,
       })
-      .overrideProvider(CategoriesService)
-      .useValue({
-        findActiveById: (id: string) =>
-          app
-            .get(DataSource)
-            .getRepository(ServiceCategory)
-            .findOneBy({ id, isActive: true }),
-      })
       .compile();
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
     await app.init();
+  });
+
+  beforeEach(async () => {
+    const db = app.get(DataSource);
+    if (
+      !new URL((db.options as { url: string }).url).pathname.endsWith('_test')
+    ) {
+      throw new Error('Refusing to truncate a non-test core database');
+    }
+    await db.query(
+      'TRUNCATE notification_outbox, users, service_categories RESTART IDENTITY CASCADE',
+    );
   });
 
   afterAll(async () => {
@@ -241,6 +245,25 @@ describe('Core App (e2e)', () => {
         verificationStatus: 'pending',
       });
       const previousKey = await providers.getVerificationDocumentKey(userId);
+      const adminId = randomUUID();
+      const adminBearer = `Bearer ${new JwtService({
+        secret: process.env.JWT_SECRET,
+      }).sign({
+        sub: adminId,
+        role: 'admin',
+        email: 'admin@example.test',
+      })}`;
+      await http
+        .get(`/v1/admin/verifications/${userId}/document`)
+        .set('Authorization', bearer)
+        .expect(403);
+      const viewed = await http
+        .get(`/v1/admin/verifications/${userId}/document`)
+        .set('Authorization', adminBearer)
+        .expect(200);
+      const reviewedVersion = viewed.headers['x-document-version'];
+      expect(reviewedVersion).toMatch(/^[a-f0-9]{64}$/);
+      expect(viewed.headers['cache-control']).toBe('private, no-store');
       expect(previousKey).toEqual(expect.any(String));
       const pending = await providers.listVerifications({
         status: 'pending',
@@ -291,9 +314,33 @@ describe('Core App (e2e)', () => {
         'phone',
       ])
         expect(publicProfile.body).not.toHaveProperty(key);
-      expect(
-        await providers.setVerificationResult(userId, 'verified'),
-      ).toMatchObject({
+      for (const status of ['verified', 'rejected']) {
+        await http
+          .patch(`/v1/admin/verifications/${userId}`)
+          .set('Authorization', adminBearer)
+          .send({
+            status,
+            documentVersion: reviewedVersion,
+            reason: 'Reviewed old upload',
+          })
+          .expect(409);
+      }
+      expect((await providers.getProfile(userId)).verificationStatus).toBe(
+        'pending',
+      );
+      const currentDocument = await http
+        .get(`/v1/admin/verifications/${userId}/document`)
+        .set('Authorization', adminBearer)
+        .expect(200);
+      const approved = await http
+        .patch(`/v1/admin/verifications/${userId}`)
+        .set('Authorization', adminBearer)
+        .send({
+          status: 'verified',
+          documentVersion: currentDocument.headers['x-document-version'],
+        })
+        .expect(200);
+      expect(approved.body).toMatchObject({
         verificationStatus: 'verified',
         verificationRejectionReason: null,
       });
@@ -463,6 +510,52 @@ describe('Core App (e2e)', () => {
           ]),
         );
       }
+      const futureScheduledAt = new Date(Date.now() + 7200_000).toISOString();
+      for (const timing of [
+        { timingType: 'asap', scheduledAt: futureScheduledAt },
+        { timingType: 'scheduled', scheduledAt: futureScheduledAt },
+        {
+          timingType: 'scheduled',
+          expiresAt: null,
+          scheduledAt: new Date(0).toISOString(),
+        },
+      ]) {
+        await http
+          .post('/v1/posts')
+          .set('Authorization', client.bearer)
+          .send({ ...payload, ...timing })
+          .expect(400);
+      }
+      const scheduled = await http
+        .post('/v1/posts')
+        .set('Authorization', client.bearer)
+        .send({
+          ...payload,
+          timingType: 'scheduled',
+          expiresAt: null,
+          scheduledAt: futureScheduledAt,
+        })
+        .expect(201);
+      expect(scheduled.body).toMatchObject({
+        timingType: 'scheduled',
+        scheduledAt: futureScheduledAt,
+        expiresAt: null,
+        exactAddress: payload.exactAddress,
+        latitude: payload.latitude,
+        longitude: payload.longitude,
+      });
+      await posts.delete(scheduled.body.id);
+      await db
+        .getRepository(ServiceCategory)
+        .update(category.id, { isActive: false });
+      await http
+        .post('/v1/posts')
+        .set('Authorization', client.bearer)
+        .send(payload)
+        .expect(404);
+      await db
+        .getRepository(ServiceCategory)
+        .update(category.id, { isActive: true });
       const create = () =>
         http
           .post('/v1/posts')
@@ -624,15 +717,11 @@ describe('Core App (e2e)', () => {
     let postsService: PostsService;
     let baseline: Record<string, number>;
 
-    beforeAll(async () => {
+    beforeEach(async () => {
       const db = app.get(DataSource);
       postsService = app.get(PostsService);
-      const rows = (await db.query(
-        'SELECT status, COUNT(*)::int AS count FROM job_posts GROUP BY status',
-      )) as Array<{ status: string; count: number }>;
-      baseline = Object.fromEntries(
-        rows.map(({ status, count }) => [status, count]),
-      );
+      baseline = {};
+
       await db.getRepository(User).save(
         [
           {
@@ -769,7 +858,7 @@ describe('Core App (e2e)', () => {
       ]);
     });
 
-    afterAll(async () => {
+    afterEach(async () => {
       const db = app.get(DataSource);
       const ids = Object.values(postIds);
       await db.getRepository(Offer).delete({ postId: In(ids) });
@@ -911,6 +1000,71 @@ describe('Core App (e2e)', () => {
         cancelledPostsCount: (baseline.cancelled ?? 0) + 1,
       });
     });
+  });
+
+  it('enforces complete coordinate pairs for direct database writers', async () => {
+    const db = app.get(DataSource);
+    const clientId = randomUUID();
+    const categoryId = randomUUID();
+    const postId = randomUUID();
+    try {
+      await db.query(
+        `INSERT INTO users (id, full_name, email, phone, password_hash, role, city)
+         VALUES ($1, $2, $3, $4, $5, 'client', $6)`,
+        [
+          clientId,
+          'Coordinate Constraint Client',
+          `${clientId}@example.test`,
+          `+966${Date.now().toString().slice(-9)}`,
+          'test-password-hash',
+          'Riyadh',
+        ],
+      );
+      await db.query(
+        `INSERT INTO service_categories (id, name_ar, name_en, slug, icon_name)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [
+          categoryId,
+          'اختبار',
+          'Coordinate test',
+          `coordinate-${categoryId}`,
+          'test',
+        ],
+      );
+      await db.query(
+        `INSERT INTO job_posts
+          (id, client_id, category_id, description, city, area, max_price, timing_type, scheduled_at, latitude, longitude)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'scheduled', NOW(), $8, $9)`,
+        [
+          postId,
+          clientId,
+          categoryId,
+          'A direct database coordinate constraint test',
+          'Riyadh',
+          'Test Area',
+          10,
+          24.7,
+          46.7,
+        ],
+      );
+      await expect(
+        db.query('UPDATE job_posts SET latitude = NULL WHERE id = $1', [
+          postId,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        db.query(
+          'UPDATE job_posts SET latitude = 90, longitude = 180 WHERE id = $1',
+          [postId],
+        ),
+      ).resolves.toBeDefined();
+    } finally {
+      await db.query('DELETE FROM job_posts WHERE id = $1', [postId]);
+      await db.query('DELETE FROM service_categories WHERE id = $1', [
+        categoryId,
+      ]);
+      await db.query('DELETE FROM users WHERE id = $1', [clientId]);
+    }
   });
 
   it('documents BE-2 post requests and responses in Swagger', () => {

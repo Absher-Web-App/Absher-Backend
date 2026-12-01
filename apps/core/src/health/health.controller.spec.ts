@@ -50,22 +50,24 @@ describe('HealthController', () => {
     expect(result.status).toBe('ok');
   });
 
-  it('fails readiness when Redis returns non-PONG response', async () => {
+  it('reports Redis as down when ping returns non-PONG', async () => {
     mockDb.pingCheck.mockResolvedValue({ database: { status: 'up' } });
     mockRedis.ping.mockResolvedValue('LOADING');
 
-    await expect(controller.getReady()).rejects.toThrow(
-      'Unexpected Redis PING response: LOADING',
-    );
+    await expect(controller.getReady()).resolves.toMatchObject({
+      status: 'ok',
+      details: expect.arrayContaining([{ redis: { status: 'down' } }]),
+    });
   });
 
-  it('fails readiness when Redis ping rejects', async () => {
+  it('reports Redis as down when ping rejects', async () => {
     mockDb.pingCheck.mockResolvedValue({ database: { status: 'up' } });
     mockRedis.ping.mockRejectedValue(new Error('Redis connection refused'));
 
-    await expect(controller.getReady()).rejects.toThrow(
-      'Redis connection refused',
-    );
+    await expect(controller.getReady()).resolves.toMatchObject({
+      status: 'ok',
+      details: expect.arrayContaining([{ redis: { status: 'down' } }]),
+    });
   });
 
   it('fails readiness when database pingCheck rejects', async () => {

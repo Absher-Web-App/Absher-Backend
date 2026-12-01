@@ -12,6 +12,7 @@ import { Review } from '../reviews/entities/review.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { InitCore1764200000000 } from './migrations/1764200000000-InitCore.js';
 import { CreateNotificationOutbox1764200000002 } from './migrations/1764200000002-CreateNotificationOutbox.js';
+import { EnforceCoordinatePair1764200000003 } from './migrations/1764200000003-EnforceCoordinatePair.js';
 
 if (existsSync('.env')) {
   process.loadEnvFile('.env');
@@ -22,7 +23,7 @@ export const coreDataSource = new DataSource({
   url:
     process.env.DATABASE_URL ??
     'postgresql://absher:absher_dev_pass@localhost:5432/core_db',
-  ssl: resolveDatabaseSslConfig(),
+  ssl: resolveDatabaseSslConfig(process.env.DATABASE_URL),
   entities: [
     User,
     ServiceCategory,
@@ -33,7 +34,11 @@ export const coreDataSource = new DataSource({
     Review,
     AdminNote,
   ],
-  migrations: [InitCore1764200000000, CreateNotificationOutbox1764200000002],
+  migrations: [
+    InitCore1764200000000,
+    CreateNotificationOutbox1764200000002,
+    EnforceCoordinatePair1764200000003,
+  ],
   synchronize: false,
   migrationsRun: false,
 });

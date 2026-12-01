@@ -30,6 +30,16 @@ describe('Notifications inbox (e2e)', () => {
     await app.init();
   });
 
+  beforeEach(async () => {
+    const db = app.get(DataSource);
+    if (
+      !new URL((db.options as { url: string }).url).pathname.endsWith('_test')
+    ) {
+      throw new Error('Refusing to truncate a non-test notifications database');
+    }
+    await db.query('TRUNCATE notifications RESTART IDENTITY CASCADE');
+  });
+
   afterAll(async () => {
     if (app) {
       await app

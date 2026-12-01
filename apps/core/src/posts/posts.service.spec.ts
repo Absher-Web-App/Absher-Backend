@@ -75,16 +75,15 @@ describe('Post response privacy', () => {
       expect(service.toPostResponseDto(post, stranger, 2)).toMatchObject(
         hidden,
       );
-      expect(service.toPostResponseDto(post, owner, 2)).toMatchObject(
-        disclosed
-          ? {
-              counterpartyPhone: 'provider phone',
-              exactAddress: 'Private address',
-              latitude: 24.7,
-              longitude: 46.7,
-            }
-          : hidden,
-      );
+      expect(service.toPostResponseDto(post, owner, 2)).toMatchObject({
+        counterpartyPhone: disclosed ? 'provider phone' : null,
+        exactAddress: 'Private address',
+        latitude: 24.7,
+        longitude: 46.7,
+      });
+      expect(
+        service.toPostResponseDto(post, { ...stranger, role: 'admin' }, 2),
+      ).toMatchObject(hidden);
       expect(service.toPostResponseDto(post, assigned, 2)).toMatchObject(
         disclosed
           ? {

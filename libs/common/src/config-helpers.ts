@@ -38,7 +38,18 @@ export interface ParsedDatabaseConfig {
   ca: string | undefined;
 }
 
-export function resolveDatabaseSslConfig(): DatabaseSslOptions | false {
+export function resolveDatabaseSslConfig(
+  url?: string,
+): DatabaseSslOptions | false {
+  if (url) validateDatabaseUrlTls(url);
+  const production = process.env.NODE_ENV === 'production';
+  if (
+    production &&
+    (process.env.DATABASE_SSL === 'false' ||
+      process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === 'false')
+  ) {
+    throw new Error('Production databases require verified TLS');
+  }
   const ssl =
     process.env.DATABASE_SSL !== undefined
       ? process.env.DATABASE_SSL === 'true'
@@ -70,7 +81,7 @@ export function parseTrustProxy(
 ): TrustProxySetting {
   const normalized = raw?.trim();
   if (!normalized) {
-    return 'uniquelocal';
+    return false;
   }
 
   const lower = normalized.toLowerCase();
@@ -91,13 +102,30 @@ export function parseTrustProxy(
   return entries.length === 1 ? entries[0]! : entries;
 }
 
+export function validateDatabaseUrlTls(url: string): void {
+  if (!url) return;
+  const parsed = new URL(url);
+  if (
+    [...parsed.searchParams.keys()].some(
+      (key) =>
+        key.toLowerCase().startsWith('ssl') ||
+        key.toLowerCase() === 'uselibpqcompat',
+    )
+  ) {
+    throw new Error(
+      'Configure database TLS using DATABASE_SSL, DATABASE_SSL_CA, and DATABASE_SSL_REJECT_UNAUTHORIZED, not URL parameters',
+    );
+  }
+}
+
 export function parseDatabaseConfig(
   urlEnvKey = 'DATABASE_URL',
 ): ParsedDatabaseConfig {
+  const url = process.env[urlEnvKey] ?? '';
+  validateDatabaseUrlTls(url);
   const sslOptions = resolveDatabaseSslConfig();
-
   return {
-    url: process.env[urlEnvKey] ?? '',
+    url,
     ssl: sslOptions !== false,
     rejectUnauthorized: sslOptions ? sslOptions.rejectUnauthorized : true,
     ca: sslOptions ? sslOptions.ca : undefined,

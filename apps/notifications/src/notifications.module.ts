@@ -39,6 +39,7 @@ import { NotificationsService } from './notifications.service.js';
       useFactory: (config: ConfigType<typeof notificationsConfig>) => ({
         type: 'postgres' as const,
         url: config.dbUrl,
+        ssl: config.ssl,
         autoLoadEntities: true,
         synchronize: false,
         migrationsRun: false,

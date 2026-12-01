@@ -22,7 +22,7 @@ export function configureApp(
     | undefined;
   const instance = adapter?.getInstance?.();
   if (instance && typeof instance.set === 'function') {
-    instance.set('trust proxy', options.trustProxy ?? 'uniquelocal');
+    instance.set('trust proxy', options.trustProxy ?? false);
   }
 
   app.setGlobalPrefix('v1', { exclude: options.excludePrefix ?? [] });
@@ -34,6 +34,7 @@ export function configureApp(
       ? options.corsOrigins
       : ['http://localhost:5173', 'http://localhost:3000'],
     credentials: true,
+    exposedHeaders: ['X-Document-Version'],
   });
   app.useGlobalPipes(
     new ValidationPipe({

@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -11,17 +10,6 @@ import { configureApp, type JwtPayload, REDIS } from '@absher/common';
 import { PaymentsModule } from '../src/payments.module.js';
 import { PaymentsService } from '../src/payments.service.js';
 
-if (!process.env.PAYMENTS_DATABASE_URL && existsSync('.env')) {
-  process.loadEnvFile('.env');
-}
-
-if (process.env.PAYMENTS_DATABASE_URL) {
-  process.env.PAYMENTS_DATABASE_URL = process.env.PAYMENTS_DATABASE_URL.replace(
-    /\/[^/?]+(\?.*)?$/,
-    '/payments_test$1',
-  );
-}
-
 describe('Payments Service (e2e)', () => {
   let app: INestApplication<Server>;
   let dataSource: DataSource;
@@ -31,6 +19,7 @@ describe('Payments Service (e2e)', () => {
   let jwtService: JwtService;
 
   const clearThrottleKeys = async (): Promise<void> => {
+    if (!redis) return;
     let cursor = '0';
     do {
       const [nextCursor, keys] = await redis.scan(
@@ -64,9 +53,9 @@ describe('Payments Service (e2e)', () => {
 
   beforeAll(async () => {
     const dbUrl = process.env.PAYMENTS_DATABASE_URL ?? '';
-    if (!dbUrl.includes('payments_test')) {
+    if (!new URL(dbUrl).pathname.endsWith('_test')) {
       throw new Error(
-        `Refusing to run E2E tests against non-test DB: ${dbUrl}`,
+        'Refusing to run payments E2E against a non-test database',
       );
     }
 
@@ -92,7 +81,7 @@ describe('Payments Service (e2e)', () => {
 
   afterAll(async () => {
     await clearThrottleKeys();
-    await app.close();
+    await app?.close();
   });
 
   it('GET /v1/health/live returns 200 ok without auth', async () => {

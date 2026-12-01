@@ -411,6 +411,7 @@ export class PostsService {
     const owner = post.clientId === viewer.sub;
     const assigned = post.assignedProviderId === viewer.sub;
     const reveal = active && (owner || assigned);
+    const revealLocation = owner || (active && assigned);
     const {
       id,
       clientId,
@@ -429,10 +430,13 @@ export class PostsService {
       description,
       city,
       area,
-      exactAddress: reveal ? post.exactAddress : null,
-      latitude: reveal && post.latitude != null ? Number(post.latitude) : null,
+      exactAddress: revealLocation ? post.exactAddress : null,
+      latitude:
+        revealLocation && post.latitude != null ? Number(post.latitude) : null,
       longitude:
-        reveal && post.longitude != null ? Number(post.longitude) : null,
+        revealLocation && post.longitude != null
+          ? Number(post.longitude)
+          : null,
       counterpartyPhone: reveal
         ? ((owner ? post.assignedProvider?.phone : post.client?.phone) ?? null)
         : null,

@@ -16,6 +16,9 @@ export default defineConfig({
       DATABASE_URL:
         process.env.TEST_DATABASE_URL ??
         'postgresql://postgres:be2_local_test@127.0.0.1:15432/absher_be2_test',
+      PAYMENTS_DATABASE_URL:
+        process.env.TEST_PAYMENTS_DATABASE_URL ??
+        'postgresql://postgres:be2_local_test@127.0.0.1:15432/absher_be2_payments_test',
       NOTIFICATIONS_DATABASE_URL:
         process.env.TEST_NOTIFICATIONS_DATABASE_URL ??
         'postgresql://postgres:be2_local_test@127.0.0.1:15432/absher_be2_notifications_test',

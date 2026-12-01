@@ -65,6 +65,11 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 1025:1025
+          - 8025:8025
       redis:
         image: redis:7-alpine
         ports:
@@ -80,6 +85,13 @@ jobs:
       DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/core_test
       PAYMENTS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/payments_test
       NOTIFICATIONS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/notifications_test
+      TEST_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/core_test
+      TEST_PAYMENTS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/payments_test
+      TEST_NOTIFICATIONS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/notifications_test
+      TEST_REDIS_URL: redis://localhost:6379
+      TEST_SMTP_HOST: localhost
+      TEST_SMTP_PORT: '1025'
+      TEST_MAILPIT_URL: http://localhost:8025
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-test-jwt-secret-key-minimum-32-chars
       JWT_EXPIRES_IN: 15m
@@ -130,8 +142,11 @@ jobs:
       - name: Run Payments migrations against payments_test
         run: npm run migration:run:payments
 
-      - name: Run integration test suite (if present)
-        run: npx vitest run --config ./vitest.config.int.ts --passWithNoTests
+      - name: Run Notifications migrations against notifications_test
+        run: npm run migration:run:notifications
+
+      - name: Run live TLS and Nginx security tests
+        run: npm run test:infrastructure
 
       - name: Run E2E test suite (Vitest + Supertest)
         run: npm run test:e2e

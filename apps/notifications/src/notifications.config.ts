@@ -1,3 +1,4 @@
+import { resolveDatabaseSslConfig } from '@absher/common';
 import { registerAs } from '@nestjs/config';
 import Joi from 'joi';
 
@@ -22,6 +23,7 @@ export const notificationsEnv = Joi.object({
 
 export const notificationsConfig = registerAs('notifications', () => ({
   dbUrl: process.env.NOTIFICATIONS_DATABASE_URL!,
+  ssl: resolveDatabaseSslConfig(process.env.NOTIFICATIONS_DATABASE_URL),
   jwtSecret: process.env.JWT_SECRET!,
   redisUrl: process.env.REDIS_URL!,
 }));

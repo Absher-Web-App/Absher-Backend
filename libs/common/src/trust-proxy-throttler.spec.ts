@@ -67,7 +67,7 @@ describe('Gateway-aware throttling and trust proxy policy', () => {
     expect(() => parseTrustProxy('true')).toThrow(/unsafe and disallowed/);
   });
 
-  it('ignores spoofed X-Forwarded-For from direct untrusted callers under default uniquelocal policy', async () => {
+  it('ignores spoofed X-Forwarded-For from direct untrusted callers by default', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         ThrottlerModule.forRoot({

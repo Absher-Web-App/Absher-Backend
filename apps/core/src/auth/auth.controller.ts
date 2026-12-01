@@ -1,5 +1,14 @@
-import { Controller, Body, HttpCode, Post, Req, Res } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import {
+  Controller,
+  Body,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { jwtConfig } from '../config/jwt.config.js';
 import {
   ApiBearerAuth,
   ApiCookieAuth,
@@ -30,7 +39,8 @@ const REFRESH_COOKIE = 'absher_refresh_token';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
-    private readonly config: ConfigService,
+    @Inject(jwtConfig.KEY)
+    private readonly config: ConfigType<typeof jwtConfig>,
   ) {}
 
   @Public()
@@ -110,7 +120,7 @@ export class AuthController {
     return {
       httpOnly: true,
       sameSite: 'lax',
-      secure: this.config.get('NODE_ENV') === 'production',
+      secure: this.config.isProduction,
       path: '/v1/auth',
     };
   }

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
@@ -198,7 +198,7 @@ export class ProvidersService {
           ? {}
           : { verificationStatus: status as VerificationStatus },
       relations: { user: true },
-      order: { updatedAt: 'DESC', userId: 'DESC' },
+      order: { updatedAt: 'DESC', id: 'DESC' },
       skip: (filter.page - 1) * filter.limit,
       take: filter.limit,
     });
@@ -215,10 +215,47 @@ export class ProvidersService {
     return profile?.idDocumentUrl ?? null;
   }
 
+  async getVerificationDocument(
+    userId: string,
+  ): Promise<{ key: string; version: string }> {
+    const key = await this.getVerificationDocumentKey(userId);
+    if (!key) throw new NotFoundException('Verification document not found');
+    return { key, version: this.documentVersion(key) };
+  }
+
+  private documentVersion(key: string): string {
+    return createHash('sha256').update(key).digest('hex');
+  }
+
+  async reviewVerification(
+    userId: string,
+    status: 'verified' | 'rejected',
+    reviewedDocumentVersion: string,
+    rejectionReason?: string,
+  ): Promise<ProviderVerificationItemResponse> {
+    return this.applyVerificationResult(
+      userId,
+      status,
+      rejectionReason,
+      reviewedDocumentVersion,
+    );
+  }
+
   async setVerificationResult(
     userId: string,
     status: 'verified' | 'rejected',
     rejectionReason?: string,
+  ): Promise<ProviderVerificationItemResponse> {
+    // Preserve the frozen signature for trusted internal callers. HTTP reviews
+    // must use reviewVerification with the version from the document response.
+    return this.applyVerificationResult(userId, status, rejectionReason);
+  }
+
+  private async applyVerificationResult(
+    userId: string,
+    status: 'verified' | 'rejected',
+    rejectionReason?: string,
+    reviewedDocumentVersion?: string,
   ): Promise<ProviderVerificationItemResponse> {
     const reason = rejectionReason?.trim();
     if (status === 'rejected' && !reason) {
@@ -232,6 +269,16 @@ export class ProvidersService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!profile) throw new NotFoundException('Provider not found');
+      if (
+        reviewedDocumentVersion !== undefined &&
+        (!profile.idDocumentUrl ||
+          this.documentVersion(profile.idDocumentUrl) !==
+            reviewedDocumentVersion)
+      ) {
+        throw new ConflictException(
+          'Verification document changed; reload before reviewing',
+        );
+      }
       if (status === 'verified' && !profile.idDocumentUrl) {
         throw new ConflictException('An uploaded ID document is required');
       }
@@ -247,6 +294,24 @@ export class ProvidersService {
         relations: { user: true },
       });
       if (!updated) throw new NotFoundException('Provider not found');
+      if (reviewedDocumentVersion !== undefined) {
+        const eventId = randomUUID();
+        await manager.query(
+          'INSERT INTO notification_outbox (event_id, payload) VALUES ($1, $2::jsonb)',
+          [
+            eventId,
+            JSON.stringify({
+              eventId,
+              type: 'provider.verification_updated',
+              recipientUserId: userId,
+              recipientEmail: updated.user.email,
+              recipientName: updated.user.fullName,
+              verificationStatus: status,
+              ...(status === 'rejected' ? { rejectionReason: reason } : {}),
+            }),
+          ],
+        );
+      }
       return this.toVerificationItem(updated);
     });
   }

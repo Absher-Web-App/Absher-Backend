@@ -24,6 +24,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:int": "vitest run --config ./vitest.config.int.ts",
+    "test:infrastructure": "vitest run --config ./vitest.config.infrastructure.ts",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "migration:run:core": "tsc -p apps/core/tsconfig.cli.json && npx typeorm migration:run -d dist-cli/core/apps/core/src/database/data-source.js",
     "migration:run:notifications": "tsc -p apps/notifications/tsconfig.cli.json && typeorm migration:run -d dist-cli/notifications/apps/notifications/src/database/data-source.js",

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
+import { resolveDatabaseSslConfig } from '../../../../libs/common/src/config-helpers.js';
 import { Notification } from '../entities/notification.entity.js';
 import { InitNotifications1764200000001 } from './migrations/1764200000001-InitNotifications.js';
 
@@ -14,6 +15,7 @@ if (!url)
 export const notificationsDataSource = new DataSource({
   type: 'postgres',
   url,
+  ssl: resolveDatabaseSslConfig(url),
   entities: [Notification],
   migrations: [InitNotifications1764200000001],
   synchronize: false,

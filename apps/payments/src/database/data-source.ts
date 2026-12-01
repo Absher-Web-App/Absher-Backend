@@ -14,7 +14,7 @@ export const paymentsDataSource = new DataSource({
   url:
     process.env.PAYMENTS_DATABASE_URL ??
     'postgresql://absher:absher_dev_pass@localhost:5432/payments_db',
-  ssl: resolveDatabaseSslConfig(),
+  ssl: resolveDatabaseSslConfig(process.env.PAYMENTS_DATABASE_URL),
   entities: [Payment],
   migrations: [InitPayments1764300000000],
   synchronize: false,

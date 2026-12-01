@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { jwtConfig } from '../config/jwt.config.js';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { configureApp } from '@absher/common';
@@ -19,7 +19,7 @@ describe('AuthController refresh cookie ordering', () => {
       controllers: [AuthController],
       providers: [
         { provide: AuthService, useValue: { refresh, refreshMaxAge: 60_000 } },
-        { provide: ConfigService, useValue: { get: () => 'test' } },
+        { provide: jwtConfig.KEY, useValue: { isProduction: false } },
       ],
     }).compile();
     app = configureApp(moduleRef.createNestApplication());
