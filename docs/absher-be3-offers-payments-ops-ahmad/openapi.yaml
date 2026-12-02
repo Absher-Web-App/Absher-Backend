@@ -1050,10 +1050,16 @@ paths:
     get:
       tags: [Admin]
       summary: List private client notes and post-assignment cancellation logs (`@Roles('admin')`)
+      description: >
+        Returns a unified, newest-first (`createdAt DESC, id DESC`) paginated inbox of
+        `ADMIN_NOTES` and `POST_CANCELLATIONS`. When `type=all`, `page * limit` must not
+        exceed `1000` (`400 VALIDATION_FAILED` otherwise); pass `type=admin_note` or
+        `type=cancellation` (or filter by `adminStatus`) to paginate deeper into a single source.
       operationId: listModerationItems
       parameters:
         - name: type
           in: query
+          description: Filter source (`all` combines both tables with `page * limit <= 1000`; single types have no 1000-item window cap)
           schema:
             type: string
             enum: [all, admin_note, cancellation]
@@ -1064,12 +1070,14 @@ paths:
             $ref: '#/components/schemas/AdminStatus'
         - name: page
           in: query
+          description: 1-based page number (`page * limit <= 1000` when `type=all`)
           schema:
             type: integer
             minimum: 1
             default: 1
         - name: limit
           in: query
+          description: Page size (`1..50`; `page * limit <= 1000` when `type=all`)
           schema:
             type: integer
             minimum: 1
