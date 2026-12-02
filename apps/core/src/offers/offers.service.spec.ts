@@ -707,7 +707,7 @@ describe('OffersService', () => {
       });
       mockOffersRepo.update.mockResolvedValue({ affected: 1 });
       mockOffersQb.execute.mockResolvedValue({ affected: 0 });
-      mockPostsService.markAssigned.mockRejectedValue(
+      mockPostsService.markAssigned.mockRejectedValueOnce(
         new Error('DB write failure'),
       );
 
@@ -733,6 +733,9 @@ describe('OffersService', () => {
         status: 200,
         json: async () => ({ id: holdId, totalAmount: 65 }),
       });
+      mockPostsService.markAssigned.mockResolvedValueOnce(
+        makePost({ status: 'assigned' }),
+      );
       mockOffersRepo.update.mockResolvedValue({ affected: 0 });
 
       await expect(

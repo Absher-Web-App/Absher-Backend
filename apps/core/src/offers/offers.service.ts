@@ -391,6 +391,14 @@ export class OffersService {
           throw new ConflictException('Post has expired');
         }
 
+        // Acquire the job_posts row lock first so concurrent accepts on different
+        // offers serialize on the post row instead of deadlocking across offer rows.
+        const assigned = await this.postsService.markAssigned(
+          manager,
+          postId,
+          offer.providerId,
+        );
+
         const offerRepo = manager.getRepository(Offer);
         const acceptedResult = await offerRepo.update(
           { id: offerId, postId, status: 'pending' },
@@ -409,11 +417,7 @@ export class OffersService {
           .andWhere('status = :status', { status: 'pending' })
           .execute();
 
-        return this.postsService.markAssigned(
-          manager,
-          postId,
-          offer.providerId,
-        );
+        return assigned;
       });
     } catch (error) {
       await this.compensateUnacceptedHold(offer.id, post.id);
