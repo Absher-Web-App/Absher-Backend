@@ -22,7 +22,7 @@ export function configureApp(
     | undefined;
   const instance = adapter?.getInstance?.();
   if (instance && typeof instance.set === 'function') {
-    instance.set('trust proxy', options.trustProxy ?? false);
+    instance.set('trust proxy', options.trustProxy ?? 'uniquelocal');
   }
 
   app.setGlobalPrefix('v1', { exclude: options.excludePrefix ?? [] });

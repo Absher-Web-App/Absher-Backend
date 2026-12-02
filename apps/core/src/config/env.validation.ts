@@ -20,7 +20,7 @@ export const envValidationSchema = Joi.object({
   CORS_ORIGINS: Joi.string().default(
     'http://localhost:5173,http://localhost:3000',
   ),
-  TRUST_PROXY: Joi.string().invalid('true').default('false'),
+  TRUST_PROXY: Joi.string().invalid('true').default('uniquelocal'),
   UPLOAD_DIR: Joi.string().default('./uploads/verifications'),
   PAYMENTS_SERVICE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })

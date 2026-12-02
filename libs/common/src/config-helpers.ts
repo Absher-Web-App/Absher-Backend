@@ -84,7 +84,7 @@ export function parseTrustProxy(
 ): TrustProxySetting {
   const normalized = raw?.trim();
   if (!normalized) {
-    return false;
+    return 'uniquelocal';
   }
 
   const lower = normalized.toLowerCase();
