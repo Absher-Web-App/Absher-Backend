@@ -868,6 +868,11 @@ paths:
     post:
       tags: [Offers]
       summary: 2-Tier Client Cancel & Re-open (`assigned` -> 100% refund; `on_the_way` -> 50/50 split; `in_progress` -> 409)
+      description: >
+        Logs `POST_CANCELLATIONS`, marks the accepted offer `cancelled`, enqueues payment
+        settlement (`refund_full` or `split_50_50`), and re-hides phones/pin. Reopens the
+        post (`status: open`) unless it is an already-expired ASAP post cancelled without
+        `newExpiresAt`, in which case the post transitions to `status: cancelled`.
       operationId: cancelAndReopenPost
       parameters:
         - $ref: '#/components/parameters/ResourceId'
@@ -879,7 +884,7 @@ paths:
               $ref: '#/components/schemas/CancelReopenRequest'
       responses:
         '200':
-          description: Auto-accepted cancellation logged for Admin, settlement job queued, post re-opened, phones re-hidden
+          description: Auto-accepted cancellation logged for Admin, settlement job queued, phones re-hidden, and post re-opened (`open`) — or marked `cancelled` if an expired ASAP post was cancelled without `newExpiresAt`
           content:
             application/json:
               schema:
@@ -2216,7 +2221,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: Optional new future expiry if an ASAP post's original expiresAt has already passed
+          description: Optional new future expiry for an expired ASAP post (if provided, post reopens as `open`; if omitted on an expired ASAP post, post closes as `cancelled`)
 
     CancelReopenResponse:
       type: object

@@ -118,7 +118,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 | `GET` | `/v1/offers/mine` | `listMyOffers` | **`BE-3`** | `provider` | `200` | Provider's offers & active jobs (`?status&page&limit`). Unlocks client phone, `exactAddress`, and map pin ONLY on active accepted jobs. |
 | `POST` | `/v1/posts/:id/offers/:offerId/decline` | `declineOffer` | **`BE-3`** | `client` | `200` | Decline one pending offer (`pending -> rejected`) while keeping the post `open`. |
 | `POST` | `/v1/posts/:id/offers/:offerId/accept` | `acceptOffer` | **`BE-3`** | `client` | `200` | Accept one offer: re-checks provider not suspended → sync `POST /internal/payments/hold` (`Idempotency-Key: hold-{offerId}`) → local tx assigns post & rejects other offers (compensating `refund_full` on failure) → unlocks two-way phone/pin → queues `offer.accepted` notification. |
-| `POST` | `/v1/posts/:id/cancel-and-reopen` | `cancelAndReopenPost` | **`BE-3`** | `client` | `200` | Mandatory `reason` (+ optional `newExpiresAt` for expired ASAP). `assigned` → queues `refund_full` (100%); `on_the_way` → queues `split_50_50` (50/50); `in_progress` → `409 Conflict`. Re-opens post, logs `POST_CANCELLATIONS`, re-hides phones/pin. |
+| `POST` | `/v1/posts/:id/cancel-and-reopen` | `cancelAndReopenPost` | **`BE-3`** | `client` | `200` | Mandatory `reason` (+ optional `newExpiresAt` for expired ASAP). `assigned` → queues `refund_full` (100%); `on_the_way` → queues `split_50_50` (50/50); `in_progress` → `409 Conflict`. Re-opens post (`open`) — or sets `cancelled` if expired ASAP without `newExpiresAt` — logs `POST_CANCELLATIONS`, re-hides phones/pin. |
 
 ---
 
