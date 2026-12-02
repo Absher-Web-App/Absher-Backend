@@ -1,0 +1,755 @@
+{
+  "info": {
+    "name": "Absher (أبشر) Backend API",
+    "description": "Ready-to-import Postman collection for the Absher Reverse-Marketplace Backend via Nginx Gateway (http://localhost:8080/v1). Login/Register requests automatically save {{accessToken}}; Create Post saves {{postId}}; Create Offer saves {{offerId}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/v1",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "11111111-1111-4111-8111-111111111101",
+      "type": "string"
+    },
+    {
+      "key": "postId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "offerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "verifiedProviderId",
+      "value": "22222222-2222-4222-8222-222222222203",
+      "type": "string"
+    },
+    {
+      "key": "pendingProviderId",
+      "value": "22222222-2222-4222-8222-222222222204",
+      "type": "string"
+    },
+    {
+      "key": "notificationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "moderationId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Auth",
+      "item": [
+        {
+          "name": "Login (Client Demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"client@absher.sa\",\n  \"password\": \"AbsherDemo123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Verified Provider Demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"provider.verified@absher.sa\",\n  \"password\": \"AbsherDemo123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Admin Demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@absher.sa\",\n  \"password\": \"AbsherDemo123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register/client",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sara Al-Qahtani\",\n  \"email\": \"sara.client@example.com\",\n  \"phone\": \"+966501112233\",\n  \"city\": \"Riyadh\",\n  \"password\": \"StrongPass123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register Provider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register/provider",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Faisal Al-Dossary\",\n  \"email\": \"faisal.provider@example.com\",\n  \"phone\": \"+966504445566\",\n  \"city\": \"Riyadh\",\n  \"password\": \"StrongPass123!\",\n  \"bio\": \"Experienced mobile car wash and errand provider.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Refresh Access Token (Uses Cookie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/refresh"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Users & Providers",
+      "item": [
+        {
+          "name": "Get My User Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/me"
+          }
+        },
+        {
+          "name": "Update My User Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/users/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ahmad Al-Mansour\",\n  \"city\": \"Riyadh\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get My Provider Profile (Provider)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/providers/me"
+          }
+        },
+        {
+          "name": "Update My Provider Bio (Provider)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/providers/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Fast and reliable service in North Riyadh.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Upload Provider ID Verification (Provider)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/providers/me/verification",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "JPEG, PNG, or WebP image (max 5MB)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Public Provider Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/providers/{{verifiedProviderId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Categories",
+      "item": [
+        {
+          "name": "List Active Categories (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/categories"
+          }
+        },
+        {
+          "name": "Create Category (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/categories",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nameAr\": \"صيانة منزلية\",\n  \"nameEn\": \"Home Repair\",\n  \"slug\": \"home-repair\",\n  \"iconName\": \"wrench\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Category (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/categories/{{categoryId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Posts",
+      "item": [
+        {
+          "name": "Create Post (Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id) pm.collectionVariables.set('postId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/posts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"description\": \"Need exterior and interior car wash in front of my house.\",\n  \"city\": \"Riyadh\",\n  \"area\": \"Al-Olaya\",\n  \"exactAddress\": \"Building 14, Street 5\",\n  \"latitude\": 24.7136,\n  \"longitude\": 46.6753,\n  \"maxPrice\": 80,\n  \"timingType\": \"asap\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Open Posts Feed (Provider)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts?city=Riyadh&sort=newest&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts"],
+              "query": [
+                { "key": "city", "value": "Riyadh" },
+                { "key": "sort", "value": "newest" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List My Posts (Client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/mine?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts", "mine"],
+              "query": [{ "key": "limit", "value": "20" }]
+            }
+          }
+        },
+        {
+          "name": "Get Post By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}"
+          }
+        },
+        {
+          "name": "Depart For Post (Provider)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/depart"
+          }
+        },
+        {
+          "name": "Start Post Work (Provider)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/start"
+          }
+        },
+        {
+          "name": "Cancel Open Post (Client)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/cancel"
+          }
+        },
+        {
+          "name": "Cancel & Reopen Assigned/On-The-Way Post (Client)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/posts/{{postId}}/cancel-and-reopen",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Provider did not respond for 20 minutes.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Offers",
+      "item": [
+        {
+          "name": "Submit Offer (Provider)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id) pm.collectionVariables.set('offerId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/posts/{{postId}}/offers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"offeredPrice\": 65,\n  \"note\": \"I am 10 minutes away and have all cleaning equipment.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Offers On My Post (Client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{postId}}/offers?sort=offeredPriceAsc&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts", "{{postId}}", "offers"],
+              "query": [
+                { "key": "sort", "value": "offeredPriceAsc" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List My Offers (Provider)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/offers/mine?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["offers", "mine"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Decline Offer (Client)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/offers/{{offerId}}/decline"
+          }
+        },
+        {
+          "name": "Accept Offer + Escrow Hold (Client)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/offers/{{offerId}}/accept"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Reviews & Completion",
+      "item": [
+        {
+          "name": "Complete Post & Submit Review (Client)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/posts/{{postId}}/complete",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"privateNote\": \"Great service, arrived on time.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Payments",
+      "item": [
+        {
+          "name": "List My Payments (Client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payments/mine?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "mine"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get My Earnings & Payouts (Provider)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payments/earnings?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "earnings"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Notifications",
+      "item": [
+        {
+          "name": "List My Notifications (Client/Provider)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications?unreadOnly=false&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"],
+              "query": [
+                { "key": "unreadOnly", "value": "false" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mark Notification Read",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
+          }
+        },
+        {
+          "name": "Mark All Notifications Read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/notifications/read-all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Admin",
+      "item": [
+        {
+          "name": "Admin Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/overview"
+          }
+        },
+        {
+          "name": "List All Categories (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/categories"
+          }
+        },
+        {
+          "name": "List Users (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users?role=all&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "users"],
+              "query": [
+                { "key": "role", "value": "all" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Suspend / Unsuspend User (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/admin/users/{{pendingProviderId}}/suspend",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isSuspended\": false,\n  \"reason\": \"Account reviewed\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Posts (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/posts?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "posts"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Provider Verifications (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/verifications?status=pending&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "verifications"],
+              "query": [
+                { "key": "status", "value": "pending" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Provider ID Document Image (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/verifications/{{pendingProviderId}}/document"
+          }
+        },
+        {
+          "name": "Approve / Reject Provider Verification (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/admin/verifications/{{pendingProviderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"verified\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Moderation Items (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/moderation?type=all&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "moderation"],
+              "query": [
+                { "key": "type", "value": "all" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Moderation Item Status (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/admin/moderation/admin_note/{{moderationId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adminStatus\": \"reviewed\",\n  \"adminActionLog\": \"Reviewed by admin team.\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2350 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absher Backend — Complete Codebase Study Guide</title>
+  <style>
+    :root {
+      /* Warm Paper Light Theme (Default — calm, low-glare, editorial) */
+      --bg: #f8f8f6;
+      --bg-sidebar: #f2f2ee;
+      --bg-card: #ffffff;
+      --bg-subtle: #f3f4f6;
+      --bg-code: #f5f6f8;
+      --bg-inline-code: #eef0f4;
+      --border: #e5e5e0;
+      --border-strong: #d4d4ce;
+      --text: #1f2328;
+      --text-secondary: #424a53;
+      --text-muted: #656d76;
+      --inline-code-text: #24292f;
+
+      /* Calm, restrained semantic accents */
+      --accent: #3454d1;
+      --accent-soft: #eef2ff;
+      --accent-border: #c7d2fe;
+      --green: #157f52;
+      --green-soft: #ecfdf5;
+      --green-border: #a7f3d0;
+      --amber: #9a5b13;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #be123c;
+      --red-soft: #fff1f2;
+      --red-border: #fecdd3;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --purple-border: #ddd6fe;
+
+      /* Syntax highlighting (GitHub Light style — crisp, zero neon) */
+      --syn-kw: #8250df;
+      --syn-fn: #0550ae;
+      --syn-str: #116329;
+      --syn-cm: #6e7781;
+      --syn-num: #953800;
+
+      /* SVG Palette (Light) */
+      --svg-canvas: #fafaf8;
+      --svg-group: #f3f4f6;
+      --svg-node: #ffffff;
+      --svg-border: #d8dce3;
+      --svg-ink: #1f2328;
+      --svg-muted: #59636e;
+      --svg-blue: #2f54c6;
+      --svg-green: #157f52;
+      --svg-amber: #a16207;
+      --svg-red: #be123c;
+      --svg-purple: #6d28d9;
+      --svg-line: #8c959f;
+
+      --sidebar-w: 280px;
+      --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04);
+      --radius: 10px;
+      --base-font: 16px;
+    }
+
+    html[data-theme="dark"] {
+      /* Restful Dimmed Charcoal Dark Theme (GitHub Dimmed / Claude-inspired, zero neon) */
+      --bg: #16181d;
+      --bg-sidebar: #1b1e24;
+      --bg-card: #1f232a;
+      --bg-subtle: #252a33;
+      --bg-code: #14161b;
+      --bg-inline-code: #292e38;
+      --border: #2e333d;
+      --border-strong: #3d4452;
+      --text: #dcdfe6;
+      --text-secondary: #bcc2cf;
+      --text-muted: #8b94a5;
+      --inline-code-text: #d6dbe6;
+
+      --accent: #7ea3f2;
+      --accent-soft: rgba(126, 163, 242, 0.12);
+      --accent-border: rgba(126, 163, 242, 0.28);
+      --green: #6bc49c;
+      --green-soft: rgba(107, 196, 156, 0.12);
+      --green-border: rgba(107, 196, 156, 0.28);
+      --amber: #dfb16b;
+      --amber-soft: rgba(223, 177, 107, 0.12);
+      --amber-border: rgba(223, 177, 107, 0.28);
+      --red: #e58597;
+      --red-soft: rgba(229, 133, 151, 0.12);
+      --red-border: rgba(229, 133, 151, 0.28);
+      --purple: #b99ef2;
+      --purple-soft: rgba(185, 158, 242, 0.12);
+      --purple-border: rgba(185, 158, 242, 0.28);
+
+      --syn-kw: #c2a2f5;
+      --syn-fn: #82aef5;
+      --syn-str: #7ec9a2;
+      --syn-cm: #7d8596;
+      --syn-num: #e3b378;
+
+      --svg-canvas: #14161b;
+      --svg-group: #1a1d24;
+      --svg-node: #22262f;
+      --svg-border: #363c48;
+      --svg-ink: #dcdfe6;
+      --svg-muted: #939cad;
+      --svg-blue: #7ea3f2;
+      --svg-green: #6bc49c;
+      --svg-amber: #dfb16b;
+      --svg-red: #e58597;
+      --svg-purple: #b99ef2;
+      --svg-line: #6d7687;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      font-size: var(--base-font);
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    code {
+      background: var(--bg-inline-code);
+      color: var(--inline-code-text);
+      padding: 0.14rem 0.38rem;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 500;
+      word-break: break-word;
+    }
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.2rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.62;
+      margin: 0.9rem 0 1.15rem;
+      color: var(--text);
+    }
+    pre code { background: transparent; padding: 0; font-size: inherit; }
+    pre .kw { color: var(--syn-kw); font-weight: 600; }
+    pre .fn { color: var(--syn-fn); }
+    pre .str { color: var(--syn-str); }
+    pre .cm { color: var(--syn-cm); font-style: italic; }
+    pre .num { color: var(--syn-num); }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    strong { font-weight: 650; color: var(--text); }
+
+    /* Layout */
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      transition: transform 0.2s ease;
+    }
+    .sidebar-header {
+      padding: 1.1rem 1.1rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 0.22rem;
+    }
+    .brand-sub code { font-size: 0.74rem; padding: 0.06rem 0.3rem; }
+    .controls-row {
+      display: flex;
+      gap: 0.35rem;
+      margin-top: 0.75rem;
+    }
+    .theme-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      padding: 0.32rem 0.62rem;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.76rem;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .theme-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .search-wrap {
+      padding: 0.85rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .search-input {
+      width: 100%;
+      padding: 0.5rem 0.72rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .search-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 0.4rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .progress-wrap {
+      padding: 0.75rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+    .progress-bar-bg {
+      height: 6px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 0.4rem;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .toc {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.7rem 0.75rem 1.5rem;
+    }
+    .toc-item {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.45rem 0.6rem;
+      border-radius: 7px;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      margin-bottom: 0.15rem;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .toc-item:hover { background: var(--bg-subtle); color: var(--text); }
+    .toc-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .toc-item input[type="checkbox"] { accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+    .toc-item a { color: inherit; flex: 1; text-decoration: none; line-height: 1.35; }
+
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 2.5rem 3rem 6rem;
+      max-width: 980px;
+    }
+
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Hero */
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2rem 2.2rem;
+      margin-bottom: 2.75rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .hero h2 {
+      margin: 0 0 0.6rem;
+      font-size: 1.65rem;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0.45rem 0;
+      color: var(--text-secondary);
+      max-width: 68ch;
+    }
+
+    .pill-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1.15rem; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.24rem 0.68rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+    .pill.green { color: var(--green); background: var(--green-soft); border-color: var(--green-border); }
+    .pill.amber { color: var(--amber); background: var(--amber-soft); border-color: var(--amber-border); }
+    .pill.blue { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+    .pill.red { color: var(--red); background: var(--red-soft); border-color: var(--red-border); }
+    .pill.purple { color: var(--purple); background: var(--purple-soft); border-color: var(--purple-border); }
+
+    /* Sections */
+    section.guide-section {
+      margin-bottom: 3.75rem;
+      scroll-margin-top: 1.75rem;
+    }
+    .sec-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .sec-header h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      font-weight: 700;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+    .master-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+    }
+    .master-check:hover { background: var(--bg-subtle); color: var(--text); }
+    .master-check input { accent-color: var(--green); cursor: pointer; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.15rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.15rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .card h3 {
+      margin: 0 0 0.7rem;
+      font-size: 1.06rem;
+      letter-spacing: -0.01em;
+    }
+    .card h4 { margin: 0.9rem 0 0.4rem; font-size: 0.95rem; color: var(--text); }
+    .card p { margin: 0.55rem 0; color: var(--text-secondary); max-width: 72ch; }
+    .card ul, .card ol { padding-left: 1.3rem; margin: 0.6rem 0; color: var(--text-secondary); }
+    .card li { margin-bottom: 0.5rem; }
+
+    .callout {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 0.85rem 1.1rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .callout.warn { border-left-color: var(--amber); background: var(--amber-soft); }
+    .callout.good { border-left-color: var(--green); background: var(--green-soft); }
+    .callout.danger { border-left-color: var(--red); background: var(--red-soft); }
+
+    /* Clean Editorial Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.85rem 0 1.1rem;
+      font-size: 0.88rem;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.72rem 0.85rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+      color: var(--text);
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      letter-spacing: 0.01em;
+    }
+    tbody tr:hover td { background: var(--bg-subtle); }
+    td { color: var(--text-secondary); }
+
+    /* Collapsible Details */
+    .section-tools {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.4rem;
+      margin: -0.5rem 0 0.9rem;
+    }
+    details.collapsible {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 0.8rem;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    details.collapsible > summary {
+      padding: 0.95rem 1.25rem;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.96rem;
+      color: var(--text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      user-select: none;
+      transition: background 0.12s ease;
+    }
+    details.collapsible > summary:hover { background: var(--bg-subtle); }
+    details.collapsible > summary::-webkit-details-marker { display: none; }
+    details.collapsible > summary::after {
+      content: "+";
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    details.collapsible[open] > summary {
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+    }
+    details.collapsible[open] > summary::after { content: "−"; color: var(--accent); }
+    .details-body { padding: 1.15rem 1.35rem; color: var(--text-secondary); }
+    .details-body p { margin: 0.5rem 0 0.75rem; max-width: 72ch; }
+    .details-body ul { padding-left: 1.25rem; margin: 0.5rem 0 0.75rem; }
+    .details-body li { margin-bottom: 0.4rem; }
+
+    /* SVG Theme-Adaptive Diagrams */
+    .svg-box {
+      background: var(--svg-canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.9rem 0 1.2rem;
+    }
+    .svg-box svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+    .svg-canvas-bg { fill: var(--svg-canvas); stroke: var(--border); }
+    .svg-group-bg { fill: var(--svg-group); stroke: var(--svg-border); }
+    .svg-node { fill: var(--svg-node); stroke: var(--svg-border); stroke-width: 1.3; }
+    .svg-node-blue { fill: var(--svg-node); stroke: var(--svg-blue); stroke-width: 1.5; }
+    .svg-node-green { fill: var(--svg-node); stroke: var(--svg-green); stroke-width: 1.5; }
+    .svg-node-amber { fill: var(--svg-node); stroke: var(--svg-amber); stroke-width: 1.5; }
+    .svg-node-red { fill: var(--svg-node); stroke: var(--svg-red); stroke-width: 1.4; }
+    .svg-node-purple { fill: var(--svg-node); stroke: var(--svg-purple); stroke-width: 1.4; }
+    .svg-div { stroke: var(--border); }
+    .svg-t-ink { fill: var(--svg-ink); }
+    .svg-t-muted { fill: var(--svg-muted); }
+    .svg-t-blue { fill: var(--svg-blue); }
+    .svg-t-green { fill: var(--svg-green); }
+    .svg-t-amber { fill: var(--svg-amber); }
+    .svg-t-red { fill: var(--svg-red); }
+    .svg-t-purple { fill: var(--svg-purple); }
+    .svg-arr-blue { stroke: var(--svg-blue); }
+    .svg-arr-green { stroke: var(--svg-green); }
+    .svg-arr-amber { stroke: var(--svg-amber); }
+    .svg-arr-muted { stroke: var(--svg-line); }
+    .svg-marker-blue { fill: var(--svg-blue); }
+    .svg-marker-green { fill: var(--svg-green); }
+    .svg-marker-amber { fill: var(--svg-amber); }
+
+    /* Directory Tree */
+    .tree {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.3rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.65;
+      overflow-x: auto;
+      white-space: pre;
+      color: var(--text-secondary);
+    }
+    .tree .dir { color: var(--accent); font-weight: 700; }
+    .tree .done { color: var(--text); font-weight: 600; }
+    .tree .stub { color: var(--amber); font-weight: 600; }
+    .tree .cm { color: var(--text-muted); font-style: italic; }
+
+    /* Interactive Simulators */
+    .sim-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem 1.55rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .sim-box h3 { margin: 0 0 0.4rem; font-size: 1.06rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.8rem 0 1.05rem; }
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      padding: 0.44rem 0.84rem;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-weight: 600;
+      transition: all 0.14s ease;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    html[data-theme="dark"] .btn.active { color: #0f131a; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+    html[data-theme="dark"] .btn.primary { color: #0f131a; }
+    .btn.danger { border-color: var(--red-border); color: var(--red); background: var(--red-soft); }
+
+    .trace-steps { display: flex; flex-direction: column; gap: 0.55rem; }
+    .trace-step {
+      display: grid;
+      grid-template-columns: 32px 175px 1fr;
+      gap: 0.75rem;
+      align-items: start;
+      padding: 0.75rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      opacity: 0.48;
+      transition: all 0.18s ease;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+    .trace-step.lit {
+      opacity: 1;
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .trace-step.fail {
+      opacity: 1;
+      border-color: var(--red-border);
+      background: var(--red-soft);
+      color: var(--text);
+    }
+    .trace-step.comp {
+      opacity: 1;
+      border-color: var(--amber-border);
+      background: var(--amber-soft);
+      color: var(--text);
+    }
+    .step-badge {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .trace-step.lit .step-badge { background: var(--accent); color: #fff; }
+    html[data-theme="dark"] .trace-step.lit .step-badge { color: #11151d; }
+    .trace-step.fail .step-badge { background: var(--red); color: #fff; }
+    .trace-step.comp .step-badge { background: var(--amber); color: #fff; }
+    html[data-theme="dark"] .trace-step.comp .step-badge { color: #11151d; }
+
+    .fsm-states { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.95rem; }
+    .fsm-node {
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 650;
+    }
+    .fsm-node.current {
+      border-color: var(--green-border);
+      background: var(--green-soft);
+      color: var(--green);
+      box-shadow: 0 0 0 2px var(--green-border);
+    }
+
+    /* Quiz Flip Cards */
+    .quiz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .quiz-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.25rem;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .quiz-card:hover { border-color: var(--accent); }
+    .quiz-q { font-weight: 650; font-size: 0.95rem; line-height: 1.5; color: var(--text); }
+    .quiz-tag {
+      font-size: 0.72rem;
+      color: var(--accent);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.4rem;
+    }
+    .quiz-a {
+      display: none;
+      margin-top: 0.85rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.9rem;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+    .quiz-card.revealed { border-color: var(--accent-border); background: var(--bg-card); }
+    .quiz-card.revealed .quiz-a { display: block; }
+    .quiz-hint { font-size: 0.77rem; color: var(--text-muted); margin-top: 0.55rem; }
+    .quiz-card.revealed .quiz-hint { display: none; }
+
+    .hidden-by-search { display: none !important; }
+
+    @media (max-width: 960px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); box-shadow: 0 12px 32px rgba(0,0,0,0.2); }
+      .main { margin-left: 0; padding: 1.4rem 1.15rem 4rem; }
+      .mobile-bar { display: flex; }
+      .grid-2, .grid-3, .quiz-grid { grid-template-columns: 1fr; }
+      .trace-step { grid-template-columns: 28px 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-bar">
+    <strong>Absher Backend Study Guide</strong>
+    <button class="theme-btn" id="menuToggle">Menu</button>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div>
+            <h1>Absher Backend Guide</h1>
+            <div class="brand-sub">Branch: <code>dev</code> · NestJS Monorepo</div>
+          </div>
+        </div>
+        <div class="controls-row">
+          <button class="theme-btn" id="themeBtn" title="Switch Light / Dark theme" style="flex:1;">Dark Mode</button>
+          <button class="theme-btn" id="fontDown" title="Decrease text size">A−</button>
+          <button class="theme-btn" id="fontUp" title="Increase text size">A+</button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input class="search-input" id="searchInput" type="search" placeholder="Search files, routes, concepts..." />
+        <div class="search-meta">
+          <span id="searchCount">Showing all cards</span>
+          <a href="#" id="clearSearch">Reset</a>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div style="display:flex;justify-content:space-between;">
+          <span>Mastery Progress</span>
+          <strong id="progressText">0 / 8 sections</strong>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <nav class="toc" id="tocNav">
+        <label class="toc-item"><input type="checkbox" data-sec="sec-1" /><a href="#sec-1">1. 5-Minute Big Picture</a></label>
+        <label class="toc-item"><input type="checkbox" data-sec="sec-2" /><a href="#sec-2">2. Complete Repo &amp; File Map</a></label>
+        <label class="toc-item"><input type="checkbox" data-sec="sec-3" /><a href="#sec-3">3. Database, ERD &amp; Infra</a></label>
+        <label class="toc-item"><input type="checkbox" data-sec="sec-4" /><a href="#sec-4">4. End-to-End Flow Walkthroughs</a></label>
+        <label class="toc-item"><input type="checkbox" data-sec="sec-5" /><a href="#sec-5">5. Advanced Concepts Demystified</a></label>
+        <label class="toc-item"><input type="checkbox" data-sec="sec-6" /><a href="#sec-6">6. Interactive Simulators</a></label>
+        <label class="toc-item"><input type="checkbox" data-sec="sec-7" /><a href="#sec-7">7. Testing &amp; What's Left</a></label>
+        <label class="toc-item"><input type="checkbox" data-sec="sec-8" /><a href="#sec-8">8. Code Ownership Defense Quiz</a></label>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <div class="hero">
+        <h2>Absher (أبشر) Reverse-Marketplace Backend — Master Study Guide</h2>
+        <p>
+          An honest, code-verified tour of your entire NestJS monorepo on branch <code>dev</code> (HEAD <code>db68353</code>).
+          Every file path, table, constraint, route, line number, and snippet below is taken directly from the repository.
+        </p>
+        <div class="pill-row">
+          <span class="pill blue">3 Microservices: core (:3001) · payments (:3002) · notifications (:3003)</span>
+          <span class="pill green">21 Unit Spec Files (96 Tests Passing)</span>
+          <span class="pill purple">Nginx API Gateway (:8080) + Postgres 17 + Redis 7 + Mailpit</span>
+          <span class="pill amber">Honest Status: BE-3 Complete · BE-1 &amp; BE-2 Stubbed</span>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 1 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-1">
+        <div class="sec-header">
+          <h2><span class="sec-num">1</span> The 5-Minute Big Picture (Whole System)</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-1" /> Mastered</label>
+        </div>
+
+        <div class="card searchable" data-tags="big picture overview user story reverse marketplace errands">
+          <h3>What Does This Backend Do in Plain English?</h3>
+          <p>
+            <strong>Absher (أبشر)</strong> is a <strong>reverse-marketplace</strong> for everyday local errands across 5 fixed Saudi-friendly categories seeded in <code>apps/core/src/database/seed.ts</code>:
+            <strong>Car Wash</strong> (<code>غسيل سيارة</code>), <strong>Shopping</strong> (<code>تسوق</code>), <strong>Delivery</strong> (<code>توصيل</code>), <strong>Pickup</strong> (<code>استلام</code>), and <strong>Waiting</strong> (<code>انتظار</code>).
+          </p>
+          <p>
+            Instead of browsing fixed-price menus, a <strong>Client</strong> posts an errand ("Wash my car in Al Olaya, max 80 SAR, ASAP or scheduled"), and verified <strong>Providers</strong> compete by submitting fixed-price <strong>Offers</strong> (&le; <code>max_price</code>). When the Client picks an offer, the backend places the money into an <strong>escrow hold</strong> in a separate Payments service, unlocks both parties' phone numbers + exact map pin, tracks the provider from <code>assigned</code> &rarr; <code>on_the_way</code> &rarr; <code>in_progress</code>, enforces a <strong>2-tier cancellation rule</strong> (100% refund before departure; 50/50 split once on the way; locked once in progress), and on completion releases the money (minus platform fee), saves a 1–5 star review, and optionally stores a private note that <strong>only Admins</strong> can read.
+          </p>
+        </div>
+
+        <div class="card searchable" data-tags="architecture diagram svg nginx core payments notifications postgres redis bullmq mailpit">
+          <h3>System Architecture Diagram (All Containers, Protocols &amp; Databases)</h3>
+          <div class="svg-box">
+            <svg viewBox="0 0 980 490" width="980" height="490" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" class="svg-marker-blue"/>
+                </marker>
+                <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" class="svg-marker-green"/>
+                </marker>
+                <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" class="svg-marker-amber"/>
+                </marker>
+              </defs>
+
+              <!-- Background groups -->
+              <rect x="12" y="12" width="956" height="466" rx="14" class="svg-canvas-bg"/>
+              <rect x="245" y="28" width="465" height="280" rx="12" class="svg-group-bg" stroke-dasharray="5,4"/>
+              <text x="260" y="49" class="svg-t-muted" font-size="11.5" font-weight="700">NESTJS MONOREPO (Shared @absher/common + @absher/contracts)</text>
+
+              <!-- Browser / FE -->
+              <rect x="26" y="135" width="150" height="72" rx="10" class="svg-node-blue"/>
+              <text x="101" y="164" class="svg-t-ink" font-size="13" font-weight="700" text-anchor="middle">Web Frontend</text>
+              <text x="101" y="182" class="svg-t-muted" font-size="11" text-anchor="middle">Client · Provider · Admin</text>
+
+              <!-- Nginx -->
+              <rect x="26" y="255" width="150" height="86" rx="10" class="svg-node-purple"/>
+              <text x="101" y="282" class="svg-t-ink" font-size="13" font-weight="700" text-anchor="middle">absher-nginx (:8080)</text>
+              <text x="101" y="300" class="svg-t-muted" font-size="10.5" text-anchor="middle">Routes /v1/* only</text>
+              <text x="101" y="316" class="svg-t-red" font-size="10.5" font-weight="700" text-anchor="middle">Blocks /internal &amp; /uploads</text>
+              <text x="101" y="331" class="svg-t-muted" font-size="10" text-anchor="middle">Strips X-User-* headers</text>
+
+              <!-- Core -->
+              <rect x="265" y="68" width="205" height="122" rx="10" class="svg-node-blue"/>
+              <text x="367" y="92" class="svg-t-blue" font-size="13.5" font-weight="700" text-anchor="middle">apps/core (:3001)</text>
+              <text x="367" y="110" class="svg-t-ink" font-size="11" text-anchor="middle">offers ✅ · reviews ✅ · health ✅</text>
+              <text x="367" y="127" class="svg-t-amber" font-size="10.5" text-anchor="middle">auth, users, providers, posts,</text>
+              <text x="367" y="142" class="svg-t-amber" font-size="10.5" text-anchor="middle">categories, admin (stubs/BE-1,2)</text>
+              <text x="367" y="164" class="svg-t-muted" font-size="10.5" text-anchor="middle">Volume: uploads_data:/app/uploads</text>
+              <text x="367" y="179" class="svg-t-muted" font-size="10.5" text-anchor="middle">Swagger: /docs</text>
+
+              <!-- Payments -->
+              <rect x="492" y="68" width="202" height="122" rx="10" class="svg-node-green"/>
+              <text x="593" y="92" class="svg-t-green" font-size="13.5" font-weight="700" text-anchor="middle">apps/payments (:3002)</text>
+              <text x="593" y="111" class="svg-t-ink" font-size="11" text-anchor="middle">GET /v1/payments/mine &amp; earnings</text>
+              <text x="593" y="128" class="svg-t-ink" font-size="11" text-anchor="middle">POST /internal/payments/hold</text>
+              <text x="593" y="147" class="svg-t-green" font-size="10.5" font-weight="700" text-anchor="middle">BullMQ: SettlementsProcessor</text>
+              <text x="593" y="164" class="svg-t-muted" font-size="10.5" text-anchor="middle">Swagger: /docs/payments</text>
+              <text x="593" y="179" class="svg-t-green" font-size="10" text-anchor="middle">100% Built &amp; E2E Tested</text>
+
+              <!-- Notifications -->
+              <rect x="265" y="212" width="429" height="82" rx="10" class="svg-node-amber"/>
+              <text x="480" y="236" class="svg-t-amber" font-size="13.5" font-weight="700" text-anchor="middle">apps/notifications (:3003) — Skeleton Ready for BE-2</text>
+              <text x="480" y="255" class="svg-t-ink" font-size="11" text-anchor="middle">Currently serves: GET /v1/notifications/health/live &amp; GET /v1/notifications</text>
+              <text x="480" y="274" class="svg-t-muted" font-size="10.5" text-anchor="middle">Upcoming BE-2: BullMQ consumer for queue "notifications", notifications_db inbox, Mailpit SMTP</text>
+
+              <!-- Redis -->
+              <rect x="742" y="68" width="206" height="122" rx="10" class="svg-node-red"/>
+              <text x="845" y="92" class="svg-t-red" font-size="13.5" font-weight="700" text-anchor="middle">absher-redis (:6379)</text>
+              <text x="845" y="111" class="svg-t-ink" font-size="11" text-anchor="middle">redis:7-alpine (--appendonly yes)</text>
+              <text x="845" y="131" class="svg-t-muted" font-size="10.5" text-anchor="middle">1. Rate Limit: throttle:*</text>
+              <text x="845" y="148" class="svg-t-blue" font-size="10.5" text-anchor="middle">2. Queue: payment-settlements</text>
+              <text x="845" y="165" class="svg-t-amber" font-size="10.5" text-anchor="middle">3. Queue: notifications</text>
+              <text x="845" y="180" class="svg-t-muted" font-size="10" text-anchor="middle">4. Future categories cache</text>
+
+              <!-- Mailpit -->
+              <rect x="742" y="212" width="206" height="82" rx="10" class="svg-node-purple"/>
+              <text x="845" y="238" class="svg-t-purple" font-size="13" font-weight="700" text-anchor="middle">absher-mailpit</text>
+              <text x="845" y="257" class="svg-t-ink" font-size="11" text-anchor="middle">SMTP :1025 · Web UI :8025</text>
+              <text x="845" y="275" class="svg-t-muted" font-size="10.5" text-anchor="middle">Local email capture sandbox</text>
+
+              <!-- Postgres -->
+              <rect x="245" y="336" width="703" height="122" rx="12" class="svg-group-bg"/>
+              <text x="262" y="358" class="svg-t-blue" font-size="13" font-weight="700">absher-postgres (:5432, postgres:17-alpine) — 3 Service DBs + 3 Test DBs (init-dbs.sql)</text>
+              <text x="262" y="375" class="svg-t-muted" font-size="10.5">Migrated once on boot by absher-migrate (TypeORM migration:run for core &amp; payments)</text>
+
+              <rect x="262" y="388" width="212" height="56" rx="8" class="svg-node-blue"/>
+              <text x="368" y="410" class="svg-t-ink" font-size="12" font-weight="700" text-anchor="middle">core_db (+ core_test)</text>
+              <text x="368" y="428" class="svg-t-muted" font-size="10.5" text-anchor="middle">8 tables (InitCore1764200000000)</text>
+
+              <rect x="490" y="388" width="212" height="56" rx="8" class="svg-node-green"/>
+              <text x="596" y="410" class="svg-t-ink" font-size="12" font-weight="700" text-anchor="middle">payments_db (+ payments_test)</text>
+              <text x="596" y="428" class="svg-t-muted" font-size="10.5" text-anchor="middle">payments table (InitPayments)</text>
+
+              <rect x="718" y="388" width="212" height="56" rx="8" class="svg-node-amber"/>
+              <text x="824" y="410" class="svg-t-ink" font-size="12" font-weight="700" text-anchor="middle">notifications_db (+ _test)</text>
+              <text x="824" y="428" class="svg-t-muted" font-size="10.5" text-anchor="middle">Created in SQL; migration pending BE-2</text>
+
+              <!-- Arrows -->
+              <line x1="101" y1="207" x2="101" y2="250" class="svg-arr-blue" stroke-width="1.6" marker-end="url(#arr)"/>
+              <line x1="176" y1="278" x2="262" y2="145" class="svg-arr-blue" stroke-width="1.6" marker-end="url(#arr)"/>
+              <line x1="176" y1="298" x2="489" y2="145" class="svg-arr-green" stroke-width="1.5" marker-end="url(#arr-g)"/>
+              <line x1="176" y1="312" x2="262" y2="262" class="svg-arr-amber" stroke-width="1.5" marker-end="url(#arr-a)"/>
+
+              <!-- Sync HTTP Hold -->
+              <line x1="470" y1="112" x2="490" y2="112" class="svg-arr-green" stroke-width="1.8" marker-end="url(#arr-g)"/>
+              <text x="480" y="102" class="svg-t-green" font-size="9.5" font-weight="700" text-anchor="middle">2s HTTP</text>
+
+              <!-- Core -> Redis -->
+              <path d="M 470 78 Q 605 32 740 85" fill="none" class="svg-arr-blue" stroke-width="1.5" marker-end="url(#arr)"/>
+              <text x="605" y="48" class="svg-t-blue" font-size="10" font-weight="700" text-anchor="middle">Enqueue BullMQ + Throttle</text>
+
+              <!-- Redis -> Payments Worker -->
+              <line x1="742" y1="148" x2="696" y2="148" class="svg-arr-green" stroke-width="1.6" marker-end="url(#arr-g)"/>
+
+              <!-- Redis -> Notifications (dashed future) -->
+              <path d="M 742 172 L 716 172 L 716 250 L 696 250" fill="none" class="svg-arr-amber" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-a)"/>
+
+              <!-- Notif -> Mailpit -->
+              <line x1="694" y1="255" x2="739" y2="255" class="svg-arr-amber" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-a)"/>
+
+              <!-- DB Connections -->
+              <line x1="368" y1="190" x2="368" y2="385" class="svg-arr-blue" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="596" y1="190" x2="596" y2="385" class="svg-arr-green" stroke-width="1.5" marker-end="url(#arr-g)"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card searchable" data-tags="ownership status map be-1 be-2 be-3 stubs built todo">
+          <h3>Ownership &amp; Honest Status Map (What Is Built vs. Stubbed)</h3>
+          <p>This repo uses a 3-developer split (<strong>BE-1</strong>, <strong>BE-2</strong>, <strong>BE-3</strong>) with strict module boundaries so teammates never conflict on the same files.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Area / Module</th>
+                <th>Owner</th>
+                <th>Current Status on <code>dev</code></th>
+                <th>Evidence in Code</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Infra, Docker, Nginx, CI</strong></td>
+                <td><span class="pill green">BE-3</span></td>
+                <td><strong>100% Built</strong></td>
+                <td><code>Dockerfile</code>, <code>docker-compose.yml</code>, <code>nginx/nginx.conf</code>, <code>docker/postgres/init-dbs.sql</code>, <code>.github/workflows/ci.yml</code></td>
+              </tr>
+              <tr>
+                <td><strong>Shared Libraries (<code>@absher/common</code>, <code>@absher/contracts</code>)</strong></td>
+                <td><span class="pill blue">Shared / BE-2</span></td>
+                <td><strong>100% Built &amp; Tested</strong></td>
+                <td><code>configureApp</code>, <code>AppThrottlerGuard</code>, <code>RedisThrottlerStorage</code>, <code>JwtAuthGuard</code>, <code>RolesGuard</code>, <code>InternalApiKeyGuard</code>, <code>HttpErrorFilter</code>, contracts</td>
+              </tr>
+              <tr>
+                <td><strong>Core DB Migration &amp; Seed</strong></td>
+                <td><span class="pill blue">BE-2 / Foundation</span></td>
+                <td><strong>100% Built</strong></td>
+                <td><code>1764200000000-InitCore.ts</code> (all 8 tables + constraints + indexes), <code>seed.ts</code> (5 categories + 4 demo users)</td>
+              </tr>
+              <tr>
+                <td><strong><code>apps/payments</code> (:3002)</strong></td>
+                <td><span class="pill green">BE-3</span></td>
+                <td><strong>100% Built &amp; E2E Tested</strong></td>
+                <td><code>InitPayments.ts</code>, <code>InternalPaymentsController</code>, <code>PaymentsController</code>, <code>PaymentsService</code>, <code>settlement-math.ts</code>, <code>SettlementsProcessor</code>, <code>payments/test/app.e2e-spec.ts</code></td>
+              </tr>
+              <tr>
+                <td><strong><code>apps/core/src/offers</code> &amp; <code>reviews</code></strong></td>
+                <td><span class="pill green">BE-3</span></td>
+                <td><strong>100% Built &amp; Unit Tested</strong></td>
+                <td>All 8 endpoints (7 in <code>OffersController</code> + 1 in <code>ReviewsController</code>), Option B expired-ASAP logic, Saga refund, 7 Admin moderation helpers, 33 unit tests</td>
+              </tr>
+              <tr>
+                <td><strong><code>categories/</code> &amp; <code>admin/</code></strong></td>
+                <td><span class="pill amber">BE-1</span></td>
+                <td><strong>Stubbed / Partial</strong></td>
+                <td><code>CategoriesService.findActiveById()</code> is implemented; <code>CategoriesController</code>, <code>AdminController</code>, and <code>AdminService</code> are empty shells waiting on BE-1 PRs</td>
+              </tr>
+              <tr>
+                <td><strong><code>auth/</code>, <code>users/</code>, <code>providers/</code>, <code>posts/</code></strong></td>
+                <td><span class="pill amber">BE-2</span></td>
+                <td><strong>Frozen Interfaces + <code>NotImplementedException</code></strong></td>
+                <td><code>JwtStrategy</code> is real; controllers are empty shells; service methods throw <code>TODO(BE-2)</code> so <code>OffersService</code> &amp; <code>ReviewsService</code> compile and unit-test against frozen TypeScript signatures</td>
+              </tr>
+              <tr>
+                <td><strong><code>apps/notifications</code> (:3003)</strong></td>
+                <td><span class="pill amber">BE-2</span></td>
+                <td><strong>Bootstrap Skeleton Only</strong></td>
+                <td>Serves <code>GET /v1/notifications/health/live</code> &amp; <code>GET /v1/notifications</code>; waiting on BE-2 for <code>notifications_db</code> migration, BullMQ consumer, and Mailpit/SMTP mailer</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 2 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-2">
+        <div class="sec-header">
+          <h2><span class="sec-num">2</span> Complete Repository &amp; File Map</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-2" /> Mastered</label>
+        </div>
+
+        <div class="card searchable" data-tags="directory tree monorepo file map nest-cli libs apps">
+          <h3>Full Repository Directory Breakdown</h3>
+          <div class="tree"><span class="dir">absher-backend/</span>
+├── <span class="done">package.json</span>                     <span class="cm"># ESM ("type": "module"), NestJS 12, TypeORM 1.1, BullMQ 6, Vitest 4</span>
+├── <span class="done">nest-cli.json</span>                    <span class="cm"># Monorepo config (core, payments, notifications + common, contracts)</span>
+├── <span class="done">tsconfig.json</span> / <span class="done">tsconfig.spec.json</span> / <span class="done">oxlint.json</span>
+├── <span class="done">vitest.config.ts</span> / <span class="done">vitest.config.int.ts</span> / <span class="done">vitest.config.e2e.ts</span>
+├── <span class="done">Dockerfile</span>                       <span class="cm"># Multi-stage Node 24 Alpine build + non-root USER node</span>
+├── <span class="done">docker-compose.yml</span>               <span class="cm"># postgres, redis, mailpit, migrate, core, payments, notifications, nginx</span>
+├── <span class="done">docker/postgres/init-dbs.sql</span>     <span class="cm"># Creates payments_db, notifications_db, core_test, payments_test, notifications_test</span>
+├── <span class="done">nginx/nginx.conf</span>                 <span class="cm"># Single gateway (:8080 -> :80), blocks /internal &amp; /uploads</span>
+├── <span class="done">.github/workflows/ci.yml</span>         <span class="cm"># Checks -> Postgres/Redis E2E -> Docker smoke test</span>
+│
+├── <span class="dir">libs/</span>
+│   ├── <span class="dir">contracts/src/</span>               <span class="cm"># Pure TS types &amp; queue names shared across apps (ZERO runtime deps)</span>
+│   │   ├── <span class="done">queues.ts</span>                <span class="cm"># PAYMENT_SETTLEMENTS_QUEUE, NOTIFICATIONS_QUEUE</span>
+│   │   ├── <span class="done">domain.contracts.ts</span>      <span class="cm"># PostStatus, OfferStatus, ModerationItemResponse, etc.</span>
+│   │   ├── <span class="done">payment.contracts.ts</span>     <span class="cm"># PaymentStatus, SettlementAction, SettlePaymentJob, PaymentResponse</span>
+│   │   └── <span class="done">notification.contracts.ts</span><span class="cm"># NotificationEventType, NotificationJob</span>
+│   └── <span class="dir">common/src/</span>                  <span class="cm"># Shared NestJS security, HTTP pipeline &amp; Redis infrastructure</span>
+│       ├── <span class="done">configure-app.ts</span>         <span class="cm"># trust proxy, /v1 prefix, helmet, compression, cookies, CORS, ValidationPipe, Filter, Interceptor</span>
+│       ├── <span class="done">config-helpers.ts</span>        <span class="cm"># parseRedisUrl, resolveDatabaseSslConfig, parseTrustProxy, parseDatabaseConfig</span>
+│       ├── <span class="done">redis.module.ts</span>          <span class="cm"># @Global() Redis ioredis client + graceful shutdown</span>
+│       ├── <span class="done">redis-throttler.storage.ts</span><span class="cm"># Atomic Redis INCR/PTTL/PSETEX rate-limit counters</span>
+│       ├── <span class="done">app-throttler.guard.ts</span>   <span class="cm"># Fail-open on outage unless @ThrottleFailClosed() -> 503</span>
+│       ├── <span class="done">http-error.filter.ts</span>     <span class="cm"># Maps PG 23505 -> 409 and normalizes { error: { code, message, details } }</span>
+│       ├── <span class="done">validation-exception.factory.ts</span> <span class="cm"># Converts class-validator errors to { code: 'VALIDATION_FAILED', details }</span>
+│       ├── <span class="done">timing.interceptor.ts</span>    <span class="cm"># Generates/propagates X-Correlation-Id &amp; logs response ms</span>
+│       └── <span class="done">guards/</span>                  <span class="cm"># JwtAuthGuard, RolesGuard, InternalApiKeyGuard, @Public, @Roles, @CurrentUser, @ThrottleFailClosed</span>
+│
+├── <span class="dir">apps/core/src/</span>                   <span class="cm"># Service 1 (:3001) — Marketplace &amp; Identity</span>
+│   ├── <span class="done">main.ts</span> / <span class="done">app.module.ts</span> / <span class="done">core.module.ts</span>
+│   ├── <span class="done">config/</span>                      <span class="cm"># Joi env validation + database, jwt, redis, upload configs</span>
+│   ├── <span class="done">database/</span>                    <span class="cm"># data-source.ts, migrations/1764200000000-InitCore.ts, seed.ts</span>
+│   ├── <span class="done">health/</span>                      <span class="cm"># GET /v1/health/live (process) &amp; GET /v1/health (Postgres + Redis)</span>
+│   ├── <span class="stub">auth/</span>                        <span class="cm"># JwtStrategy built; AuthController &amp; AuthService empty (BE-2)</span>
+│   ├── <span class="stub">users/</span>                       <span class="cm"># User entity built; UsersService frozen TODO(BE-2) stubs</span>
+│   ├── <span class="stub">categories/</span>                  <span class="cm"># ServiceCategory entity + findActiveById() built; Controller empty (BE-1)</span>
+│   ├── <span class="stub">providers/</span>                   <span class="cm"># ProviderProfile entity built; ProvidersService frozen TODO(BE-2) stubs</span>
+│   ├── <span class="stub">posts/</span>                       <span class="cm"># JobPost entity built; PostsService frozen TODO(BE-2) stubs</span>
+│   ├── <span class="done">offers/</span>                      <span class="cm"># 100% BE-3: 7 endpoints, Offer &amp; PostCancellation entities, Saga &amp; 2-tier cancel</span>
+│   ├── <span class="done">reviews/</span>                     <span class="cm"># 100% BE-3: completePost, Review &amp; AdminNote entities, Admin moderation helpers</span>
+│   └── <span class="stub">admin/</span>                       <span class="cm"># AdminModule wired; AdminController/AdminService shells (BE-1)</span>
+│
+├── <span class="dir">apps/payments/src/</span>               <span class="cm"># Service 2 (:3002) — 100% Built by BE-3</span>
+│   ├── <span class="done">main.ts</span> / <span class="done">payments.module.ts</span> / <span class="done">config/</span> / <span class="done">health/</span> / <span class="done">auth/jwt.strategy.ts</span>
+│   ├── <span class="done">database/</span>                    <span class="cm"># data-source.ts, migrations/1764300000000-InitPayments.ts</span>
+│   ├── <span class="done">entities/payment.entity.ts</span>   <span class="cm"># Payment row with idempotency_key, total &amp; split columns</span>
+│   ├── <span class="done">internal-payments.controller.ts</span> <span class="cm"># POST /internal/payments/hold (InternalApiKeyGuard)</span>
+│   ├── <span class="done">payments.controller.ts</span>       <span class="cm"># GET /v1/payments/mine &amp; GET /v1/payments/earnings (@ThrottleFailClosed)</span>
+│   ├── <span class="done">payments.service.ts</span>          <span class="cm"># createHold, listClientPayments, getProviderEarnings, settlePayment</span>
+│   ├── <span class="done">settlement-math.ts</span>           <span class="cm"># Pure integer minor-unit math (refund_full, split_50_50, release)</span>
+│   └── <span class="done">settlements.processor.ts</span>     <span class="cm"># BullMQ @Processor('payment-settlements') worker + DLQ logger</span>
+│
+└── <span class="dir">apps/notifications/src/</span>          <span class="cm"># Service 3 (:3003) — Skeleton ready for BE-2</span>
+    ├── <span class="done">main.ts</span> / <span class="done">notifications.module.ts</span> / <span class="done">config/env.validation.ts</span>
+    └── <span class="stub">notifications.controller.ts</span> / <span class="stub">notifications.service.ts</span></div>
+        </div>
+
+        <div class="card searchable" data-tags="nestjs wiring module controller service guard pipe filter interceptor">
+          <h3>How NestJS Wires Everything Together</h3>
+          <p>Every request entering <code>apps/core</code> or <code>apps/payments</code> passes through an identical layered pipeline configured once in <code>libs/common/src/configure-app.ts</code> and each root module:</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th>Real Class / Config</th>
+                <th>Exact Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1. Express / Proxy</td>
+                <td><code>instance.set('trust proxy', ...)</code></td>
+                <td>Parses <code>X-Forwarded-For</code> from Nginx (`uniquelocal` by default), blocking spoofed direct headers.</td>
+              </tr>
+              <tr>
+                <td>2. Prefix &amp; Security Middleware</td>
+                <td><code>setGlobalPrefix('v1')</code>, <code>helmet()</code>, <code>compression()</code>, <code>cookieParser()</code>, <code>enableCors()</code></td>
+                <td>All public endpoints get <code>/v1/...</code> (except <code>internal/payments/hold</code> in <code>apps/payments/src/main.ts:19</code>).</td>
+              </tr>
+              <tr>
+                <td>3. Global Interceptor (Pre/Post)</td>
+                <td><code>TimingInterceptor</code></td>
+                <td>Reads/creates <code>X-Correlation-Id</code>, echoes it on response headers, logs method/URL/status/duration.</td>
+              </tr>
+              <tr>
+                <td>4. Global Guards (Strict Order!)</td>
+                <td>1. <code>AppThrottlerGuard</code> &rarr; 2. <code>JwtAuthGuard</code> &rarr; 3. <code>RolesGuard</code></td>
+                <td>Rate-limits floods <em>before</em> wasting CPU on JWT verification; skips JWT on <code>@Public()</code>; checks <code>@Roles(...)</code>.</td>
+              </tr>
+              <tr>
+                <td>5. Global ValidationPipe</td>
+                <td><code>whitelist: true</code>, <code>forbidNonWhitelisted: true</code>, <code>transform: true</code></td>
+                <td>Strips/rejects unknown JSON keys (400 <code>VALIDATION_FAILED</code>) &amp; converts query strings via <code>@Type(() =&gt; Number)</code>.</td>
+              </tr>
+              <tr>
+                <td>6. Controller &rarr; Service &rarr; DB/Queue</td>
+                <td>e.g. <code>OffersController</code> &rarr; <code>OffersService</code> &rarr; <code>Repository</code> / <code>Queue</code></td>
+                <td>Controllers parse params/DTOs; Services hold business rules &amp; transactions; Entities/BullMQ persist state.</td>
+              </tr>
+              <tr>
+                <td>7. Global Exception Filter</td>
+                <td><code>HttpErrorFilter</code></td>
+                <td>Catches <code>QueryFailedError</code> (PG <code>23505</code> &rarr; 409) and formats every error into <code>{ error: { code, message, details } }</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 3 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-3">
+        <div class="sec-header">
+          <h2><span class="sec-num">3</span> Database, Data Model &amp; Infrastructure</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-3" /> Mastered</label>
+        </div>
+
+        <div class="card searchable" data-tags="erd database schema tables postgres core_db payments_db notifications_db">
+          <h3>Entity-Relationship Diagram (DB-per-Service Architecture)</h3>
+          <p>
+            One PostgreSQL 17 instance runs <strong>3 isolated logical databases</strong> (<code>core_db</code>, <code>payments_db</code>, <code>notifications_db</code>) plus 3 test databases (<code>core_test</code>, <code>payments_test</code>, <code>notifications_test</code>). There are <strong>zero cross-database foreign keys or SQL joins</strong> — <code>payments_db</code> stores plain UUID references (<code>post_id</code>, <code>offer_id</code>, <code>client_id</code>, <code>provider_id</code>).
+          </p>
+          <div class="svg-box">
+            <svg viewBox="0 0 980 560" width="980" height="560" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+              <rect x="8" y="8" width="964" height="544" rx="14" class="svg-canvas-bg"/>
+              <!-- core_db boundary -->
+              <rect x="20" y="22" width="675" height="516" rx="12" class="svg-group-bg" stroke-dasharray="5,4"/>
+              <text x="34" y="43" class="svg-t-blue" font-size="12.5" font-weight="700">DATABASE 1: core_db (8 Tables — InitCore1764200000000)</text>
+
+              <!-- users -->
+              <rect x="34" y="58" width="185" height="146" rx="8" class="svg-node-blue"/>
+              <text x="126" y="76" class="svg-t-blue" font-size="12" font-weight="700" text-anchor="middle">users</text>
+              <line x1="34" y1="83" x2="219" y2="83" class="svg-div"/>
+              <text x="42" y="99" class="svg-t-ink" font-size="10.5">PK id (uuid)</text>
+              <text x="42" y="114" class="svg-t-ink" font-size="10.5">UK email, phone (text)</text>
+              <text x="42" y="129" class="svg-t-muted" font-size="10.5">password_hash, refresh_token_hash</text>
+              <text x="42" y="144" class="svg-t-ink" font-size="10.5">role (client|provider|admin)</text>
+              <text x="42" y="159" class="svg-t-ink" font-size="10.5">full_name, city, avatar_url</text>
+              <text x="42" y="174" class="svg-t-red" font-size="10.5">is_suspended (bool)</text>
+              <text x="42" y="189" class="svg-t-muted" font-size="10.5">created_at (timestamptz)</text>
+
+              <!-- provider_profiles -->
+              <rect x="34" y="232" width="185" height="130" rx="8" class="svg-node-purple"/>
+              <text x="126" y="250" class="svg-t-purple" font-size="12" font-weight="700" text-anchor="middle">provider_profiles (1:1)</text>
+              <line x1="34" y1="257" x2="219" y2="257" class="svg-div"/>
+              <text x="42" y="273" class="svg-t-ink" font-size="10.5">PK id · FK/UK user_id -&gt; users</text>
+              <text x="42" y="288" class="svg-t-amber" font-size="10.5">verification_status (unverified|</text>
+              <text x="42" y="302" class="svg-t-amber" font-size="10.5">  pending|verified|rejected)</text>
+              <text x="42" y="317" class="svg-t-muted" font-size="10.5">id_document_url, rejection_reason</text>
+              <text x="42" y="332" class="svg-t-green" font-size="10.5">avg_rating numeric(3,2)</text>
+              <text x="42" y="347" class="svg-t-green" font-size="10.5">completed_jobs_count int</text>
+
+              <!-- service_categories -->
+              <rect x="34" y="390" width="185" height="114" rx="8" class="svg-node-purple"/>
+              <text x="126" y="408" class="svg-t-purple" font-size="12" font-weight="700" text-anchor="middle">service_categories</text>
+              <line x1="34" y1="415" x2="219" y2="415" class="svg-div"/>
+              <text x="42" y="431" class="svg-t-ink" font-size="10.5">PK id (uuid)</text>
+              <text x="42" y="446" class="svg-t-ink" font-size="10.5">name_ar, name_en</text>
+              <text x="42" y="461" class="svg-t-ink" font-size="10.5">UK slug · icon_name</text>
+              <text x="42" y="476" class="svg-t-green" font-size="10.5">is_active (bool)</text>
+
+              <!-- job_posts -->
+              <rect x="255" y="58" width="205" height="205" rx="8" class="svg-node-blue"/>
+              <text x="357" y="76" class="svg-t-blue" font-size="12" font-weight="700" text-anchor="middle">job_posts</text>
+              <line x1="255" y1="83" x2="460" y2="83" class="svg-div"/>
+              <text x="263" y="99" class="svg-t-ink" font-size="10.5">PK id (uuid)</text>
+              <text x="263" y="114" class="svg-t-ink" font-size="10.5">FK client_id, assigned_provider_id</text>
+              <text x="263" y="129" class="svg-t-ink" font-size="10.5">FK category_id -&gt; service_categories</text>
+              <text x="263" y="144" class="svg-t-muted" font-size="10.5">description, city, area, exact_address</text>
+              <text x="263" y="159" class="svg-t-muted" font-size="10.5">latitude(9,6), longitude(9,6)</text>
+              <text x="263" y="174" class="svg-t-green" font-size="10.5">max_price numeric(12,2) &gt; 0</text>
+              <text x="263" y="189" class="svg-t-amber" font-size="10.5">timing_type (asap|scheduled)</text>
+              <text x="263" y="204" class="svg-t-muted" font-size="10.5">expires_at / scheduled_at (CHK)</text>
+              <text x="263" y="219" class="svg-t-blue" font-size="10.5">status (open|assigned|on_the_way|</text>
+              <text x="263" y="233" class="svg-t-blue" font-size="10.5">  in_progress|completed|cancelled)</text>
+              <text x="263" y="248" class="svg-t-muted" font-size="10.5">assigned/departed/started/completed_at</text>
+
+              <!-- offers -->
+              <rect x="490" y="58" width="192" height="145" rx="8" class="svg-node-green"/>
+              <text x="586" y="76" class="svg-t-green" font-size="12" font-weight="700" text-anchor="middle">offers</text>
+              <line x1="490" y1="83" x2="682" y2="83" class="svg-div"/>
+              <text x="498" y="99" class="svg-t-ink" font-size="10.5">PK id (uuid)</text>
+              <text x="498" y="114" class="svg-t-ink" font-size="10.5">FK post_id -&gt; job_posts</text>
+              <text x="498" y="129" class="svg-t-ink" font-size="10.5">FK provider_id -&gt; users</text>
+              <text x="498" y="144" class="svg-t-green" font-size="10.5">offered_price numeric(12,2) &gt; 0</text>
+              <text x="498" y="159" class="svg-t-muted" font-size="10.5">note (text, nullable)</text>
+              <text x="498" y="174" class="svg-t-amber" font-size="10.5">status (pending|accepted|</text>
+              <text x="498" y="188" class="svg-t-amber" font-size="10.5">  rejected|cancelled) + Partial UKs</text>
+
+              <!-- post_cancellations -->
+              <rect x="490" y="224" width="192" height="142" rx="8" class="svg-node-red"/>
+              <text x="586" y="242" class="svg-t-red" font-size="12" font-weight="700" text-anchor="middle">post_cancellations</text>
+              <line x1="490" y1="249" x2="682" y2="249" class="svg-div"/>
+              <text x="498" y="265" class="svg-t-ink" font-size="10.5">PK id · FK post_id</text>
+              <text x="498" y="280" class="svg-t-ink" font-size="10.5">FK/UK offer_id (1:1 w/ offer)</text>
+              <text x="498" y="295" class="svg-t-ink" font-size="10.5">FK client_id, provider_id</text>
+              <text x="498" y="310" class="svg-t-amber" font-size="10.5">post_status_at_cancel</text>
+              <text x="498" y="324" class="svg-t-muted" font-size="10.5">  (assigned | on_the_way)</text>
+              <text x="498" y="339" class="svg-t-ink" font-size="10.5">reason · admin_status</text>
+              <text x="498" y="354" class="svg-t-muted" font-size="10.5">admin_action_log</text>
+
+              <!-- reviews -->
+              <rect x="255" y="288" width="205" height="106" rx="8" class="svg-node-green"/>
+              <text x="357" y="306" class="svg-t-green" font-size="12" font-weight="700" text-anchor="middle">reviews</text>
+              <line x1="255" y1="313" x2="460" y2="313" class="svg-div"/>
+              <text x="263" y="329" class="svg-t-ink" font-size="10.5">PK id · FK/UK post_id (1:1)</text>
+              <text x="263" y="344" class="svg-t-ink" font-size="10.5">FK client_id, provider_id</text>
+              <text x="263" y="359" class="svg-t-green" font-size="10.5">rating int CHECK (1..5)</text>
+              <text x="263" y="374" class="svg-t-muted" font-size="10.5">created_at (timestamptz)</text>
+
+              <!-- admin_notes -->
+              <rect x="255" y="410" width="427" height="112" rx="8" class="svg-node-purple"/>
+              <text x="468" y="428" class="svg-t-purple" font-size="12" font-weight="700" text-anchor="middle">admin_notes (Strictly Admin-Only Table — Never Exposed to Provider)</text>
+              <line x1="255" y1="435" x2="682" y2="435" class="svg-div"/>
+              <text x="265" y="453" class="svg-t-ink" font-size="10.5">PK id · FK/UK post_id (1:1 with job_posts) · FK client_id, provider_id</text>
+              <text x="265" y="470" class="svg-t-ink" font-size="10.5">note_text (text, trimmed non-empty) · admin_status (unread | reviewed | action_taken)</text>
+              <text x="265" y="487" class="svg-t-muted" font-size="10.5">admin_action_log (nullable) · partial index idx_admin_notes_unread WHERE admin_status='unread'</text>
+
+              <!-- payments_db boundary -->
+              <rect x="710" y="22" width="248" height="310" rx="12" class="svg-group-bg" stroke-dasharray="5,4"/>
+              <text x="722" y="43" class="svg-t-green" font-size="12.5" font-weight="700">DATABASE 2: payments_db</text>
+
+              <rect x="724" y="58" width="220" height="258" rx="8" class="svg-node-green"/>
+              <text x="834" y="76" class="svg-t-green" font-size="12" font-weight="700" text-anchor="middle">payments (InitPayments)</text>
+              <line x1="724" y1="83" x2="944" y2="83" class="svg-div"/>
+              <text x="732" y="100" class="svg-t-ink" font-size="10.5">PK id (uuid)</text>
+              <text x="732" y="116" class="svg-t-amber" font-size="10.5">post_id (plain uuid, idx)</text>
+              <text x="732" y="132" class="svg-t-amber" font-size="10.5">UK offer_id (plain uuid)</text>
+              <text x="732" y="148" class="svg-t-amber" font-size="10.5">client_id, provider_id (plain uuid)</text>
+              <text x="732" y="164" class="svg-t-blue" font-size="10.5">UK idempotency_key (text)</text>
+              <text x="732" y="182" class="svg-t-green" font-size="10.5">total_amount numeric(12,2)</text>
+              <text x="732" y="198" class="svg-t-ink" font-size="10.5">provider_payout_amount</text>
+              <text x="732" y="214" class="svg-t-ink" font-size="10.5">client_refund_amount</text>
+              <text x="732" y="230" class="svg-t-ink" font-size="10.5">platform_fee_amount</text>
+              <text x="732" y="248" class="svg-t-amber" font-size="10.5">status: held | released |</text>
+              <text x="732" y="263" class="svg-t-amber" font-size="10.5">  refunded_full | split_50_50</text>
+              <text x="732" y="280" class="svg-t-muted" font-size="10.5">held_at, settled_at</text>
+              <text x="732" y="298" class="svg-t-green" font-size="10">CHK: chk_payments_conservation</text>
+
+              <!-- notifications_db boundary -->
+              <rect x="710" y="346" width="248" height="192" rx="12" class="svg-group-bg" stroke-dasharray="5,4"/>
+              <text x="722" y="368" class="svg-t-amber" font-size="12.5" font-weight="700">DATABASE 3: notifications_db</text>
+              <rect x="724" y="384" width="220" height="138" rx="8" class="svg-node-amber"/>
+              <text x="834" y="405" class="svg-t-amber" font-size="12" font-weight="700" text-anchor="middle">notifications (BE-2 Pending)</text>
+              <line x1="724" y1="412" x2="944" y2="412" class="svg-div"/>
+              <text x="732" y="430" class="svg-t-ink" font-size="10.5">Bootstrapped in init-dbs.sql</text>
+              <text x="732" y="448" class="svg-t-muted" font-size="10.5">Contract in notification.contracts.ts:</text>
+              <text x="732" y="464" class="svg-t-muted" font-size="10.5">eventId -&gt; UNIQUE(event_id)</text>
+              <text x="732" y="480" class="svg-t-muted" font-size="10.5">recipientUserId, type, postId, amount</text>
+              <text x="732" y="500" class="svg-t-amber" font-size="10">Migration to be added by BE-2</text>
+
+              <!-- Relationship Lines -->
+              <line x1="126" y1="204" x2="126" y2="230" class="svg-arr-muted" stroke-width="1.4"/>
+              <line x1="219" y1="120" x2="253" y2="120" class="svg-arr-blue" stroke-width="1.4"/>
+              <line x1="219" y1="445" x2="240" y2="445" class="svg-arr-muted" stroke-width="1.4"/>
+              <line x1="240" y1="445" x2="240" y2="129" class="svg-arr-muted" stroke-width="1.4"/>
+              <line x1="460" y1="114" x2="488" y2="114" class="svg-arr-green" stroke-width="1.4"/>
+              <line x1="586" y1="203" x2="586" y2="222" class="svg-arr-muted" stroke-width="1.4"/>
+              <line x1="357" y1="263" x2="357" y2="286" class="svg-arr-green" stroke-width="1.4"/>
+              <line x1="682" y1="125" x2="722" y2="125" class="svg-arr-amber" stroke-width="1.4" stroke-dasharray="4,3"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card searchable" data-tags="migrations typeorm synchronize false dist-cli absher-migrate">
+            <h3>How Migrations &amp; Seeding Work</h3>
+            <ul>
+              <li><strong>No Auto-Sync Ever:</strong> Both <code>CoreModule</code> (<code>apps/core/src/core.module.ts:26-27</code>) and <code>PaymentsModule</code> (<code>apps/payments/src/payments.module.ts:52-53</code>) hardcode <code>synchronize: false</code> and <code>migrationsRun: false</code>.</li>
+              <li><strong>Separate CLI Compilation:</strong> <code>npm run migration:run:core</code> compiles <code>apps/core/tsconfig.cli.json</code> into <code>dist-cli/</code> and runs TypeORM CLI against <code>dist-cli/core/apps/core/src/database/data-source.js</code>.</li>
+              <li><strong>Docker One-Shot Migrator:</strong> In <code>docker-compose.yml:62-81</code>, container <code>absher-migrate</code> waits for <code>postgres</code> healthy, runs both Core and Payments migrations, exits <code>0</code>, and only then do <code>core</code> and <code>payments</code> start (<code>condition: service_completed_successfully</code>).</li>
+              <li><strong>Idempotent Demo Seed:</strong> <code>npm run seed:core</code> upserts the 5 categories (by <code>slug</code>), 4 demo users (<code>admin@absher.sa</code>, <code>client@absher.sa</code>, <code>provider.verified@absher.sa</code>, <code>provider.pending@absher.sa</code>), and creates a 1x1 sample PNG at <code>uploads/verifications/seed-pending-provider-id.png</code>. Production seeding refuses to run unless <code>ALLOW_PRODUCTION_SEED=true</code> and <code>SEED_DEFAULT_PASSWORD</code> (&ge; 12 chars) are set.</li>
+            </ul>
+          </div>
+
+          <div class="card searchable" data-tags="docker compose dockerfile nginx postgres redis mailpit ports">
+            <h3>Docker Compose &amp; Multi-Stage Dockerfile</h3>
+            <ul>
+              <li><strong>Multi-Stage <code>Dockerfile</code>:</strong> Stage 1 (<code>node:24-alpine AS build</code>) runs <code>npm ci</code>, <code>npm run build:all</code>, compiles both <code>tsconfig.cli.json</code> targets into <code>dist-cli</code>, and runs <code>npm prune --omit=dev</code>. Stage 2 copies <code>package.json</code> (required for Node ESM <code>"type": "module"</code>!), <code>node_modules</code>, <code>dist</code>, and <code>dist-cli</code>, creates <code>/app/uploads/verifications</code> owned by <code>node:node</code>, and drops privileges via <code>USER node</code>.</li>
+              <li><strong>8 Compose Entries (7 long-running + 1 init job):</strong> <code>postgres</code> (:5432), <code>redis</code> (:6379, <code>--appendonly yes</code>), <code>mailpit</code> (:1025 SMTP, :8025 Web UI), <code>migrate</code> (one-shot), <code>core</code> (:3001), <code>payments</code> (:3002), <code>notifications</code> (:3003), and <code>nginx</code> (:8080 &rarr; :80).</li>
+              <li><strong>Nginx Security Rules (<code>nginx/nginx.conf</code>):</strong> <code>client_max_body_size 6m</code> (for 5MB ID photos), <code>proxy_read_timeout 10s</code> (&gt; 4.3s hold retry budget), strips <code>X-User-Id</code>/<code>X-User-Role</code>/<code>X-User-Email</code>, overwrites <code>X-Forwarded-For</code> with <code>$remote_addr</code>, returns <code>404</code> on <code>/internal</code> &amp; <code>/uploads</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 4 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-4">
+        <div class="sec-header">
+          <h2><span class="sec-num">4</span> End-to-End Walkthroughs of Every Major Flow</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-4" /> Mastered</label>
+        </div>
+        <div class="section-tools">
+          <button class="theme-btn" data-toggle-details="sec-4" data-open="true">Expand All</button>
+          <button class="theme-btn" data-toggle-details="sec-4" data-open="false">Collapse All</button>
+        </div>
+
+        <!-- Flow 1 -->
+        <details class="collapsible searchable" open data-tags="flow auth guards jwt roles throttler validation error filter">
+          <summary>Flow 1 — Incoming Request Security Pipeline (Nginx &rarr; Guards &rarr; Pipe &rarr; Filter)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> Every external HTTP request enters through Nginx on port <code>8080</code>. Nginx attaches a correlation ID, strips spoofed identity headers, and forwards the request to the right NestJS microservice. Inside NestJS, three global guards execute in strict order: rate limiting first, JWT verification second, and role check third.</p>
+            <p><strong>Entry Points:</strong> Any route under <code>/v1/*</code> in <code>apps/core</code> or <code>apps/payments</code> (<code>apps/core/src/app.module.ts:43-47</code>, <code>apps/payments/src/payments.module.ts:91-93</code>).</p>
+<pre><span class="cm">// apps/core/src/app.module.ts:43-47 — Global guard order matters!</span>
+<span class="kw">providers</span>: [
+  { provide: APP_GUARD, useClass: AppThrottlerGuard }, <span class="cm">// 1. Block floods BEFORE JWT CPU work</span>
+  { provide: APP_GUARD, useClass: JwtAuthGuard },      <span class="cm">// 2. Verify Bearer JWT unless @Public()</span>
+  { provide: APP_GUARD, useClass: RolesGuard },        <span class="cm">// 3. Check @Roles('client'|'provider'|'admin')</span>
+],</pre>
+            <p><strong>Call Chain:</strong> <code>nginx/nginx.conf:33-97</code> &rarr; <code>libs/common/src/configure-app.ts:16-50</code> &rarr; <code>TimingInterceptor</code> (<code>timing.interceptor.ts:16-38</code>) &rarr; <code>AppThrottlerGuard</code> (<code>app-throttler.guard.ts:17-49</code>) &rarr; <code>JwtAuthGuard</code> (<code>jwt-auth.guard.ts:12-18</code>) &rarr; <code>JwtStrategy.validate</code> (<code>apps/core/src/auth/jwt.strategy.ts:21-27</code>) &rarr; <code>RolesGuard</code> (<code>roles.guard.ts:15-29</code>) &rarr; Controller &rarr; <code>HttpErrorFilter</code> on error.</p>
+          </div>
+        </details>
+
+        <!-- Flow 2 -->
+        <details class="collapsible searchable" data-tags="flow health live ready terminus postgres redis">
+          <summary>Flow 2 — Liveness &amp; Readiness Health Checks (Core, Payments, Notifications)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> Docker healthchecks ping <code>/live</code> every 10s just to know the Node process is alive (zero DB/Redis calls). Load balancers or readiness checks call <code>/v1/health</code> to verify both PostgreSQL and Redis respond.</p>
+            <p><strong>Entry Points:</strong> <code>GET /v1/health/live</code> &amp; <code>GET /v1/health</code> (<code>apps/core/src/health/health.controller.ts:22-52</code> and <code>apps/payments/src/health/health.controller.ts:22-52</code>), plus <code>GET /v1/notifications/health/live</code> (<code>apps/notifications/src/notifications.controller.ts:10-15</code>).</p>
+<pre><span class="cm">// apps/core/src/health/health.controller.ts:33-52</span>
+@<span class="fn">Public</span>()
+@<span class="fn">SkipThrottle</span>()
+@<span class="fn">Get</span>()
+@<span class="fn">HealthCheck</span>()
+<span class="fn">getReady</span>(): Promise&lt;HealthCheckResult&gt; {
+  <span class="kw">return</span> <span class="kw">this</span>.health.<span class="fn">check</span>([
+    () =&gt; <span class="kw">this</span>.db.<span class="fn">pingCheck</span>(<span class="str">'database'</span>),
+    <span class="kw">async</span> () =&gt; {
+      <span class="kw">const</span> pong = <span class="kw">await</span> <span class="kw">this</span>.redis.<span class="fn">ping</span>();
+      <span class="kw">if</span> (pong !== <span class="str">'PONG'</span>) <span class="kw">throw new</span> Error(<span class="str">`Unexpected Redis PING response: ${pong}`</span>);
+      <span class="kw">return</span> { redis: { status: <span class="str">'up'</span> } };
+    },
+  ]);
+}</pre>
+          </div>
+        </details>
+
+        <!-- Flow 3 -->
+        <details class="collapsible searchable" data-tags="flow auth users providers posts categories stubs todo be-1 be-2">
+          <summary>Flow 3 — Categories, Auth, Users, Providers &amp; Posts (What's Built vs. BE-1/BE-2 Stubs)</summary>
+          <div class="details-body">
+            <p><strong>Honest Status:</strong> In <code>apps/core</code> on <code>dev</code>:</p>
+            <ul>
+              <li><code>CategoriesService.findActiveById</code> (<code>apps/core/src/categories/categories.service.ts:22-26</code>) is implemented and unit-tested. <code>CategoriesController</code> (<code>categories.controller.ts:4</code>) is empty awaiting BE-1.</li>
+              <li><code>JwtStrategy</code> (<code>apps/core/src/auth/jwt.strategy.ts:9-28</code> &amp; <code>apps/payments/src/auth/jwt.strategy.ts</code>) is implemented so Bearer JWT tokens signed with <code>JWT_SECRET</code> already work across both services.</li>
+              <li><code>AuthController</code>, <code>AuthService</code>, <code>UsersController</code>, <code>ProvidersController</code>, <code>PostsController</code>, and <code>AdminController</code> are empty controller/service shells.</li>
+              <li><code>UsersService</code>, <code>ProvidersService</code>, and <code>PostsService</code> expose <strong>frozen cross-module methods</strong> that currently throw <code>NotImplementedException('TODO(BE-2): ...')</code> until BE-2's branch merges.</li>
+            </ul>
+<pre><span class="cm">// apps/core/src/posts/posts.service.ts:85-94 — Frozen contract called by OffersService</span>
+<span class="kw">async</span> <span class="fn">markAssigned</span>(
+  manager: EntityManager,
+  postId: string,
+  providerId: string,
+): Promise&lt;JobPost&gt; {
+  <span class="kw">throw new</span> NotImplementedException(<span class="str">'TODO(BE-2): PostsService.markAssigned'</span>);
+}</pre>
+          </div>
+        </details>
+
+        <!-- Flow 4 -->
+        <details class="collapsible searchable" data-tags="flow createOffer listPostOffers listMyOffers declineOffer cancelOpenPost offers">
+          <summary>Flow 4 — Creating, Listing, Declining Offers &amp; Cancelling an Open Post</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> A verified, non-suspended provider submits a price offer (&le; <code>post.maxPrice</code>) on an open, non-expired post they didn't create and haven't previously cancelled on. The client can list offers sorted by price/rating/jobs/newest, decline individual offers, or permanently cancel an open post (rejecting all pending offers atomically).</p>
+            <p><strong>Entry Points (<code>apps/core/src/offers/offers.controller.ts</code>):</strong></p>
+            <ul>
+              <li><code>POST /v1/posts/:id/offers</code> (<code>createOffer</code>, L80–108, <code>@Roles('provider')</code>, returns <code>201</code> + <code>Location: /v1/posts/${postId}/offers</code> via <code>@Res({ passthrough: true })</code>)</li>
+              <li><code>GET /v1/posts/:id/offers</code> (<code>listPostOffers</code>, L112–128, <code>@Roles('client')</code>)</li>
+              <li><code>GET /v1/offers/mine</code> (<code>listMyOffers</code>, L132–146, <code>@Roles('provider')</code>)</li>
+              <li><code>POST /v1/posts/:id/offers/:offerId/decline</code> (<code>declineOffer</code>, L150–168, <code>@Roles('client')</code>, HTTP 200)</li>
+              <li><code>POST /v1/posts/:id/cancel</code> (<code>cancelOpenPost</code>, L59–76, <code>@Roles('client')</code>, HTTP 200)</li>
+            </ul>
+<pre><span class="cm">// apps/core/src/offers/offers.service.ts:110-145 — Hard verification gate + minor-unit price check</span>
+<span class="kw">const</span> [providerUser, isVerified] = <span class="kw">await</span> Promise.<span class="fn">all</span>([
+  <span class="kw">this</span>.usersService.<span class="fn">findById</span>(viewer.sub),
+  <span class="kw">this</span>.providersService.<span class="fn">isVerified</span>(viewer.sub),
+]);
+<span class="kw">if</span> (!providerUser || providerUser.isSuspended || !isVerified) {
+  <span class="kw">throw new</span> ForbiddenException(<span class="str">'Only verified, active providers can submit offers'</span>);
+}
+<span class="cm">// ... check post exists (404), not self-bid (403), status === 'open' (409), not expired ASAP (409)</span>
+<span class="kw">const</span> offeredMinor = Math.<span class="fn">round</span>(dto.offeredPrice * <span class="num">100</span>);
+<span class="kw">const</span> maxMinor = Math.<span class="fn">round</span>(Number(post.maxPrice) * <span class="num">100</span>);
+<span class="kw">if</span> (offeredMinor &lt;= <span class="num">0</span> || offeredMinor &gt; maxMinor) {
+  <span class="kw">throw new</span> BadRequestException(<span class="str">'offeredPrice must be greater than 0 and not exceed post maxPrice'</span>);
+}</pre>
+            <p><strong>Call Chain for <code>createOffer</code>:</strong> <code>OffersController.createOffer</code> (L99) &rarr; <code>OffersService.createOffer</code> (L105) &rarr; <code>UsersService.findById</code> + <code>ProvidersService.isVerified</code> &rarr; <code>PostsService.findById</code> &rarr; <code>cancellationsRepo.findOne</code> (blocks re-bid after cancel, UX-7) &rarr; <code>offersRepo.save</code> (DB partial unique index blocks duplicate active bid via <code>23505 &rarr; 409</code>) &rarr; <code>enqueueOfferCreatedNotification</code> (L795, non-fatal catch) &rarr; <code>res.setHeader('Location', ...)</code>.</p>
+          </div>
+        </details>
+
+        <!-- Flow 5 -->
+        <details class="collapsible searchable" data-tags="flow acceptOffer escrow hold saga compensation idempotency timeout retry">
+          <summary>Flow 5 — Accepting an Offer &amp; Sync Escrow Hold + Saga Compensation</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> Client clicks "Accept" on one pending offer. Core checks all local preconditions <em>before</em> touching money, then synchronously calls Payments over internal HTTP (with <code>x-internal-api-key</code>, <code>Idempotency-Key: hold-${offerId}</code>, 2s timeout, up to 2 attempts). Once money is safely held, Core runs a local Postgres transaction to mark the chosen offer <code>accepted</code>, reject all sibling <code>pending</code> offers, and assign the post. If that local Postgres transaction fails for any reason, the <code>catch</code> block triggers a <strong>Saga compensating refund</strong> (<code>refund_full</code>) onto the <code>payment-settlements</code> BullMQ queue!</p>
+            <p><strong>Entry Point:</strong> <code>POST /v1/posts/:id/offers/:offerId/accept</code> (<code>apps/core/src/offers/offers.controller.ts:172-198</code>) &rarr; <code>POST http://payments:3002/internal/payments/hold</code> (<code>apps/payments/src/internal-payments.controller.ts:34-82</code>).</p>
+<pre><span class="cm">// apps/core/src/offers/offers.service.ts:365-421 — Sync hold first, local tx second, Saga catch!</span>
+<span class="kw">const</span> hold = <span class="kw">await</span> <span class="kw">this</span>.<span class="fn">requestPaymentHold</span>({
+  postId: post.id, offerId: offer.id, clientId: post.clientId,
+  providerId: offer.providerId, totalAmount: Number(offer.offeredPrice),
+}, correlationId);
+
+<span class="kw">let</span> assignedPost;
+<span class="kw">try</span> {
+  assignedPost = <span class="kw">await</span> <span class="kw">this</span>.dataSource.<span class="fn">transaction</span>(<span class="kw">async</span> (manager) =&gt; {
+    <span class="cm">// Re-verify freshPost is still open &amp; unexpired inside transaction,</span>
+    <span class="cm">// conditionally update offer pending -&gt; accepted, reject siblings, markAssigned</span>
+  });
+} <span class="kw">catch</span> (error) {
+  <span class="kw">await</span> <span class="kw">this</span>.<span class="fn">compensateUnacceptedHold</span>(offer.id, post.id); <span class="cm">// enqueues refund_full unless offer already accepted!</span>
+  <span class="kw">throw</span> error;
+}</pre>
+            <p><strong>Payments Side (<code>apps/payments/src/payments.service.ts:38-81</code>):</strong> <code>InternalApiKeyGuard</code> checks <code>x-internal-api-key</code> with <code>timingSafeEqual</code>. <code>InternalPaymentsController.createHold</code> validates <code>Idempotency-Key</code> (&le; 255 chars). <code>PaymentsService.createHold</code> checks <code>findAndValidateReplay</code>: if the key exists with identical parameters, it returns <code>{ payment, created: false }</code> (HTTP <code>200</code>); if parameters mismatch, <code>409 CONFLICT</code>; if new, it inserts <code>status = 'held'</code> and returns <code>201 Created</code> (catching concurrent race PG <code>23505</code> and replaying cleanly!).</p>
+          </div>
+        </details>
+
+        <!-- Flow 6 -->
+        <details class="collapsible searchable" data-tags="flow cancelAndReopenPost 2-tier cancellation option b expired asap split_50_50 refund_full">
+          <summary>Flow 6 — 2-Tier Cancel &amp; Re-open + Option B (Expired ASAP)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> After accepting an offer, the Client can still cancel with a mandatory reason (&ge; 5 non-whitespace chars). If the provider hasn't left yet (<code>assigned</code>), the Client gets a <strong>100% refund</strong> (<code>refund_full</code>). If the provider already tapped "On the way" (<code>on_the_way</code>), the money is split <strong>50/50</strong> (<code>split_50_50</code>). Once work is <code>in_progress</code>, cancelling is blocked with <code>409 Conflict</code>. Under <strong>Option B</strong> (commits <code>f7267fe</code> &amp; <code>d6a03b6</code>), if an ASAP post has already expired, providing a future <code>newExpiresAt</code> reopens it as <code>open</code>; omitting <code>newExpiresAt</code> cleanly closes it as <code>cancelled</code>.</p>
+            <p><strong>Entry Point:</strong> <code>POST /v1/posts/:id/cancel-and-reopen</code> (<code>apps/core/src/offers/offers.controller.ts:202-223</code>).</p>
+<pre><span class="cm">// apps/core/src/offers/offers.service.ts:472-541</span>
+<span class="kw">if</span> (post.status === <span class="str">'in_progress'</span>) {
+  <span class="kw">throw new</span> ConflictException(<span class="str">'Cannot cancel post once work is in progress'</span>);
+}
+<span class="kw">if</span> (post.status !== <span class="str">'assigned'</span> &amp;&amp; post.status !== <span class="str">'on_the_way'</span>) {
+  <span class="kw">throw new</span> ConflictException(<span class="str">'Only assigned or on_the_way posts can be cancelled and reopened'</span>);
+}
+<span class="cm">// Inside dataSource.transaction: save PostCancellation (adminStatus: 'unread'),</span>
+<span class="cm">// mark offer 'cancelled', call postsService.reopen(manager, postId, newExpiresAtDate)</span>
+<span class="kw">const</span> settlementAction = postStatusAtCancel === <span class="str">'assigned'</span> ? <span class="str">'refund_full'</span> : <span class="str">'split_50_50'</span>;
+<span class="kw">await</span> <span class="kw">this</span>.settlementsQueue.<span class="fn">add</span>(settlementAction, { offerId: acceptedOffer.id, postId, action: settlementAction }, { jobId: <span class="str">`settle-${acceptedOffer.id}`</span> });</pre>
+          </div>
+        </details>
+
+        <!-- Flow 7 -->
+        <details class="collapsible searchable" data-tags="flow completePost reviews admin_notes rating release">
+          <summary>Flow 7 — Job Completion, Public Rating, Private Admin Note &amp; Payment Release</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> Once the job is done (allowed from <code>assigned</code>, <code>on_the_way</code>, or <code>in_progress</code>), the Client submits a 1–5 star rating and an optional private note for the Admin. Inside one Postgres transaction, Core marks the post <code>completed</code>, inserts the review (<code>UNIQUE(post_id)</code> prevents double rating), recalculates the provider's <code>AVG(rating)</code> and <code>COUNT(*)</code>, updates <code>provider_profiles</code>, and saves any non-blank private note into the isolated <code>admin_notes</code> table. Afterward, it queues <code>release</code> on <code>payment-settlements</code> and <code>job.completed</code> on <code>notifications</code>.</p>
+            <p><strong>Entry Point:</strong> <code>POST /v1/posts/:id/complete</code> (<code>apps/core/src/reviews/reviews.controller.ts:36-56</code>).</p>
+<pre><span class="cm">// apps/core/src/reviews/reviews.service.ts:77-126</span>
+<span class="kw">const</span> updatedPost = <span class="kw">await</span> <span class="kw">this</span>.postsService.<span class="fn">complete</span>(manager, postId);
+<span class="kw">await</span> reviewRepo.<span class="fn">save</span>(reviewRepo.<span class="fn">create</span>({
+  postId, clientId: post.clientId, providerId: currentOffer.providerId, rating: dto.rating,
+}));
+<span class="kw">const</span> stats = <span class="kw">await</span> reviewRepo.<span class="fn">createQueryBuilder</span>(<span class="str">'review'</span>)
+  .<span class="fn">select</span>(<span class="str">'COALESCE(AVG(review.rating), 0)'</span>, <span class="str">'avgRating'</span>)
+  .<span class="fn">addSelect</span>(<span class="str">'COUNT(*)::int'</span>, <span class="str">'completedJobsCount'</span>)
+  .<span class="fn">where</span>(<span class="str">'review.provider_id = :providerId'</span>, { providerId: currentOffer.providerId })
+  .<span class="fn">getRawOne</span>();
+<span class="kw">await</span> <span class="kw">this</span>.providersService.<span class="fn">updateStats</span>(manager, currentOffer.providerId, avgRating, completedJobsCount);
+<span class="kw">if</span> (trimmedNote.length &gt; <span class="num">0</span>) {
+  <span class="kw">await</span> noteRepo.<span class="fn">save</span>(noteRepo.<span class="fn">create</span>({ postId, clientId: post.clientId, providerId: currentOffer.providerId, noteText: trimmedNote, adminStatus: <span class="str">'unread'</span> }));
+}</pre>
+          </div>
+        </details>
+
+        <!-- Flow 8 -->
+        <details class="collapsible searchable" data-tags="flow settlements worker processor bullmq earnings mine payments">
+          <summary>Flow 8 — Async Settlement Worker &amp; Client/Provider Payment History</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> Background worker <code>SettlementsProcessor</code> in <code>apps/payments</code> listens to Redis queue <code>payment-settlements</code>. For each job (<code>settle-${offerId}</code>), it acquires a pessimistic row lock on the <code>payments</code> row, checks idempotency (if already settled, skips cleanly), calculates exact cent-level splits, and saves the settled row under Postgres's conservation-of-money check constraint. Clients and Providers query their payment/payout history directly from <code>apps/payments</code> via Nginx (<code>/v1/payments/mine</code> and <code>/v1/payments/earnings</code>).</p>
+            <p><strong>Entry Points:</strong> BullMQ <code>SettlementsProcessor.process</code> (<code>apps/payments/src/settlements.processor.ts:18-28</code>), <code>GET /v1/payments/mine</code> (<code>payments.controller.ts:30-48</code>), <code>GET /v1/payments/earnings</code> (<code>payments.controller.ts:51-72</code>).</p>
+<pre><span class="cm">// apps/payments/src/payments.service.ts:148-187</span>
+<span class="kw">return</span> <span class="kw">this</span>.dataSource.<span class="fn">transaction</span>(<span class="kw">async</span> (manager) =&gt; {
+  <span class="kw">const</span> payment = <span class="kw">await</span> repo.<span class="fn">findOne</span>({
+    where: { offerId: jobData.offerId },
+    lock: { mode: <span class="str">'pessimistic_write'</span> }, <span class="cm">// SELECT ... FOR UPDATE prevents double settlement</span>
+  });
+  <span class="kw">if</span> (!payment) <span class="kw">throw new</span> UnrecoverableError(<span class="str">`Payment hold not found for offer ${jobData.offerId}`</span>);
+  <span class="kw">if</span> (payment.status !== <span class="str">'held'</span>) <span class="kw">return</span> payment; <span class="cm">// Idempotent skip</span>
+  <span class="kw">const</span> settled = <span class="fn">calculateSettlementAmounts</span>(payment.totalAmount, jobData.action, <span class="kw">this</span>.paymentsCfg.platformFeePercent);
+  <span class="cm">// updates status, providerPayoutAmount, clientRefundAmount, platformFeeAmount, settledAt</span>
+  <span class="kw">return</span> repo.<span class="fn">save</span>(payment);
+});</pre>
+          </div>
+        </details>
+
+        <!-- Flow 9 -->
+        <details class="collapsible searchable" data-tags="flow admin moderation helpers notifications queue">
+          <summary>Flow 9 — Admin Moderation Helpers &amp; Notifications Queue Enqueueing</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Story:</strong> Because BE-3 owns <code>post_cancellations</code> and <code>admin_notes</code>, BE-1's upcoming <code>AdminService</code> never injects those repositories directly. Instead, <code>OffersService</code> and <code>ReviewsService</code> export 6 clean helper methods (3 each) for listing, updating moderation status (<code>reviewed</code> / <code>action_taken</code> + log), and counting unread items. Meanwhile, <code>OffersService</code> and <code>ReviewsService</code> already push <code>offer.created</code>, <code>offer.accepted</code>, <code>post.cancelled</code>, and <code>job.completed</code> jobs onto Redis queue <code>notifications</code> with a unique <code>eventId</code> so BE-2's upcoming worker can send emails &amp; store bell alerts idempotently—and Redis hiccups during notification enqueueing are caught and logged so they never fail a business transaction.</p>
+            <p><strong>Locations:</strong> <code>apps/core/src/offers/offers.service.ts:576-629</code>, <code>822-838</code>; <code>apps/core/src/reviews/reviews.service.ts:163-266</code>; <code>apps/notifications/src/notifications.controller.ts:6-21</code>.</p>
+          </div>
+        </details>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 5 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-5">
+        <div class="sec-header">
+          <h2><span class="sec-num">5</span> Every Advanced Concept in This Codebase (Demystified)</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-5" /> Mastered</label>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin:-0.4rem 0 1rem;">
+          <p style="color:var(--text-muted);margin:0;">Click any concept card to expand its plain-English analogy, real-world failure mode, and exact implementation.</p>
+          <div style="display:flex;gap:0.4rem;">
+            <button class="theme-btn" data-toggle-details="sec-5" data-open="true">Expand All</button>
+            <button class="theme-btn" data-toggle-details="sec-5" data-open="false">Collapse All</button>
+          </div>
+        </div>
+
+        <!-- 1 -->
+        <details class="collapsible searchable" data-tags="concept monorepo nest-cli libs common contracts">
+          <summary>1. NestJS Monorepo &amp; Shared Libraries (<code>@absher/common</code> &amp; <code>@absher/contracts</code>)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Think of an apartment building with three separate apartments (<code>core</code>, <code>payments</code>, <code>notifications</code>) that share the same plumbing standards (<code>libs/common</code>) and speak the exact same dictionary (<code>libs/contracts</code>) without sharing kitchens.</p>
+            <p><strong>What Would Break Without It:</strong> Each service would copy-paste its own error filter, JWT guard, or BullMQ payload type. One teammate would rename <code>offerId</code> to <code>offer_id</code> in a queue job and silently break settlement jobs at runtime.</p>
+            <p><strong>Where &amp; How We Used It:</strong> Configured in <code>nest-cli.json:11-59</code> and mapped in <code>tsconfig.json:24-37</code>. <code>libs/contracts/src/</code> holds pure TypeScript interfaces &amp; queue name constants; <code>libs/common/src/</code> holds reusable guards, filters, and Redis setup.</p>
+<pre><span class="cm">// libs/contracts/src/queues.ts:1-2</span>
+<span class="kw">export const</span> PAYMENT_SETTLEMENTS_QUEUE = <span class="str">'payment-settlements'</span>;
+<span class="kw">export const</span> NOTIFICATIONS_QUEUE = <span class="str">'notifications'</span>;</pre>
+          </div>
+        </details>
+
+        <!-- 2 -->
+        <details class="collapsible searchable" data-tags="concept microservices db per service isolation core_db payments_db">
+          <summary>2. True DB-per-Service Microservices (Zero Cross-DB Foreign Keys)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Two departments keep separate locked filing cabinets. Finance (<code>payments_db</code>) writes down your ID number on an invoice, rather than stapling your HR folder directly into its drawer.</p>
+            <p><strong>What Would Break Without It:</strong> If <code>payments</code> used SQL foreign keys or SQL JOINs into <code>core_db</code>, you could never deploy or scale <code>payments</code> on its own Postgres server later, and a schema change in <code>core</code> could break <code>payments</code> migrations.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>docker/postgres/init-dbs.sql:5-7</code> creates separate databases (<code>core_db</code>, <code>payments_db</code>, <code>notifications_db</code>). In <code>apps/payments/src/database/migrations/1764300000000-InitPayments.ts:12-15</code>, <code>post_id</code>, <code>offer_id</code>, <code>client_id</code>, and <code>provider_id</code> are plain <code>uuid NOT NULL</code> columns with no <code>REFERENCES</code> clause.</p>
+          </div>
+        </details>
+
+        <!-- 3 -->
+        <details class="collapsible searchable" data-tags="concept dependency injection config registerAs forRootAsync global module">
+          <summary>3. NestJS Dependency Injection, Global Modules &amp; Namespaced Config (<code>registerAs</code>)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Instead of every chef walking out to the grocery store and reading raw <code>process.env</code> receipts, the kitchen manager validates all ingredients at morning opening (Joi schema), packs labeled ingredient boxes (<code>databaseConfig</code>, <code>paymentsConfig</code>), and hands each chef only the box they asked for.</p>
+            <p><strong>What Would Break Without It:</strong> A typo like <code>PAYMENTS_PORT=abc</code> or missing <code>JWT_SECRET</code> wouldn't crash until 2 hours later when a user logs in; unit tests would have to mutate global <code>process.env</code> instead of injecting mock config objects.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>apps/core/src/core.module.ts:14-36</code> &amp; <code>apps/payments/src/payments.module.ts:33-62</code> validate env vars on boot with Joi (<code>env.validation.ts</code>), mark <code>ConfigModule.forRoot({ isGlobal: true })</code>, and inject typed configs via <code>paymentsConfig.KEY</code> (<code>apps/payments/src/payments.service.ts:34-35</code>).</p>
+<pre><span class="cm">// apps/payments/src/config/payments.config.ts:3-7</span>
+<span class="kw">export const</span> paymentsConfig = <span class="fn">registerAs</span>(<span class="str">'payments'</span>, () =&gt; ({
+  port: Number(process.env.PAYMENTS_PORT ?? <span class="num">3002</span>),
+  internalApiKey: process.env.INTERNAL_API_KEY ?? <span class="str">''</span>,
+  platformFeePercent: Number(process.env.PLATFORM_FEE_PERCENT ?? <span class="num">10</span>),
+}));</pre>
+          </div>
+        </details>
+
+        <!-- 4 -->
+        <details class="collapsible searchable" data-tags="concept guard order app_guard jwt roles public metadata reflector">
+          <summary>4. Global <code>APP_GUARD</code> Ordering &amp; Custom Metadata Decorators</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> A stadium checks if you're spamming the turnstile (rate limit) <em>before</em> scanning your ticket barcode (JWT), and scans your ticket <em>before</em> checking if you have a VIP wristband (Roles). VIP gates with a "Free Entry" sign (<code>@Public()</code>) skip the ticket check.</p>
+            <p><strong>What Would Break Without It:</strong> Putting <code>JwtAuthGuard</code> before <code>AppThrottlerGuard</code> lets an attacker flood fake tokens and burn CPU on signature verification without ever being rate-limited (explicitly tested in <code>libs/common/src/trust-proxy-throttler.spec.ts:153-185</code>!). Putting routes open by default risks forgetting auth on a sensitive endpoint.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>apps/core/src/app.module.ts:44-46</code> &amp; <code>apps/payments/src/payments.module.ts:91-93</code> register <code>AppThrottlerGuard</code> &rarr; <code>JwtAuthGuard</code> &rarr; <code>RolesGuard</code>. Opt-out uses <code>@Public()</code> (<code>public.decorator.ts</code>); role gates use <code>@Roles('client')</code> (<code>roles.decorator.ts</code>).</p>
+          </div>
+        </details>
+
+        <!-- 5 -->
+        <details class="collapsible searchable" data-tags="concept throttling rate limit fail-open fail-closed redis trust proxy">
+          <summary>5. Fail-Open vs. Fail-Closed Rate Limiting &amp; <code>TRUST_PROXY</code> Anti-Spoofing</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> If the electronic ticket counter breaks at a grocery store, you still let people browse the aisles (fail-open for public reads), but you temporarily pause high-risk bank vault transfers (fail-closed <code>503</code> on <code>@ThrottleFailClosed()</code>). And you never trust a stranger's handwritten "My IP is 1.2.3.4" sticky note unless your own security guard (Nginx) handed it to you.</p>
+            <p><strong>What Would Break Without It:</strong> Either a brief Redis restart takes down the entire public site, OR attackers brute-force payment/login endpoints freely during a Redis blip, OR attackers send fake <code>X-Forwarded-For</code> headers to bypass rate limits forever.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>libs/common/src/app-throttler.guard.ts:27-47</code> catches Redis errors and returns <code>true</code> unless <code>@ThrottleFailClosed()</code> (used on <code>PaymentsController</code> at <code>payments.controller.ts:24</code>) is set, throwing <code>503</code>. <code>parseTrustProxy</code> (<code>config-helpers.ts:68-92</code>) forbids dangerous <code>TRUST_PROXY=true</code> and defaults to <code>'uniquelocal'</code>.</p>
+<pre><span class="cm">// libs/common/src/app-throttler.guard.ts:34-47</span>
+<span class="kw">if</span> (failClosed) {
+  <span class="kw">throw new</span> ServiceUnavailableException({
+    code: <span class="str">'SERVICE_UNAVAILABLE'</span>,
+    message: <span class="str">'Rate limiting service temporarily unavailable'</span>,
+  });
+}
+<span class="kw">return true</span>; <span class="cm">// Fail open for normal routes during Redis outage</span></pre>
+          </div>
+        </details>
+
+        <!-- 6 -->
+        <details class="collapsible searchable" data-tags="concept internal api key timingSafeEqual nginx excludePrefix">
+          <summary>6. Constant-Time Internal API Key Auth &amp; Gateway Path Blocking</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> A staff-only back door between the kitchen and cashier has three locks: (1) the front street gate (Nginx) doesn't even show the door exists (<code>404</code>), (2) the door isn't on the public <code>/v1</code> menu (<code>excludePrefix</code>), and (3) the guard compares the secret key in constant time so nobody can guess it character-by-character with a stopwatch.</p>
+            <p><strong>What Would Break Without It:</strong> A standard <code>===</code> string comparison can leak key prefix length via timing attacks, and without Nginx's <code>location ^~ /internal { return 404; }</code> external users could call internal payment holds directly.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>libs/common/src/guards/internal-api-key.guard.ts:24-33</code> uses Node's <code>timingSafeEqual</code>; <code>apps/payments/src/main.ts:19</code> excludes <code>internal/payments/hold</code> from <code>/v1</code>; <code>nginx/nginx.conf:61-67</code> blocks <code>/internal</code> &amp; <code>/uploads</code>.</p>
+<pre><span class="cm">// libs/common/src/guards/internal-api-key.guard.ts:27-32</span>
+<span class="kw">if</span> (expectedBuf.length !== providedBuf.length || !<span class="fn">timingSafeEqual</span>(expectedBuf, providedBuf)) {
+  <span class="kw">throw new</span> UnauthorizedException(<span class="str">'Invalid internal API key'</span>);
+}</pre>
+          </div>
+        </details>
+
+        <!-- 7 -->
+        <details class="collapsible searchable" data-tags="concept validationpipe dto whitelist forbidNonWhitelisted http-error-filter">
+          <summary>7. DTO Whitelisting, Custom Validators &amp; Normalized Error Envelope</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> A strict bouncer with a clipboard checks every field in a JSON body: if you sneak in an uninvited field like <code>"status": "released"</code>, you get kicked out immediately (<code>400 VALIDATION_FAILED</code>) instead of accidentally overwriting database columns.</p>
+            <p><strong>What Would Break Without It:</strong> Without <code>forbidNonWhitelisted: true</code>, callers could pass extra fields or malformed scientific notation (<code>1e-7</code>) that bypass simple regexes, or raw TypeORM/Postgres stack traces could leak DB details on unique constraint collisions.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>configure-app.ts:38-46</code> enables global <code>ValidationPipe</code> + <code>HttpErrorFilter</code>. <code>CreateOfferDto</code> (<code>create-offer.dto.ts:14-31</code>) &amp; <code>CreatePaymentHoldDto</code> (<code>create-payment-hold.dto.ts:12-29</code>) reject scientific notation &amp; &gt;2 decimal places. <code>HttpErrorFilter</code> (<code>http-error.filter.ts:19-63</code>) turns PG <code>23505</code> into <code>409 ALREADY_EXISTS</code> and formats every error uniformly.</p>
+          </div>
+        </details>
+
+        <!-- 8 -->
+        <details class="collapsible searchable" data-tags="concept partial unique index postgres 23505 concurrency">
+          <summary>8. Partial Unique Indexes &amp; Database-Level Concurrency Guards</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Instead of checking "is there already an accepted offer?" in JavaScript (where two simultaneous requests both see "no!" and both say yes), you tell Postgres: "Only ONE row per post is allowed to have <code>status = 'accepted'</code>—reject the second one yourself."</p>
+            <p><strong>What Would Break Without It:</strong> Two rapid clicks or two providers bidding simultaneously could pass application-level checks at the exact same millisecond, creating two accepted offers or two active bids for one post.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>apps/core/src/database/migrations/1764200000000-InitCore.ts:144-151</code> defines <code>uq_one_accepted_offer_per_post</code> and <code>uq_one_active_offer_per_provider_post</code>. When violated, Postgres throws error code <code>23505</code>, which <code>HttpErrorFilter</code> converts to HTTP <code>409 Conflict</code>.</p>
+<pre><span class="cm">// apps/core/src/database/migrations/1764200000000-InitCore.ts:144-151</span>
+CREATE UNIQUE INDEX uq_one_accepted_offer_per_post
+  ON offers (post_id) WHERE status = <span class="str">'accepted'</span>;
+CREATE UNIQUE INDEX uq_one_active_offer_per_provider_post
+  ON offers (post_id, provider_id) WHERE status IN (<span class="str">'pending'</span>, <span class="str">'accepted'</span>);</pre>
+          </div>
+        </details>
+
+        <!-- 9 -->
+        <details class="collapsible searchable" data-tags="concept transaction pessimistic lock select for update atomic update">
+          <summary>9. ACID Transactions, Pessimistic Row Locking &amp; Atomic Conditional Updates</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> When settling a payment, you lock that exact file folder on the desk (<code>SELECT ... FOR UPDATE</code>) so nobody else can read or edit it until you've finished writing the payout numbers and closed the drawer.</p>
+            <p><strong>What Would Break Without It:</strong> If two settlement jobs or a concurrent decline+accept ran simultaneously without row locks or conditional <code>WHERE status = 'pending'</code> updates, money could be released twice or a declined offer could still be marked accepted.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>PaymentsService.settlePayment</code> (<code>payments.service.ts:150-153</code>) uses <code>lock: { mode: 'pessimistic_write' }</code>. <code>OffersService.declineOffer</code> (L304-310) and <code>acceptOffer</code> (L395-401) use conditional <code>offerRepo.update({ id, postId, status: 'pending' }, ...)</code> and inspect <code>result.affected</code>.</p>
+          </div>
+        </details>
+
+        <!-- 10 -->
+        <details class="collapsible searchable" data-tags="concept money minor units integer math conservation check constraint">
+          <summary>10. Money in Integer Minor Units &amp; DB Conservation-of-Money Constraint</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Never split a pizza using floating-point fractions like <code>0.1 + 0.2 = 0.30000000000000004</code>. Convert SAR into integer <em>halalas</em> (cents: <code>15.01 SAR = 1501</code>), divide integers with <code>Math.floor</code>, give any odd remainder to the client so <code>provider + client + fee === total</code> to the exact cent, and make Postgres double-check the math before saving.</p>
+            <p><strong>What Would Break Without It:</strong> Splitting <code>15.01 SAR</code> 50/50 with floats could produce <code>7.51 + 7.51 = 15.02</code> (creating fake money out of thin air) or <code>7.50 + 7.50 = 15.00</code> (losing 1 halala).</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>apps/payments/src/settlement-math.ts:27-44</code> &amp; <code>68-84</code> computes integer minor units; <code>InitPayments.ts:25-34</code> enforces <code>chk_payments_conservation</code> at the SQL level (verified in <code>payments/test/app.e2e-spec.ts:488-493</code>).</p>
+<pre><span class="cm">// apps/payments/src/settlement-math.ts:27-35</span>
+split_50_50: (totalMinor) =&gt; {
+  <span class="kw">const</span> providerMinor = Math.<span class="fn">floor</span>(totalMinor / <span class="num">2</span>); <span class="cm">// e.g. 1501 -&gt; 750 (7.50)</span>
+  <span class="kw">return</span> {
+    status: <span class="str">'split_50_50'</span>,
+    providerMinor,
+    clientMinor: totalMinor - providerMinor, <span class="cm">// 1501 - 750 = 751 (7.51)</span>
+    feeMinor: <span class="num">0</span>,
+  };
+},</pre>
+          </div>
+        </details>
+
+        <!-- 11 -->
+        <details class="collapsible searchable" data-tags="concept saga compensating refund acceptOffer distributed transaction">
+          <summary>11. Saga Pattern &amp; Compensating Refunds (Distributed Transactions Without 2PC)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> When booking a trip across two separate travel agencies (Payments and Core), you reserve the hotel first (payment hold). If the airline (Core's local Postgres commit) then fails, you immediately call a reliable courier (<code>payment-settlements</code> queue) to cancel and refund the hotel so the customer isn't charged for a cancelled trip.</p>
+            <p><strong>What Would Break Without It:</strong> If Payments succeeds (<code>201 Created</code>) and then Core's database crashes or hits a conflict before committing <code>offer.status = 'accepted'</code>, the Client's money stays trapped in <code>'held'</code> forever while the post stays <code>'open'</code>.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>OffersService.acceptOffer</code> (<code>offers.service.ts:418-421</code>) catches any error from <code>dataSource.transaction</code> and calls <code>compensateUnacceptedHold(offer.id, post.id)</code> (L706-731)—which first verifies the offer wasn't actually accepted by a concurrent twin request, then enqueues <code>refund_full</code>.</p>
+          </div>
+        </details>
+
+        <!-- 12 -->
+        <details class="collapsible searchable" data-tags="concept timeout retry exponential backoff jitter correlation id fetch">
+          <summary>12. Resilient Inter-Service HTTP (Timeouts, Smart Retries, Jitter &amp; Correlation IDs)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> If you knock on your neighbor's door and they don't answer in 2 seconds, wait ~250ms (plus a tiny random wiggle so everyone doesn't knock together) and try once more. If they open the door and say "No, wrong ID" (4xx), don't waste time knocking again!</p>
+            <p><strong>What Would Break Without It:</strong> A hung Payments socket would stall Core threads forever; retrying on 4xx would hammer Payments on permanent client errors; synchronized retries without jitter cause thundering-herd spikes; missing correlation IDs make tracing errors across 2 logs impossible.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>OffersService.requestPaymentHold</code> (<code>offers.service.ts:631-704</code>) uses <code>AbortSignal.timeout(2000)</code>, <code>HOLD_MAX_ATTEMPTS = 2</code>, retries only network/5xx errors with <code>200 * 2**(attempt-1) + random(0..100)ms</code> backoff, throws <code>504 GatewayTimeoutException</code> on timeout and <code>502 BadGatewayException</code> on 5xx exhaustion, and forwards <code>X-Correlation-Id</code>.</p>
+          </div>
+        </details>
+
+        <!-- 13 -->
+        <details class="collapsible searchable" data-tags="concept idempotency key replay 201 200 409">
+          <summary>13. Idempotency Keys &amp; Safe Replay Validation</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Putting a unique order sticker (<code>hold-${offerId}</code>) on a payment slip. If the mail gets delivered twice because of a network retry, the clerk sees the same sticker, checks that the amount matches, and hands back a photocopy of the original receipt (<code>200 OK</code>) instead of charging you twice.</p>
+            <p><strong>What Would Break Without It:</strong> When <code>acceptOffer</code>'s first attempt actually reached Payments and created the hold, but the response timed out on the way back, attempt #2 would either create a duplicate charge or crash with a raw <code>500</code>.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>OffersService</code> sends <code>Idempotency-Key: hold-${offerId}</code> (L644). <code>PaymentsService.createHold</code> (<code>payments.service.ts:38-81</code>) &amp; <code>findAndValidateReplay</code> (L190-216) return HTTP <code>201</code> on first insert, <code>200</code> on exact replay, and <code>409</code> if any parameter (amount, postId, clientId, providerId, offerId) differs.</p>
+          </div>
+        </details>
+
+        <!-- 14 -->
+        <details class="collapsible searchable" data-tags="concept bullmq queue dlq unrecoverable error backoff jobid">
+          <summary>14. BullMQ Background Queues, Deterministic <code>jobId</code> &amp; Dead-Letter Handling</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> A restaurant ticket rail backed by Redis AOF disk persistence. Each ticket has a deterministic ID (<code>settle-${offerId}</code>) so duplicate tickets aren't printed. If the kitchen is briefly busy (DB glitch), BullMQ retries 3 times with exponential backoff (1s, 2s, 4s). If an order is permanently invalid (missing payment row), the chef flags it <code>UnrecoverableError</code> so it stops retrying and stays in the Dead-Letter Queue (<code>removeOnFail: false</code>) for inspection.</p>
+            <p><strong>What Would Break Without It:</strong> Doing settlements synchronously inside HTTP requests risks losing money if a DB hiccup happens; missing <code>removeOnFail: false</code> silently deletes failed financial jobs; missing <code>UnrecoverableError</code> wastes retries on impossible jobs.</p>
+            <p><strong>Where &amp; How We Used It:</strong> Configured in <code>CoreModule</code> (L37-55) &amp; <code>PaymentsModule</code> (L64-82). Worker lives in <code>apps/payments/src/settlements.processor.ts:10-43</code> with <code>@OnWorkerEvent('failed')</code> DLQ logging.</p>
+          </div>
+        </details>
+
+        <!-- 15 -->
+        <details class="collapsible searchable" data-tags="concept state machine 2-tier cancellation option b expired asap">
+          <summary>15. 2-Tier Cancellation State Machine &amp; Option B (Expired ASAP Posts)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Cancelling a ride before the driver leaves your house is free (100% refund). Cancelling after the driver is halfway to you compensates them for fuel/time (50/50 split). Once they're already washing your car (<code>in_progress</code>), you can't press cancel (<code>409 Conflict</code>). And if an ASAP errand's deadline already passed while cancelled, you either give it a fresh deadline to reopen or close it cleanly instead of putting a zombie expired post back on the feed.</p>
+            <p><strong>What Would Break Without It:</strong> Either providers waste trips with zero compensation, clients abuse cancellation mid-job, or reopened expired ASAP posts fail validation or reappear as dead listings.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>OffersService.cancelAndReopenPost</code> (<code>offers.service.ts:441-563</code>) + <code>CancelReopenDto.newExpiresAt</code> (<code>settlement-offer.dto.ts:23-32</code>) + documented in <code>docs/BE2_OPTION_B_POSTS_REOPEN_UPDATE.md</code>.</p>
+          </div>
+        </details>
+
+        <!-- 16 -->
+        <details class="collapsible searchable" data-tags="concept n+1 query batching group by sql">
+          <summary>16. Preventing N+1 Queries via Batched Lookups &amp; SQL <code>GROUP BY</code></summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Instead of walking to the warehouse 20 separate times to ask "how many offers does post #1 have? how many for post #2?...", you hand over one list of 20 post IDs and get all 20 counts in a single SQL round-trip.</p>
+            <p><strong>What Would Break Without It:</strong> Loading a page of 50 offers would fire 51+ database queries per HTTP request, crushing Postgres connection pools under load.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>OffersService.listPostOffers</code> calls <code>providersService.findByUserIds(uniqueIds)</code> once (L201); <code>listMyOffers</code> batches counts via <code>getActiveOfferCounts(postIds)</code> using SQL <code>GROUP BY</code> (L256, L774-793); <code>ReviewsService.listAdminNotesForAdmin</code> batch-loads ratings via <code>In(postIds)</code> (L188).</p>
+          </div>
+        </details>
+
+        <!-- 17 -->
+        <details class="collapsible searchable" data-tags="concept controller subpath mounting res passthrough">
+          <summary>17. Explicit Subpath <code>@Controller()</code> &amp; <code>@Res({ passthrough: true })</code></summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Two chefs work on different dishes for the same menu section (<code>/v1/posts/:id/...</code>) without editing the same recipe card, and when setting a custom receipt stamp (<code>Location</code> header or dynamic <code>200</code> vs <code>201</code> status), they tell Express "I only want to stamp the envelope, still let NestJS wrap and serialize the JSON return value."</p>
+            <p><strong>What Would Break Without It:</strong> Editing <code>posts.controller.ts</code> directly would cause merge conflicts with BE-2. Using bare <code>@Res()</code> without <code>passthrough: true</code> freezes NestJS's automatic JSON return &amp; interceptor pipeline.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>OffersController</code> (<code>offers.controller.ts:53</code>) &amp; <code>ReviewsController</code> (<code>reviews.controller.ts:32</code>) use root <code>@Controller()</code>; <code>createOffer</code> (L103-107) and <code>InternalPaymentsController.createHold</code> (L56-81) use <code>@Res({ passthrough: true })</code>.</p>
+          </div>
+        </details>
+
+        <!-- 18 -->
+        <details class="collapsible searchable" data-tags="concept anti-oracle 404 privacy admin_notes phone">
+          <summary>18. Anti-Oracle Uniform <code>404</code> &amp; Strict Field/Table Privacy</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> If someone knocks on apartment #404 asking for someone else's mail, you say "Not found" whether the apartment is empty or belongs to another resident—so nobody can probe which UUIDs exist. And private Admin complaints live in a completely separate locked table so no accidental <code>SELECT *</code> on reviews ever leaks them to a provider.</p>
+            <p><strong>What Would Break Without It:</strong> Returning <code>403</code> for unowned posts lets attackers enumerate valid post UUIDs; storing private notes as a nullable column on <code>reviews</code> risks leaking them in a public serializer.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>OffersService</code> &amp; <code>ReviewsService</code> check <code>if (!post || post.clientId !== viewer.sub) throw new NotFoundException('Post not found')</code> (e.g., <code>offers.service.ts:86-88, 183-185, 283-285, 330-332, 469-471</code>, <code>reviews.service.ts:60-62</code>). <code>admin_notes</code> is a separate entity/table (<code>admin-note.entity.ts</code>).</p>
+          </div>
+        </details>
+
+        <!-- 19 -->
+        <details class="collapsible searchable" data-tags="concept http status codes 400 401 403 404 409 429 502 503 504">
+          <summary>19. Semantic HTTP Status Codes Across the API (<code>400</code>–<code>504</code>)</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> Traffic signs that tell the frontend <em>how</em> to react: bad form input vs. expired login vs. wrong role vs. state conflict vs. upstream payment timeout.</p>
+            <table>
+              <thead><tr><th>Code</th><th>When This Codebase Returns It</th><th>Example Location</th></tr></thead>
+              <tbody>
+                <tr><td><code>400</code></td><td>DTO validation failure, scientific notation amount, missing <code>Idempotency-Key</code>, <code>reason &lt; 5</code> chars</td><td><code>validation-exception.factory.ts</code>, <code>internal-payments.controller.ts:59</code></td></tr>
+                <tr><td><code>401</code></td><td>Missing/expired JWT or invalid <code>x-internal-api-key</code></td><td><code>JwtAuthGuard</code>, <code>InternalApiKeyGuard</code></td></tr>
+                <tr><td><code>403</code></td><td>Wrong role (<code>RolesGuard</code>), unverified/suspended provider bidding, self-bidding</td><td><code>roles.guard.ts:26</code>, <code>offers.service.ts:115, 125</code></td></tr>
+                <tr><td><code>404</code></td><td>Missing post/offer OR caller doesn't own the post (anti-oracle)</td><td><code>offers.service.ts:86, 183, 297</code></td></tr>
+                <tr><td><code>409</code></td><td>Wrong post/offer state, expired ASAP, cancel while <code>in_progress</code>, duplicate active offer (<code>23505</code>), hold replay mismatch</td><td><code>offers.service.ts:128, 136, 151, 473</code>, <code>payments.service.ts:74, 208</code></td></tr>
+                <tr><td><code>429</code></td><td>Redis rate limit exceeded (120 req/min default)</td><td><code>RedisThrottlerStorage</code> + <code>AppThrottlerGuard</code></td></tr>
+                <tr><td><code>502</code> / <code>504</code></td><td>Payments service returned 5xx/network error after retries (<code>502</code>) or timed out &gt;2s (<code>504</code>)</td><td><code>offers.service.ts:662, 670, 690, 695</code></td></tr>
+                <tr><td><code>503</code></td><td>Redis throttler down on a <code>@ThrottleFailClosed()</code> route</td><td><code>app-throttler.guard.ts:38</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+
+        <!-- 20 -->
+        <details class="collapsible searchable" data-tags="concept docker non-root esm vitest e2e unit tests">
+          <summary>20. Multi-Stage Non-Root Docker + ESM &amp; Unit vs. Real E2E Testing</summary>
+          <div class="details-body">
+            <p><strong>Plain-English Analogy:</strong> You build the furniture in a workshop with heavy tools (<code>build</code> stage + devDependencies), then move only the finished pieces into a clean house with locked doors (<code>USER node</code>, pruned devDependencies). And you test both with cardboard mockups (<code>vitest.config.ts</code> unit tests) AND by turning on real water &amp; electricity (<code>vitest.config.e2e.ts</code> against <code>payments_test</code> Postgres &amp; Redis).</p>
+            <p><strong>What Would Break Without It:</strong> Omitting <code>package.json</code> in stage 2 crashes Node ESM imports immediately; running as <code>root</code> fails security checks (explicitly asserted in <code>.github/workflows/ci.yml:156</code>); running E2E tests in parallel against one DB causes race-condition <code>TRUNCATE</code> flakiness.</p>
+            <p><strong>Where &amp; How We Used It:</strong> <code>Dockerfile:1-32</code>, <code>.github/workflows/ci.yml:139-180</code>, and <code>vitest.config.e2e.ts:11</code> (<code>fileParallelism: false</code>).</p>
+          </div>
+        </details>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 6 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-6">
+        <div class="sec-header">
+          <h2><span class="sec-num">6</span> Interactive Simulators &amp; Architecture Playground</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-6" /> Mastered</label>
+        </div>
+
+        <!-- Simulator 1 -->
+        <div class="sim-box searchable" data-tags="simulator request tracer create offer accept offer cancel complete earnings">
+          <h3>Playground 1: System Request Tracer</h3>
+          <p style="color:var(--text-muted);margin-top:0;">Select a real user action and step through the exact files, methods, databases, and queues touched in order.</p>
+          <div class="btn-row" id="tracerBtns">
+            <button class="btn active" data-flow="createOffer">Create Offer</button>
+            <button class="btn" data-flow="acceptOffer">Accept Offer</button>
+            <button class="btn" data-flow="cancelAssigned">Cancel (Assigned)</button>
+            <button class="btn" data-flow="cancelOnWay">Cancel (On The Way)</button>
+            <button class="btn" data-flow="completeJob">Complete Job + Note</button>
+            <button class="btn" data-flow="earnings">Get Earnings</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" id="tracerNext">Next Step &rarr;</button>
+            <button class="btn" id="tracerAll">Show All Steps</button>
+            <button class="btn" id="tracerReset">Reset</button>
+          </div>
+          <div class="trace-steps" id="tracerOutput"></div>
+        </div>
+
+        <!-- Simulator 2 -->
+        <div class="sim-box searchable" data-tags="simulator failure saga retry timeout 504 409 double click race condition">
+          <h3>Playground 2: <code>acceptOffer</code> Failure &amp; Saga Simulator</h3>
+          <p style="color:var(--text-muted);margin-top:0;">Trigger different real-world failure scenarios inside <code>OffersService.acceptOffer</code> (<code>offers.service.ts:323-439</code>) to see retries, idempotency, Saga compensation, and final HTTP status.</p>
+          <div class="btn-row" id="sagaBtns">
+            <button class="btn active" data-saga="happy">Happy Path (200)</button>
+            <button class="btn" data-saga="retryOk">Payments 503 &rarr; Retry Succeeds</button>
+            <button class="btn" data-saga="timeout">2s Timeout Twice (504)</button>
+            <button class="btn" data-saga="conflict409">Payments 409 (No Retry)</button>
+            <button class="btn" data-saga="dbCrash">DB Crash After Hold (Saga Refund)</button>
+            <button class="btn" data-saga="race">Double-Click Race Condition</button>
+          </div>
+          <div class="trace-steps" id="sagaOutput"></div>
+        </div>
+
+        <!-- Simulator 3 -->
+        <div class="sim-box searchable" data-tags="simulator state machine lifecycle open assigned on_the_way in_progress completed cancelled">
+          <h3>Playground 3: Job Lifecycle &amp; 2-Tier Cancellation State Machine</h3>
+          <p style="color:var(--text-muted);margin-top:0;">Click actions to move a job through its real backend states, inspect blocked transitions (<code>403</code>/<code>409</code>), test <strong>Option B</strong> expired-ASAP behavior, and see what happens to escrow money &amp; contact visibility.</p>
+          <div class="fsm-states" id="fsmStates"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:0.75rem;">
+            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;">
+              <input type="checkbox" id="fsmExpiredToggle" /> ASAP Post Expired (<code>expires_at &lt;= NOW()</code>)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;">
+              <input type="checkbox" id="fsmNewExpiryToggle" /> Pass <code>newExpiresAt</code> on Cancel &amp; Re-open
+            </label>
+          </div>
+          <div class="btn-row" id="fsmActions"></div>
+          <div class="callout" id="fsmStatusBox"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 7 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-7">
+        <div class="sec-header">
+          <h2><span class="sec-num">7</span> Testing Guide &amp; What's Left Roadmap</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-7" /> Mastered</label>
+        </div>
+
+        <div class="grid-2">
+          <div class="card searchable" data-tags="testing unit e2e vitest supertest coverage">
+            <h3>Testing Architecture (Verified Today)</h3>
+            <ul>
+              <li><strong>Unit Tests (<code>npm test</code> &rarr; <code>vitest.config.ts</code>):</strong> Verified in this session: <strong>21 test files, 96 tests passing</strong> in ~8.9s using SWC + mocked NestJS/TypeORM/BullMQ providers. Covers <code>OffersService</code> (30 tests), <code>ReviewsService</code> (5 tests), <code>SettlementsProcessor</code> &amp; <code>settlement-math.ts</code> (9 tests), controllers, configs, Nginx policy, proxy/throttler outage, and <code>HttpErrorFilter</code>.</li>
+              <li><strong>Integration Tests (<code>npm run test:int</code> &rarr; <code>vitest.config.int.ts</code>):</strong> Configured with <code>fileParallelism: false</code>; CI runs with <code>--passWithNoTests</code> (no <code>*.int-spec.ts</code> files yet).</li>
+              <li><strong>E2E Tests (<code>npm run test:e2e</code> &rarr; <code>vitest.config.e2e.ts</code>):</strong>
+                <ul>
+                  <li><code>apps/payments/test/app.e2e-spec.ts</code> (531 lines): Full real-DB + real-Redis suite testing health, <code>/internal/payments/hold</code> exclusion from <code>/v1</code>, API key auth, idempotent <code>201/200</code> &amp; <code>409</code> mismatch, concurrent duplicate holds, <code>/mine</code>, <code>/earnings</code>, <code>chk_payments_conservation</code>, and Redis 429 rate limiting!</li>
+                  <li><code>apps/core/test/app.e2e-spec.ts</code> (68 lines): Health + verifies all 8 <code>InitCore</code> tables exist in <code>core_test</code>.</li>
+                  <li><code>apps/notifications/test/app.e2e-spec.ts</code> (38 lines): Health + status smoke test.</li>
+                </ul>
+              </li>
+            </ul>
+          </div>
+
+          <div class="card searchable" data-tags="roadmap whats left todo track 3 be-1 be-2 dress rehearsal">
+            <h3>What's Left to Finish the Project</h3>
+            <ol>
+              <li><strong>Merge BE-1 PRs:</strong> Implement <code>CategoriesController</code> (<code>GET /v1/categories</code> with Redis cache-aside, <code>POST/PATCH</code> admin routes) and <code>AdminController</code> + <code>AdminService</code> (overview KPIs, users, posts, ID verifications, moderation inbox using BE-3's 6 helpers).</li>
+              <li><strong>Merge BE-2 PRs:</strong> Replace <code>TODO(BE-2)</code> stubs in <code>UsersService</code>, <code>ProvidersService</code>, <code>PostsService</code> (including Option B atomic <code>reopen</code> per <code>docs/BE2_OPTION_B_POSTS_REOPEN_UPDATE.md</code>); implement <code>AuthController</code>/<code>AuthService</code>, <code>PostsController</code> (incl. <code>depart</code> &amp; <code>start</code>), <code>ProvidersController</code> (ID upload), and <code>apps/notifications</code> (<code>InitNotifications</code> migration, BullMQ worker, Mailpit/SMTP mailer, bell inbox endpoints).</li>
+              <li><strong>Full Core E2E Concurrency Suite:</strong> Once BE-2 endpoints/services are live, add full Supertest E2E tests in <code>apps/core/test/</code> for concurrent double-accept race (1&times;200 + 1&times;409), 2-tier cancel, Option B expired ASAP, and completion + private admin notes.</li>
+              <li><strong>Full 7-Service Docker Dress Rehearsal:</strong> Boot everything via <code>docker compose up --build</code> and smoke-test end-to-end through Nginx on <code>http://localhost:8080/v1</code> and Mailpit on <code>http://localhost:8025</code>.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="card searchable" data-tags="commands cheat sheet terminal npm docker git migration seed">
+          <h3>Exact Terminal Commands Cheat Sheet</h3>
+<pre><span class="cm"># 1. Start backing infra only (for running Nest apps locally with hot reload)</span>
+docker compose up -d postgres redis mailpit
+
+<span class="cm"># 2. Copy env &amp; run migrations + demo seed</span>
+cp .env.example .env
+npm run migration:run:core
+npm run migration:run:payments
+npm run seed:core
+
+<span class="cm"># 3. Run services locally in separate terminals</span>
+npx nest start core --watch            <span class="cm"># :3001 (/docs)</span>
+npx nest start payments --watch        <span class="cm"># :3002 (/docs/payments)</span>
+npx nest start notifications --watch   <span class="cm"># :3003</span>
+
+<span class="cm"># 4. Boot the FULL 8-container Docker stack (Nginx gateway on :8080)</span>
+docker compose up --build
+
+<span class="cm"># 5. Quality &amp; Test Suite (matches .github/workflows/ci.yml)</span>
+npm run format:check
+npm run lint:check
+npm run typecheck
+npm run build:all
+npm test                               <span class="cm"># All unit tests (Vitest)</span>
+npm run test:e2e                       <span class="cm"># Real Postgres + Redis E2E tests</span>
+
+<span class="cm"># 6. Useful Git inspection commands</span>
+git log -n 20 --oneline
+git show --stat HEAD</pre>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 8 -->
+      <!-- ========================================================= -->
+      <section class="guide-section" id="sec-8">
+        <div class="sec-header">
+          <h2><span class="sec-num">8</span> Code Ownership Defense Quiz (18 Interactive Flip-Cards)</h2>
+          <label class="master-check"><input type="checkbox" data-sec-sync="sec-8" /> Mastered</label>
+        </div>
+        <p style="color:var(--text-muted);margin-top:-0.5rem;margin-bottom:1rem;">Click any question card to reveal a crisp, senior-engineer-level explanation grounded in your actual code.</p>
+        <div class="quiz-grid" id="quizGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Theme Persistence (Warm Paper Light default; Dimmed Charcoal Dark optional)
+      const htmlEl = document.documentElement;
+      const themeBtn = document.getElementById('themeBtn');
+      const savedTheme = localStorage.getItem('absher_guide_theme_v2') || 'light';
+      htmlEl.setAttribute('data-theme', savedTheme);
+      themeBtn.textContent = savedTheme === 'dark' ? 'Light Mode' : 'Dark Mode';
+      themeBtn.addEventListener('click', () => {
+        const next = htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        htmlEl.setAttribute('data-theme', next);
+        localStorage.setItem('absher_guide_theme_v2', next);
+        themeBtn.textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+      });
+
+      // Reading Font Size Controls (A- / A+)
+      let baseFontPx = Number(localStorage.getItem('absher_guide_font_px')) || 16;
+      const applyFontSize = () => {
+        baseFontPx = Math.min(20, Math.max(14, baseFontPx));
+        htmlEl.style.setProperty('--base-font', `${baseFontPx}px`);
+        localStorage.setItem('absher_guide_font_px', String(baseFontPx));
+      };
+      applyFontSize();
+      const fontDownBtn = document.getElementById('fontDown');
+      const fontUpBtn = document.getElementById('fontUp');
+      if (fontDownBtn) fontDownBtn.addEventListener('click', () => { baseFontPx -= 1; applyFontSize(); });
+      if (fontUpBtn) fontUpBtn.addEventListener('click', () => { baseFontPx += 1; applyFontSize(); });
+
+      // Expand / Collapse All buttons for collapsible sections
+      document.querySelectorAll('[data-toggle-details]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const secId = btn.getAttribute('data-toggle-details');
+          const shouldOpen = btn.getAttribute('data-open') === 'true';
+          const secEl = document.getElementById(secId);
+          if (secEl) {
+            secEl.querySelectorAll('details.collapsible').forEach((d) => { d.open = shouldOpen; });
+          }
+        });
+      });
+
+      // Subtle Sidebar Active Section Highlight on Scroll
+      if (typeof IntersectionObserver !== 'undefined') {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const id = entry.target.id;
+              document.querySelectorAll('.toc-item').forEach((el) => el.classList.remove('active'));
+              const activeCb = document.querySelector(`.toc-item input[data-sec="${id}"]`);
+              if (activeCb && activeCb.parentElement) activeCb.parentElement.classList.add('active');
+            }
+          });
+        }, { rootMargin: '-20% 0px -65% 0px' });
+        document.querySelectorAll('section.guide-section').forEach((s) => observer.observe(s));
+      }
+
+      // Mobile menu
+      const sidebar = document.getElementById('sidebar');
+      document.getElementById('menuToggle').addEventListener('click', () => {
+        sidebar.classList.toggle('open');
+      });
+
+      // 2. Progress Checkboxes (synced between sidebar & section headers)
+      const STORAGE_KEY = 'absher_guide_progress_v1';
+      let progressState = {};
+      try { progressState = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { progressState = {}; }
+      const secIds = ['sec-1','sec-2','sec-3','sec-4','sec-5','sec-6','sec-7','sec-8'];
+
+      function syncProgressUI() {
+        let done = 0;
+        secIds.forEach((id) => {
+          const checked = Boolean(progressState[id]);
+          if (checked) done++;
+          const sideCb = document.querySelector(`.toc-item input[data-sec="${id}"]`);
+          const headCb = document.querySelector(`.master-check input[data-sec-sync="${id}"]`);
+          if (sideCb) sideCb.checked = checked;
+          if (headCb) headCb.checked = checked;
+        });
+        document.getElementById('progressText').textContent = `${done} / ${secIds.length} sections`;
+        document.getElementById('progressFill').style.width = `${Math.round((done / secIds.length) * 100)}%`;
+      }
+
+      document.querySelectorAll('input[data-sec], input[data-sec-sync]').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          const id = e.target.getAttribute('data-sec') || e.target.getAttribute('data-sec-sync');
+          progressState[id] = e.target.checked;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(progressState));
+          syncProgressUI();
+        });
+      });
+      syncProgressUI();
+
+      // 3. Quiz Cards (18 items)
+      const QUIZ_ITEMS = [
+        { tag: 'Architecture', q: 'Why did we build 3 microservices (core, payments, notifications) instead of 1 monolith or 6 tiny services?', a: 'Users, ProviderProfiles, JobPosts, Offers, Reviews, and AdminNotes are tightly coupled across 8 core queries (e.g., offer cards, contact unlock, rating stats). Keeping them in apps/core avoids a chatty distributed monolith, while extracting apps/payments (financial ledger & escrow) and apps/notifications (async SMTP/email worker) isolates financial ACID accounting and heavy I/O.' },
+        { tag: 'Database', q: 'Why are there zero foreign keys between core_db and payments_db?', a: 'True DB-per-Service isolation: payments_db (payments table) stores plain UUIDs (post_id, offer_id, client_id, provider_id) so apps/payments can run on a completely separate Postgres cluster without cross-DB locks or schema coupling.' },
+        { tag: 'Concurrency', q: 'What happens if a client double-clicks "Accept Offer" at the exact same millisecond?', a: 'Both requests check post.status === "open" and call POST /internal/payments/hold with the same Idempotency-Key (hold-{offerId}). Payments returns 201 to the first and 200 replay to the second (1 payment row). Inside core_db, the first transaction updates offer pending->accepted and hits uq_one_accepted_offer_per_post; the second gets affected=0 (409 Conflict) and compensateUnacceptedHold skips refunding because the offer IS already accepted!' },
+        { tag: 'Saga', q: 'Why does acceptOffer call Payments synchronously BEFORE the local DB transaction, and what if the local DB transaction fails?', a: 'We never want to assign a provider without secured escrow funds. So we validate all local preconditions first, call /internal/payments/hold, and then commit core_db. If core_db fails in the try/catch, compensateUnacceptedHold() checks if the offer was accepted and, if not, enqueues refund_full onto payment-settlements (jobId: settle-{offerId}).' },
+        { tag: 'Resilience', q: 'What is our retry policy when Core calls Payments over HTTP, and why don’t we retry 409/400?', a: 'OffersService.requestPaymentHold uses AbortSignal.timeout(2000), max 2 attempts, and retries ONLY on 5xx or network/timeout errors with jittered backoff (200ms + 0..100ms). 4xx errors (400/409) are deterministic client/state rejections, so retrying wastes latency and hides bugs.' },
+        { tag: 'Money Math', q: 'How do you split 15.01 SAR 50/50 without losing or creating a halala?', a: 'settlement-math.ts converts amounts to integer minor units (Math.round(Number(totalAmount) * 100) = 1501). split_50_50 uses Math.floor(1501 / 2) = 750 (7.50) for provider and totalMinor - providerMinor = 751 (7.51) for client. Postgres enforces provider + client + fee = total via chk_payments_conservation.' },
+        { tag: 'Queues', q: 'How do you guarantee a BullMQ settlement job doesn’t pay a provider twice if Redis redelivers it?', a: 'Two layers: (1) deterministic jobId: `settle-${offerId}` prevents duplicate queue entries, and (2) PaymentsService.settlePayment runs inside a transaction with lock: { mode: "pessimistic_write" } and returns early if payment.status !== "held".' },
+        { tag: 'Queues', q: 'What does UnrecoverableError do in SettlementsProcessor?', a: 'Normal errors (e.g., transient DB blip) trigger BullMQ exponential retries (3 attempts, 1s base delay). Throwing UnrecoverableError (like when a payment row is missing or postId mismatches) tells BullMQ to stop retrying immediately and move the job to failed (DLQ preserved via removeOnFail: false).' },
+        { tag: 'Security', q: 'Why is AppThrottlerGuard registered BEFORE JwtAuthGuard in APP_GUARD?', a: 'So unauthenticated brute-force or 401 floods get rate-limited by IP in Redis before spending CPU verifying JWT signatures. Also, read routes fail open on Redis outage, while @ThrottleFailClosed() routes (PaymentsController) fail closed with 503.' },
+        { tag: 'Security', q: 'How is POST /internal/payments/hold protected from external internet callers?', a: 'Three layers: (1) nginx/nginx.conf explicitly blocks location ^~ /internal with 404, (2) apps/payments/src/main.ts excludes internal/payments/hold from the /v1 prefix, and (3) InternalApiKeyGuard validates x-internal-api-key using crypto.timingSafeEqual.' },
+        { tag: 'Security', q: 'Why does TRUST_PROXY=true throw an error on startup?', a: 'Express trust proxy = true trusts any client-supplied X-Forwarded-For header, letting attackers spoof random IPs and bypass rate limiting. parseTrustProxy() rejects "true" and defaults to "uniquelocal" while Nginx overwrites X-Forwarded-For with $remote_addr.' },
+        { tag: 'Domain Logic', q: 'How does the 2-tier cancellation rule work, and what is Option B for expired ASAP posts?', a: 'Cancelling while assigned queues refund_full (100% client); while on_the_way queues split_50_50 (50/50); while in_progress throws 409 Conflict. Under Option B, if an ASAP post already expired before cancel-and-reopen, passing a future newExpiresAt reopens it as open, while omitting newExpiresAt closes it cleanly as cancelled.' },
+        { tag: 'Privacy', q: 'Why is privateNote stored in admin_notes instead of a column on reviews?', a: 'Isolating privateNote in a dedicated admin_notes table prevents accidental leakage if any endpoint ever serializes Review rows to providers or clients. Only AdminService (via ReviewsService helpers) ever queries admin_notes.' },
+        { tag: 'Privacy', q: 'Why do unowned posts return 404 Not Found instead of 403 Forbidden?', a: 'Anti-oracle defense: returning 404 whether a post UUID does not exist or belongs to another user prevents attackers from probing which post IDs exist in the database.' },
+        { tag: 'Performance', q: 'How did you avoid N+1 queries in listPostOffers and listMyOffers?', a: 'listPostOffers loads all offers with SQL JOINs and then fetches all provider profiles in one batch call (providersService.findByUserIds). listMyOffers aggregates active offer counts for all returned posts in one SQL GROUP BY query (getActiveOfferCounts).' },
+        { tag: 'NestJS', q: 'Why do OffersController and ReviewsController use @Controller() with full subpaths instead of editing PostsController?', a: 'Team boundary isolation: BE-2 owns posts.controller.ts, while BE-3 owns offers/ and reviews/. Using @Controller() lets BE-3 mount /v1/posts/:id/offers, /v1/posts/:id/cancel, /v1/posts/:id/complete, etc., with zero merge conflicts.' },
+        { tag: 'Docker', q: 'Why does Dockerfile copy package.json into the production runtime image even after npm run build:all?', a: 'package.json declares "type": "module". Node 24 native ESM refuses to execute .js files with ESM import/export syntax unless package.json is present in the working directory, plus USER node runs non-root.' },
+        { tag: 'Testing', q: 'Why does vitest.config.e2e.ts set fileParallelism: false?', a: 'E2E tests run against real PostgreSQL test databases (core_test, payments_test) and Redis, using TRUNCATE ... RESTART IDENTITY CASCADE in beforeEach. Running test files in parallel would cause suites to wipe each other’s rows mid-test.' }
+      ];
+
+      const quizGrid = document.getElementById('quizGrid');
+      QUIZ_ITEMS.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'quiz-card searchable';
+        card.setAttribute('data-tags', `${item.tag} ${item.q} ${item.a}`);
+        card.innerHTML = `
+          <div class="quiz-tag">Q${idx + 1} · ${item.tag}</div>
+          <div class="quiz-q">${item.q}</div>
+          <div class="quiz-hint">Click to reveal answer</div>
+          <div class="quiz-a">${item.a}</div>
+        `;
+        card.addEventListener('click', () => card.classList.toggle('revealed'));
+        quizGrid.appendChild(card);
+      });
+
+      // 4. Live Search Filter
+      const searchInput = document.getElementById('searchInput');
+      const searchCount = document.getElementById('searchCount');
+      const searchables = Array.from(document.querySelectorAll('.searchable'));
+
+      function applySearch() {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q) {
+          searchables.forEach((el) => el.classList.remove('hidden-by-search'));
+          searchCount.textContent = `Showing all ${searchables.length} blocks`;
+          return;
+        }
+        let shown = 0;
+        searchables.forEach((el) => {
+          const hay = (el.textContent + ' ' + (el.getAttribute('data-tags') || '')).toLowerCase();
+          const match = hay.includes(q);
+          el.classList.toggle('hidden-by-search', !match);
+          if (match) {
+            shown++;
+            if (el.tagName === 'DETAILS') el.open = true;
+          }
+        });
+        searchCount.textContent = `${shown} of ${searchables.length} matched`;
+      }
+      searchInput.addEventListener('input', applySearch);
+      document.getElementById('clearSearch').addEventListener('click', (e) => {
+        e.preventDefault();
+        searchInput.value = '';
+        applySearch();
+      });
+      applySearch();
+
+      // 5. Simulator 1: Request Tracer
+      const TRACES = {
+        createOffer: [
+          { comp: 'Nginx (:8080)', desc: '<code>POST /v1/posts/:id/offers</code> matches <code>location /v1/</code> &rarr; proxied to <code>core:3001</code> (strips <code>X-User-*</code>, adds <code>X-Correlation-Id</code>).' },
+          { comp: 'Global Guards', desc: '<code>AppThrottlerGuard</code> &rarr; <code>JwtAuthGuard</code> &rarr; <code>RolesGuard</code> verifies <code>role === "provider"</code>.' },
+          { comp: 'OffersController', desc: '<code>apps/core/src/offers/offers.controller.ts:99</code> validates UUID param + <code>CreateOfferDto</code> (max 2 decimals, no 1e-7).' },
+          { comp: 'OffersService', desc: '<code>offers.service.ts:105-145</code> checks active+verified provider (<code>403</code>), open &amp; unexpired post (<code>409</code>), minor units <code>0 &lt; offeredMinor &lt;= maxMinor</code> (<code>400</code>), no prior cancel (<code>409</code>).' },
+          { comp: 'core_db (Postgres)', desc: 'Inserts into <code>offers</code>; partial unique index <code>uq_one_active_offer_per_provider_post</code> guards duplicate bids (<code>23505 &rarr; 409</code>).' },
+          { comp: 'Redis BullMQ', desc: 'Enqueues <code>offer.created</code> on <code>notifications</code> queue (<code>notify-{eventId}</code>). Controller sets <code>Location</code> header and returns <code>201</code>.' }
+        ],
+        acceptOffer: [
+          { comp: 'Nginx (:8080)', desc: '<code>POST /v1/posts/:id/offers/:offerId/accept</code> &rarr; <code>core:3001</code> (<code>proxy_read_timeout 10s</code>).' },
+          { comp: 'OffersService', desc: '<code>offers.service.ts:329-363</code> validates owner (<code>404</code>), open &amp; unexpired (<code>409</code>), offer pending (<code>409</code>), verified &amp; not suspended.' },
+          { comp: 'Sync HTTP -> Payments', desc: '<code>requestPaymentHold</code> (L631) sends <code>POST http://payments:3002/internal/payments/hold</code> with <code>x-internal-api-key</code> &amp; <code>Idempotency-Key: hold-{offerId}</code> (2s timeout, max 2 attempts).' },
+          { comp: 'payments_db', desc: '<code>InternalPaymentsController</code> (<code>InternalApiKeyGuard</code>) &rarr; <code>PaymentsService.createHold</code> inserts row with <code>status="held"</code> (<code>201</code>) or replays (<code>200</code>).' },
+          { comp: 'core_db Transaction', desc: '<code>offers.service.ts:378-417</code> marks offer <code>accepted</code>, rejects sibling <code>pending</code> offers, calls <code>PostsService.markAssigned</code> (unlocks phones/pin). On catch, queues Saga <code>refund_full</code>!' },
+          { comp: 'Redis BullMQ', desc: 'Enqueues <code>offer.accepted</code> on <code>notifications</code> queue and returns <code>200 AcceptOfferResponseDto</code>.' }
+        ],
+        cancelAssigned: [
+          { comp: 'Nginx &amp; Guards', desc: '<code>POST /v1/posts/:id/cancel-and-reopen</code> &rarr; <code>core:3001</code>; requires <code>@Roles("client")</code>.' },
+          { comp: 'OffersService', desc: '<code>offers.service.ts:446-497</code> trims <code>reason</code> (&ge; 5 chars), finds post owned by client, verifies <code>status === "assigned"</code>.' },
+          { comp: 'core_db Transaction', desc: 'Inserts <code>post_cancellations</code> (<code>post_status_at_cancel="assigned"</code>), marks offer <code>cancelled</code>, calls <code>PostsService.reopen</code> (clears provider &amp; reopens or closes if expired ASAP w/o <code>newExpiresAt</code>).' },
+          { comp: 'Redis BullMQ', desc: 'Enqueues <code>refund_full</code> on <code>payment-settlements</code> (<code>jobId: settle-{offerId}</code>) + <code>post.cancelled</code> on <code>notifications</code>.' },
+          { comp: 'Payments Worker', desc: '<code>SettlementsProcessor</code> locks row in <code>payments_db</code> and sets <code>status="refunded_full"</code> (100% client refund).' }
+        ],
+        cancelOnWay: [
+          { comp: 'Nginx &amp; Guards', desc: '<code>POST /v1/posts/:id/cancel-and-reopen</code> &rarr; <code>core:3001</code>; requires <code>@Roles("client")</code>.' },
+          { comp: 'OffersService', desc: '<code>offers.service.ts:477-532</code> detects <code>post.status === "on_the_way"</code> (provider already departed).' },
+          { comp: 'core_db Transaction', desc: 'Saves <code>post_cancellations</code> (<code>post_status_at_cancel="on_the_way"</code>), marks offer <code>cancelled</code>, calls <code>PostsService.reopen</code>.' },
+          { comp: 'Redis BullMQ', desc: 'Enqueues <code>split_50_50</code> on <code>payment-settlements</code> (<code>jobId: settle-{offerId}</code>) + <code>post.cancelled</code> on <code>notifications</code>.' },
+          { comp: 'Payments Worker', desc: '<code>settlement-math.ts</code> computes <code>floor(total/2)</code> to provider and remainder to client; saves <code>status="split_50_50"</code>.' }
+        ],
+        completeJob: [
+          { comp: 'Nginx &amp; Guards', desc: '<code>POST /v1/posts/:id/complete</code> &rarr; <code>core:3001</code>; <code>ReviewsController.completePost</code> (<code>@Roles("client")</code>).' },
+          { comp: 'ReviewsService', desc: '<code>reviews.service.ts:57-78</code> verifies owner &amp; status in <code>{assigned, on_the_way, in_progress}</code>, finds accepted offer.' },
+          { comp: 'core_db Transaction', desc: 'Calls <code>PostsService.complete</code>, inserts <code>reviews</code> (1..5), computes <code>AVG/COUNT</code> &rarr; <code>ProvidersService.updateStats</code>, saves optional <code>privateNote</code> in isolated <code>admin_notes</code>.' },
+          { comp: 'Redis BullMQ', desc: 'Enqueues <code>release</code> on <code>payment-settlements</code> (<code>jobId: settle-{offerId}</code>) + <code>job.completed</code> on <code>notifications</code>.' },
+          { comp: 'Payments Worker', desc: '<code>SettlementsProcessor</code> deducts <code>PLATFORM_FEE_PERCENT</code> (10%) and saves <code>status="released"</code> in <code>payments_db</code>.' }
+        ],
+        earnings: [
+          { comp: 'Nginx (:8080)', desc: '<code>GET /v1/payments/earnings?page=1&amp;limit=20</code> matches <code>location ~ ^/v1/payments(/|$)</code> &rarr; <code>payments:3002</code>.' },
+          { comp: 'Guards', desc: '<code>AppThrottlerGuard</code> (<code>@ThrottleFailClosed()</code> on <code>PaymentsController</code>!) &rarr; <code>JwtAuthGuard</code> &rarr; <code>RolesGuard("provider")</code>.' },
+          { comp: 'PaymentsController', desc: '<code>payments.controller.ts:63-72</code> validates <code>PaymentsPaginationQueryDto</code> (<code>limit &lt;= 50</code>).' },
+          { comp: 'PaymentsService', desc: '<code>payments.service.ts:103-139</code> runs SQL <code>SUM(CASE ...)</code> for <code>totalEarned</code> &amp; <code>heldPending</code> + paginated payouts in parallel.' }
+        ]
+      };
+
+      let activeFlow = 'createOffer';
+      let traceIdx = 1;
+      const tracerOutput = document.getElementById('tracerOutput');
+
+      function renderTracer() {
+        const steps = TRACES[activeFlow];
+        tracerOutput.innerHTML = steps.map((s, i) => `
+          <div class="trace-step ${i < traceIdx ? 'lit' : ''}">
+            <span class="step-badge">${i + 1}</span>
+            <strong>${s.comp}</strong>
+            <div>${s.desc}</div>
+          </div>
+        `).join('');
+      }
+
+      document.querySelectorAll('#tracerBtns .btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#tracerBtns .btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeFlow = btn.getAttribute('data-flow');
+          traceIdx = 1;
+          renderTracer();
+        });
+      });
+      document.getElementById('tracerNext').addEventListener('click', () => {
+        if (traceIdx < TRACES[activeFlow].length) traceIdx++;
+        renderTracer();
+      });
+      document.getElementById('tracerAll').addEventListener('click', () => {
+        traceIdx = TRACES[activeFlow].length;
+        renderTracer();
+      });
+      document.getElementById('tracerReset').addEventListener('click', () => {
+        traceIdx = 1;
+        renderTracer();
+      });
+      renderTracer();
+
+      // 6. Simulator 2: Failure & Saga Simulator
+      const SAGA_SCENARIOS = {
+        happy: [
+          { cls: 'lit', tag: 'Prechecks', desc: 'Post owned by client, <code>open</code>, not expired; offer <code>pending</code>; provider active &amp; verified.' },
+          { cls: 'lit', tag: 'HTTP Attempt 1', desc: '<code>POST /internal/payments/hold</code> (<code>Idempotency-Key: hold-{offerId}</code>) succeeds in 45ms &rarr; <code>201 Created</code>.' },
+          { cls: 'lit', tag: 'core_db Tx', desc: 'Offer &rarr; <code>accepted</code>, sibling offers &rarr; <code>rejected</code>, Post &rarr; <code>assigned</code>.' },
+          { cls: 'lit', tag: 'Outcome', desc: 'Queues <code>offer.accepted</code> notification and returns <strong>HTTP 200 OK</strong> with <code>paymentHoldId</code>.' }
+        ],
+        retryOk: [
+          { cls: 'lit', tag: 'Prechecks', desc: 'All local preconditions pass.' },
+          { cls: 'fail', tag: 'HTTP Attempt 1', desc: 'Payments returns <strong>503 Service Unavailable</strong>. Since status &ge; 500 and <code>attempt &lt; 2</code>, Core waits <code>200ms + jitter(0..100ms)</code>.' },
+          { cls: 'lit', tag: 'HTTP Attempt 2', desc: 'Retries with identical <code>Idempotency-Key: hold-{offerId}</code> &rarr; Payments returns <strong>201 Created</strong>.' },
+          { cls: 'lit', tag: 'Outcome', desc: '<code>core_db</code> transaction commits; returns <strong>HTTP 200 OK</strong> seamlessly to the client!' }
+        ],
+        timeout: [
+          { cls: 'lit', tag: 'Prechecks', desc: 'All local preconditions pass.' },
+          { cls: 'fail', tag: 'HTTP Attempt 1', desc: '<code>AbortSignal.timeout(2000)</code> aborts after 2000ms (<code>TimeoutError</code>). Waits ~250ms.' },
+          { cls: 'fail', tag: 'HTTP Attempt 2', desc: 'Times out again after 2000ms. <code>HOLD_MAX_ATTEMPTS</code> (2) exhausted.' },
+          { cls: 'fail', tag: 'Outcome', desc: '<code>core_db</code> transaction is NEVER started; throws <strong>HTTP 504 GatewayTimeoutException</strong>.' }
+        ],
+        conflict409: [
+          { cls: 'lit', tag: 'Prechecks', desc: 'Local checks pass.' },
+          { cls: 'fail', tag: 'HTTP Attempt 1', desc: 'Payments returns <strong>409 Conflict</strong> (e.g., hold key already used with mismatched amount). <code>4xx</code> is NOT retried!' },
+          { cls: 'fail', tag: 'Outcome', desc: 'Immediately throws <strong>HTTP 409 ConflictException</strong> (<code>fetchMock</code> called only 1 time).' }
+        ],
+        dbCrash: [
+          { cls: 'lit', tag: 'HTTP Attempt 1', desc: 'Payments creates escrow hold (<code>status="held"</code>) and returns <code>201 Created</code>.' },
+          { cls: 'fail', tag: 'core_db Crash', desc: 'Inside <code>dataSource.transaction</code>, <code>PostsService.markAssigned</code> throws a DB write error &rarr; Postgres rolls back <code>core_db</code>.' },
+          { cls: 'comp', tag: 'Saga Catch', desc: '<code>compensateUnacceptedHold()</code> sees offer is NOT <code>accepted</code> and enqueues <code>refund_full</code> onto <code>payment-settlements</code> (<code>jobId: settle-{offerId}</code>).' },
+          { cls: 'fail', tag: 'Outcome', desc: 'Re-throws error (HTTP 500), while BullMQ asynchronously refunds 100% of the orphaned hold!' }
+        ],
+        race: [
+          { cls: 'lit', tag: 'Request A &amp; B', desc: 'Client double-clicks Accept. Both pass prechecks and call Payments with <code>Idempotency-Key: hold-{offerId}</code>.' },
+          { cls: 'lit', tag: 'Payments', desc: 'Req A gets <code>201 Created</code>; Req B gets <code>200 OK</code> replay (still only 1 row in <code>payments_db</code>!).' },
+          { cls: 'lit', tag: 'Req A Tx Wins', desc: 'Req A updates offer <code>pending &rarr; accepted</code> (<code>affected=1</code>), assigns post, returns <strong>200 OK</strong>.' },
+          { cls: 'comp', tag: 'Req B Loses Safely', desc: 'Req B sees <code>affected=0</code> &rarr; throws <strong>409 Conflict</strong>. Its <code>catch</code> runs <code>compensateUnacceptedHold()</code>, sees offer IS already <code>accepted</code>, and <strong>SKIPS</strong> refunding so Req A’s active job stays funded!' }
+        ]
+      };
+
+      const sagaOutput = document.getElementById('sagaOutput');
+      function renderSaga(key) {
+        sagaOutput.innerHTML = SAGA_SCENARIOS[key].map((s, i) => `
+          <div class="trace-step ${s.cls}">
+            <span class="step-badge">${i + 1}</span>
+            <strong>${s.tag}</strong>
+            <div>${s.desc}</div>
+          </div>
+        `).join('');
+      }
+      document.querySelectorAll('#sagaBtns .btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#sagaBtns .btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderSaga(btn.getAttribute('data-saga'));
+        });
+      });
+      renderSaga('happy');
+
+      // 7. Simulator 3: Job Lifecycle & Cancellation State Machine
+      const STATES = ['open', 'assigned', 'on_the_way', 'in_progress', 'completed', 'cancelled'];
+      let fsmState = 'open';
+      let paymentState = 'none';
+      let lastMsg = 'Job post created as <code>open</code>. Providers can bid; phones &amp; exact pin are hidden.';
+
+      const fsmStatesEl = document.getElementById('fsmStates');
+      const fsmActionsEl = document.getElementById('fsmActions');
+      const fsmStatusBox = document.getElementById('fsmStatusBox');
+      const fsmExpiredToggle = document.getElementById('fsmExpiredToggle');
+      const fsmNewExpiryToggle = document.getElementById('fsmNewExpiryToggle');
+
+      const FSM_ACTIONS = [
+        { id: 'offer', label: 'Provider: Submit Offer' },
+        { id: 'accept', label: 'Client: Accept Offer' },
+        { id: 'cancelOpen', label: 'Client: Cancel Open Post' },
+        { id: 'depart', label: 'Provider: Depart (on_the_way)' },
+        { id: 'start', label: 'Provider: Start (in_progress)' },
+        { id: 'cancelReopen', label: 'Client: Cancel & Re-open' },
+        { id: 'complete', label: 'Client: Complete Job' },
+        { id: 'reset', label: 'Reset to Open' }
+      ];
+
+      function renderFsm() {
+        fsmStatesEl.innerHTML = STATES.map((st) => `<span class="fsm-node ${st === fsmState ? 'current' : ''}">${st}</span>`).join('');
+        const phonesVisible = ['assigned', 'on_the_way', 'in_progress'].includes(fsmState);
+        fsmStatusBox.innerHTML = `
+          <div><strong>Current Post Status:</strong> <code>${fsmState}</code> &nbsp;|&nbsp; <strong>Payments Status:</strong> <code>${paymentState}</code> &nbsp;|&nbsp; <strong>Counterparty Phones &amp; Pin Visible:</strong> <code>${phonesVisible}</code></div>
+          <div style="margin-top:0.35rem;">${lastMsg}</div>
+        `;
+      }
+
+      function handleFsmAction(id) {
+        const expired = fsmExpiredToggle.checked;
+        const hasNewExp = fsmNewExpiryToggle.checked;
+        fsmStatusBox.className = 'callout';
+
+        if (id === 'reset') {
+          fsmState = 'open';
+          paymentState = 'none';
+          lastMsg = 'Reset to <code>open</code>. No payment hold exists yet.';
+          renderFsm();
+          return;
+        }
+        if (id === 'offer') {
+          if (fsmState !== 'open') {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = `<strong>409 Conflict:</strong> Post is <code>${fsmState}</code>, not <code>open</code> (<code>offers.service.ts:128</code>).`;
+          } else if (expired) {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = '<strong>409 Conflict:</strong> ASAP post has expired (<code>offers.service.ts:136</code>).';
+          } else {
+            fsmStatusBox.className = 'callout good';
+            lastMsg = '<strong>201 Created:</strong> Verified provider offer saved as <code>pending</code>; <code>offer.created</code> queued.';
+          }
+        } else if (id === 'accept') {
+          if (fsmState !== 'open') {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = `<strong>409 Conflict:</strong> Only <code>open</code> posts can accept offers (<code>offers.service.ts:333</code>).`;
+          } else if (expired) {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = '<strong>409 Conflict:</strong> Post has expired (<code>offers.service.ts:340</code>).';
+          } else {
+            fsmState = 'assigned';
+            paymentState = 'held';
+            fsmStatusBox.className = 'callout good';
+            lastMsg = '<strong>200 OK:</strong> Payments holds escrow (<code>held</code>), post becomes <code>assigned</code>, and both phones + map pin unlock!';
+          }
+        } else if (id === 'cancelOpen') {
+          if (fsmState !== 'open') {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = `<strong>409 Conflict:</strong> <code>POST /v1/posts/:id/cancel</code> only works while <code>open</code> (<code>offers.service.ts:89</code>).`;
+          } else {
+            fsmState = 'cancelled';
+            fsmStatusBox.className = 'callout warn';
+            lastMsg = '<strong>200 OK:</strong> Post permanently <code>cancelled</code> and all pending offers marked <code>rejected</code>.';
+          }
+        } else if (id === 'depart') {
+          if (fsmState !== 'assigned') {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = `<strong>409 Conflict:</strong> Provider can only depart from <code>assigned</code> state (current: <code>${fsmState}</code>).`;
+          } else {
+            fsmState = 'on_the_way';
+            fsmStatusBox.className = 'callout good';
+            lastMsg = '<strong>200 OK:</strong> Stamped <code>departed_at</code>; 50% cancellation payout protection is now active!';
+          }
+        } else if (id === 'start') {
+          if (fsmState !== 'on_the_way') {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = `<strong>409 Conflict:</strong> Provider must be <code>on_the_way</code> to start work (current: <code>${fsmState}</code>).`;
+          } else {
+            fsmState = 'in_progress';
+            fsmStatusBox.className = 'callout good';
+            lastMsg = '<strong>200 OK:</strong> Stamped <code>started_at</code>; client cancellation is now locked (409)!';
+          }
+        } else if (id === 'cancelReopen') {
+          if (fsmState === 'in_progress') {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = '<strong>409 Conflict:</strong> <em>Cannot cancel post once work is in progress</em> (<code>offers.service.ts:472</code>).';
+          } else if (fsmState !== 'assigned' && fsmState !== 'on_the_way') {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = `<strong>409 Conflict:</strong> Only <code>assigned</code> or <code>on_the_way</code> posts can use cancel-and-reopen (current: <code>${fsmState}</code>).`;
+          } else {
+            const tier = fsmState === 'assigned' ? 'refund_full (100% client refund)' : 'split_50_50 (50% provider / 50% client)';
+            paymentState = fsmState === 'assigned' ? 'refunded_full (queued)' : 'split_50_50 (queued)';
+            if (expired && !hasNewExp) {
+              fsmState = 'cancelled';
+              fsmStatusBox.className = 'callout warn';
+              lastMsg = `<strong>200 OK (Option B):</strong> Expired ASAP post without <code>newExpiresAt</code> closed as <code>cancelled</code>; queued <code>${tier}</code>; phones re-hidden.`;
+            } else {
+              fsmState = 'open';
+              fsmExpiredToggle.checked = false;
+              fsmStatusBox.className = 'callout warn';
+              lastMsg = `<strong>200 OK:</strong> Logged <code>post_cancellations</code>, queued <code>${tier}</code>, phones re-hidden, post reopened as <code>open</code>!`;
+            }
+          }
+        } else if (id === 'complete') {
+          if (!['assigned', 'on_the_way', 'in_progress'].includes(fsmState)) {
+            fsmStatusBox.className = 'callout danger';
+            lastMsg = `<strong>409 Conflict:</strong> Cannot complete from <code>${fsmState}</code> (<code>reviews.service.ts:31, 63</code>).`;
+          } else {
+            fsmState = 'completed';
+            paymentState = 'released (queued, -10% fee)';
+            fsmStatusBox.className = 'callout good';
+            lastMsg = '<strong>200 OK:</strong> Post <code>completed</code>, 1–5 star review saved, stats updated, optional <code>admin_notes</code> saved, <code>release</code> queued, phones re-hidden!';
+          }
+        }
+        renderFsm();
+      }
+
+      FSM_ACTIONS.forEach((act) => {
+        const b = document.createElement('button');
+        b.className = act.id === 'reset' ? 'btn danger' : 'btn';
+        b.textContent = act.label;
+        b.addEventListener('click', () => handleFsmAction(act.id));
+        fsmActionsEl.appendChild(b);
+      });
+      renderFsm();
+    })();
+  </script>
+</body>
+</html>
