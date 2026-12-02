@@ -9,7 +9,7 @@ import type { Redis } from 'ioredis';
 import { Public, REDIS } from '@absher/common';
 
 @Public()
-@Controller('health')
+@Controller()
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
@@ -18,12 +18,13 @@ export class HealthController {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  @Get('live')
+  // notifications/health/live is the path the Compose health check uses.
+  @Get(['health/live', 'notifications/health/live'])
   live() {
     return { status: 'ok' };
   }
 
-  @Get()
+  @Get('health')
   @HealthCheck()
   ready() {
     return this.health.check([

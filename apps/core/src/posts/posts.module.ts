@@ -6,7 +6,6 @@ import { CategoriesModule } from '../categories/categories.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { JobPost } from './entities/job-post.entity.js';
 import { PostsController } from './posts.controller.js';
-import { PostNotificationRelay } from './post-notification-relay.service.js';
 import { PostsService } from './posts.service.js';
 
 @Module({
@@ -17,7 +16,7 @@ import { PostsService } from './posts.service.js';
     BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
   ],
   controllers: [PostsController],
-  providers: [PostsService, PostNotificationRelay],
+  providers: [PostsService],
   exports: [PostsService],
 })
 export class PostsModule {}

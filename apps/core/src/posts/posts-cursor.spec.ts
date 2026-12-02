@@ -1,6 +1,8 @@
+import { getQueueToken } from '@nestjs/bullmq';
 import { BadRequestException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { NOTIFICATIONS_QUEUE } from '@absher/contracts';
 import { CategoriesService } from '../categories/categories.service.js';
 import { UsersService } from '../users/users.service.js';
 import { JobPost } from './entities/job-post.entity.js';
@@ -48,6 +50,7 @@ describe('PostsService cursor validation', () => {
         },
         { provide: CategoriesService, useValue: {} },
         { provide: UsersService, useValue: {} },
+        { provide: getQueueToken(NOTIFICATIONS_QUEUE), useValue: {} },
       ],
     }).compile();
     service = moduleRef.get(PostsService);

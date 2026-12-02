@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import type { Queue } from 'bullmq';
 import { isUUID } from 'class-validator';
-import type { NotificationJob } from '@absher/contracts';
+import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
 import { CategoriesService } from '../categories/categories.service.js';
 import { UsersService } from '../users/users.service.js';
 import type {
@@ -62,11 +65,15 @@ export interface PostOverviewCounts {
 
 @Injectable()
 export class PostsService {
+  private readonly logger = new Logger(PostsService.name);
+
   constructor(
     @InjectRepository(JobPost)
     private readonly postsRepo: Repository<JobPost>,
     private readonly categories: CategoriesService,
     private readonly users: UsersService,
+    @InjectQueue(NOTIFICATIONS_QUEUE)
+    private readonly notificationsQueue: Queue<NotificationJob>,
   ) {}
 
   async create(
@@ -170,47 +177,61 @@ export class PostsService {
     const departing = action === 'depart';
     const oldStatus = departing ? 'assigned' : 'on_the_way';
     const now = new Date();
-    return this.postsRepo.manager.transaction(async (manager) => {
-      const repo = manager.getRepository(JobPost);
-      const updated = await repo.update(
-        { id, assignedProviderId: viewer.sub, status: oldStatus },
-        departing
-          ? { status: 'on_the_way', departedAt: now }
-          : { status: 'in_progress', startedAt: now },
-      );
-      if (!updated.affected) {
-        const existing = await repo.findOneBy({
-          id,
-          assignedProviderId: viewer.sub,
-        });
-        if (!existing) throw new NotFoundException('Post not found');
-        throw new ConflictException('Post is not in the required state');
-      }
-      const current = await this.findById(id, manager);
-      if (!current) throw new NotFoundException('Post not found');
-      if (departing) {
-        const eventId = randomUUID();
-        const payload: NotificationJob = {
-          eventId,
-          type: 'provider.departed',
-          postId: current.id,
-          recipientUserId: current.clientId,
-          recipientEmail: current.client.email,
-          recipientName: current.client.fullName,
-          categoryName: current.category.nameEn,
+    const { response, departed } = await this.postsRepo.manager.transaction(
+      async (manager) => {
+        const repo = manager.getRepository(JobPost);
+        const updated = await repo.update(
+          { id, assignedProviderId: viewer.sub, status: oldStatus },
+          departing
+            ? { status: 'on_the_way', departedAt: now }
+            : { status: 'in_progress', startedAt: now },
+        );
+        if (!updated.affected) {
+          const existing = await repo.findOneBy({
+            id,
+            assignedProviderId: viewer.sub,
+          });
+          if (!existing) throw new NotFoundException('Post not found');
+          throw new ConflictException('Post is not in the required state');
+        }
+        const current = await this.findById(id, manager);
+        if (!current) throw new NotFoundException('Post not found');
+        const counts = await this.offerCounts([current.id], manager);
+        return {
+          response: this.toPostResponseDto(
+            current,
+            viewer,
+            counts.get(current.id) ?? 0,
+          ),
+          departed: departing ? current : null,
         };
-        await manager.query(
-          'INSERT INTO notification_outbox (event_id, payload) VALUES ($1, $2::jsonb)',
-          [eventId, JSON.stringify(payload)],
+      },
+    );
+    // Notify only after the status change is committed. A queue failure must
+    // not undo the departure, so it is logged instead of returned.
+    if (departed) {
+      const eventId = randomUUID();
+      const job: NotificationJob = {
+        eventId,
+        type: 'provider.departed',
+        postId: departed.id,
+        recipientUserId: departed.clientId,
+        recipientEmail: departed.client.email,
+        recipientName: departed.client.fullName,
+        categoryName: departed.category.nameEn,
+      };
+      try {
+        await this.notificationsQueue.add(job.type, job, {
+          jobId: `notify-${eventId}`,
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to enqueue ${job.type} notification (eventId=${eventId}, postId=${departed.id})`,
+          error instanceof Error ? error.stack : String(error),
         );
       }
-      const counts = await this.offerCounts([current.id], manager);
-      return this.toPostResponseDto(
-        current,
-        viewer,
-        counts.get(current.id) ?? 0,
-      );
-    });
+    }
+    return response;
   }
 
   private feed() {
@@ -347,24 +368,48 @@ export class PostsService {
     postId: string,
     newExpiresAt?: Date,
   ): Promise<JobPost> {
-    if (newExpiresAt && newExpiresAt.getTime() <= Date.now())
-      throw new BadRequestException('New expiry must be in the future');
-    return this.transition(
+    const active: PostStatus[] = ['assigned', 'on_the_way'];
+    const unassigned = {
+      assignedProviderId: null,
+      assignedAt: null,
+      departedAt: null,
+      startedAt: null,
+    };
+    if (newExpiresAt) {
+      if (newExpiresAt.getTime() <= Date.now())
+        throw new BadRequestException('New expiry must be in the future');
+      return this.transition(
+        manager,
+        postId,
+        active,
+        { status: 'open', ...unassigned, expiresAt: newExpiresAt },
+        "timing_type = 'asap'",
+      );
+    }
+    // Option B: without a new expiry, reopen a post that has not expired, or
+    // cancel an expired ASAP post. Both checks use database time, in the
+    // caller's transaction, so they cannot race each other.
+    const reopened = await this.tryTransition(
       manager,
       postId,
-      ['assigned', 'on_the_way'],
-      {
-        status: 'open',
-        assignedProviderId: null,
-        assignedAt: null,
-        departedAt: null,
-        startedAt: null,
-        ...(newExpiresAt ? { expiresAt: newExpiresAt } : {}),
-      },
-      newExpiresAt
-        ? "timing_type = 'asap'"
-        : '(expires_at IS NULL OR expires_at > NOW())',
+      active,
+      { status: 'open', ...unassigned },
+      '(expires_at IS NULL OR expires_at > NOW())',
     );
+    const changed =
+      reopened ||
+      (await this.tryTransition(
+        manager,
+        postId,
+        active,
+        { status: 'cancelled', cancelledAt: new Date(), ...unassigned },
+        "timing_type = 'asap' AND expires_at IS NOT NULL AND expires_at <= NOW()",
+      ));
+    const post = await this.findById(postId, manager);
+    if (!post) throw new NotFoundException('Post not found');
+    if (!changed)
+      throw new ConflictException('Post is not in the required state');
+    return post;
   }
 
   async complete(manager: EntityManager, postId: string): Promise<JobPost> {
@@ -390,6 +435,28 @@ export class PostsService {
     fields: Partial<JobPost>,
     condition?: string,
   ): Promise<JobPost> {
+    const changed = await this.tryTransition(
+      manager,
+      id,
+      allowed,
+      fields,
+      condition,
+    );
+    const post = await this.findById(id, manager);
+    if (!post) throw new NotFoundException('Post not found');
+    if (!changed)
+      throw new ConflictException('Post is not in the required state');
+    return post;
+  }
+
+  /** Runs one conditional update and reports whether it changed the post. */
+  private async tryTransition(
+    manager: EntityManager,
+    id: string,
+    allowed: PostStatus[],
+    fields: Partial<JobPost>,
+    condition?: string,
+  ): Promise<boolean> {
     const query = manager
       .getRepository(JobPost)
       .createQueryBuilder()
@@ -397,12 +464,7 @@ export class PostsService {
       .set(fields)
       .where('id = :id AND status IN (:...allowed)', { id, allowed });
     if (condition) query.andWhere(condition);
-    const result = await query.execute();
-    const post = await this.findById(id, manager);
-    if (!post) throw new NotFoundException('Post not found');
-    if (!result.affected)
-      throw new ConflictException('Post is not in the required state');
-    return post;
+    return Boolean((await query.execute()).affected);
   }
 
   toPostResponseDto(

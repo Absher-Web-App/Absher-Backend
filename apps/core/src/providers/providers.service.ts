@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdir, open, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
@@ -16,9 +16,15 @@ import {
   verificationImageExtension,
   type VerificationImage,
 } from './verification-image.js';
+import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { Queue } from 'bullmq';
 import { In, type EntityManager, type Repository } from 'typeorm';
-import type { VerificationStatus } from '@absher/contracts';
+import {
+  NOTIFICATIONS_QUEUE,
+  type NotificationJob,
+  type VerificationStatus,
+} from '@absher/contracts';
 import { ProviderProfile } from './entities/provider-profile.entity.js';
 
 export interface ProviderVerificationItemResponse {
@@ -50,6 +56,8 @@ export class ProvidersService {
     private readonly profilesRepo: Repository<ProviderProfile>,
     @Inject(uploadConfig.KEY)
     private readonly upload: ConfigType<typeof uploadConfig>,
+    @InjectQueue(NOTIFICATIONS_QUEUE)
+    private readonly notificationsQueue: Queue<NotificationJob>,
   ) {}
 
   async createInitialProfile(
@@ -215,128 +223,66 @@ export class ProvidersService {
     return profile?.idDocumentUrl ?? null;
   }
 
-  async getVerificationDocument(
-    userId: string,
-  ): Promise<{ key: string; version: string }> {
-    const key = await this.getVerificationDocumentKey(userId);
-    if (!key) throw new NotFoundException('Verification document not found');
-    return { key, version: this.documentVersion(key) };
-  }
-
-  private documentVersion(key: string): string {
-    return createHash('sha256').update(key).digest('hex');
-  }
-
-  async reviewVerification(
-    userId: string,
-    status: 'verified' | 'rejected',
-    reviewedDocumentVersion: string,
-    rejectionReason?: string,
-  ): Promise<ProviderVerificationItemResponse> {
-    return this.applyVerificationResult(
-      userId,
-      status,
-      rejectionReason,
-      reviewedDocumentVersion,
-    );
-  }
-
   async setVerificationResult(
     userId: string,
     status: 'verified' | 'rejected',
     rejectionReason?: string,
-  ): Promise<ProviderVerificationItemResponse> {
-    // Preserve the frozen signature for trusted internal callers. HTTP reviews
-    // must use reviewVerification with the version from the document response.
-    return this.applyVerificationResult(userId, status, rejectionReason);
-  }
-
-  private async applyVerificationResult(
-    userId: string,
-    status: 'verified' | 'rejected',
-    rejectionReason?: string,
-    reviewedDocumentVersion?: string,
   ): Promise<ProviderVerificationItemResponse> {
     const reason = rejectionReason?.trim();
     if (status === 'rejected' && !reason) {
       throw new BadRequestException('A rejection reason is required');
     }
 
-    return this.profilesRepo.manager.transaction(async (manager) => {
-      const repo = manager.getRepository(ProviderProfile);
-      const profile = await repo.findOne({
-        where: { userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!profile) throw new NotFoundException('Provider not found');
-      if (
-        reviewedDocumentVersion !== undefined &&
-        (!profile.idDocumentUrl ||
-          this.documentVersion(profile.idDocumentUrl) !==
-            reviewedDocumentVersion)
-      ) {
-        throw new ConflictException(
-          'Verification document changed; reload before reviewing',
-        );
-      }
-      if (
-        reviewedDocumentVersion !== undefined &&
-        (profile.verificationStatus === 'verified' ||
-          profile.verificationStatus === 'rejected')
-      ) {
-        // The row lock makes this check safe for concurrent reviews. An exact
-        // repeat must not add another outbox event.
-        const sameDecision =
-          profile.verificationStatus === status &&
-          (status === 'verified' ||
-            profile.verificationRejectionReason === reason);
-        if (!sameDecision) {
-          throw new ConflictException(
-            'Verification document has already been reviewed',
-          );
+    const updated = await this.profilesRepo.manager.transaction(
+      async (manager) => {
+        const repo = manager.getRepository(ProviderProfile);
+        const profile = await repo.findOne({
+          where: { userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!profile) throw new NotFoundException('Provider not found');
+        if (status === 'verified' && !profile.idDocumentUrl) {
+          throw new ConflictException('An uploaded ID document is required');
         }
+        await repo.update(
+          { userId },
+          {
+            verificationStatus: status,
+            verificationRejectionReason: status === 'rejected' ? reason! : null,
+          },
+        );
         const reviewed = await repo.findOne({
           where: { userId },
           relations: { user: true },
         });
         if (!reviewed) throw new NotFoundException('Provider not found');
-        return this.toVerificationItem(reviewed);
-      }
-      if (status === 'verified' && !profile.idDocumentUrl) {
-        throw new ConflictException('An uploaded ID document is required');
-      }
-      await repo.update(
-        { userId },
-        {
-          verificationStatus: status,
-          verificationRejectionReason: status === 'rejected' ? reason! : null,
-        },
-      );
-      const updated = await repo.findOne({
-        where: { userId },
-        relations: { user: true },
+        return reviewed;
+      },
+    );
+
+    // Notify only after the change is committed. A queue failure must not undo
+    // the review, so it is logged instead of returned to the caller.
+    const eventId = randomUUID();
+    const job: NotificationJob = {
+      eventId,
+      type: 'provider.verification_updated',
+      recipientUserId: updated.userId,
+      recipientEmail: updated.user.email,
+      recipientName: updated.user.fullName,
+      verificationStatus: status,
+      ...(status === 'rejected' ? { rejectionReason: reason } : {}),
+    };
+    try {
+      await this.notificationsQueue.add(job.type, job, {
+        jobId: `notify-${eventId}`,
       });
-      if (!updated) throw new NotFoundException('Provider not found');
-      if (reviewedDocumentVersion !== undefined) {
-        const eventId = randomUUID();
-        await manager.query(
-          'INSERT INTO notification_outbox (event_id, payload) VALUES ($1, $2::jsonb)',
-          [
-            eventId,
-            JSON.stringify({
-              eventId,
-              type: 'provider.verification_updated',
-              recipientUserId: userId,
-              recipientEmail: updated.user.email,
-              recipientName: updated.user.fullName,
-              verificationStatus: status,
-              ...(status === 'rejected' ? { rejectionReason: reason } : {}),
-            }),
-          ],
-        );
-      }
-      return this.toVerificationItem(updated);
-    });
+    } catch (error) {
+      this.logger.error(
+        `Failed to enqueue ${job.type} notification (eventId=${eventId})`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+    return this.toVerificationItem(updated);
   }
 
   async countPendingVerifications(): Promise<number> {

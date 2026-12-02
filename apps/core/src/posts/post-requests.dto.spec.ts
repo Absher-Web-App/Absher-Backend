@@ -1,5 +1,4 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
-import { ReviewVerificationRequest } from '../admin/review-verification.dto.js';
 import { RegisterProviderRequest } from '../auth/auth.dto.js';
 import { UpdateProviderRequest } from '../providers/provider-profile.dto.js';
 import { UpdateUserRequest } from '../users/update-user.dto.js';
@@ -64,7 +63,6 @@ describe('NUL characters in text', () => {
     city: 'Riyadh',
     password: 'StrongTestPass123!',
   };
-  const review = { status: 'rejected', documentVersion: 'a'.repeat(64) };
 
   it.each([
     [CreatePostRequest, post, 'description'],
@@ -80,7 +78,6 @@ describe('NUL characters in text', () => {
     [UpdateUserRequest, {}, 'city'],
     [UpdateUserRequest, {}, 'avatarUrl'],
     [UpdateProviderRequest, {}, 'bio'],
-    [ReviewVerificationRequest, review, 'reason'],
     [FilterPostsQueryDto, {}, 'city'],
   ])('%o rejects NUL in text (%o, %s)', async (metatype, valid, field) => {
     const value =

@@ -22,12 +22,34 @@ import { AppModule } from '../src/app.module.js';
 import { ServiceCategory } from '../src/categories/entities/service-category.entity.js';
 import { JobPost } from '../src/posts/entities/job-post.entity.js';
 import { Offer } from '../src/offers/entities/offer.entity.js';
-import { PostNotificationRelay } from '../src/posts/post-notification-relay.service.js';
 import { PostsService } from '../src/posts/posts.service.js';
 
 describe('Core App (e2e)', () => {
   let app: INestApplication<Server>;
   let uploadDir: string;
+
+  const notificationsQueue = () =>
+    app.get<Queue<NotificationJob>>(getQueueToken(NOTIFICATIONS_QUEUE), {
+      strict: false,
+    });
+
+  /**
+   * Returns and removes the queued notifications that match. Core has no
+   * worker, so removing them keeps the notifications E2E suite, which does
+   * run a worker on the same Redis, from processing them later.
+   */
+  const takeNotifications = async (
+    match: (job: NotificationJob) => boolean,
+  ): Promise<NotificationJob[]> => {
+    const jobs = await notificationsQueue().getJobs([
+      'waiting',
+      'delayed',
+      'prioritized',
+    ]);
+    const taken = jobs.filter((job) => job && match(job.data));
+    await Promise.all(taken.map((job) => job.remove()));
+    return taken.map((job) => job.data);
+  };
 
   beforeAll(async () => {
     uploadDir = await mkdtemp(join(tmpdir(), 'absher-verification-'));
@@ -54,7 +76,7 @@ describe('Core App (e2e)', () => {
       throw new Error('Refusing to truncate a non-test core database');
     }
     await db.query(
-      'TRUNCATE notification_outbox, users, service_categories RESTART IDENTITY CASCADE',
+      'TRUNCATE users, service_categories RESTART IDENTITY CASCADE',
     );
   });
 
@@ -245,25 +267,6 @@ describe('Core App (e2e)', () => {
         verificationStatus: 'pending',
       });
       const previousKey = await providers.getVerificationDocumentKey(userId);
-      const adminId = randomUUID();
-      const adminBearer = `Bearer ${new JwtService({
-        secret: process.env.JWT_SECRET,
-      }).sign({
-        sub: adminId,
-        role: 'admin',
-        email: 'admin@example.test',
-      })}`;
-      await http
-        .get(`/v1/admin/verifications/${userId}/document`)
-        .set('Authorization', bearer)
-        .expect(403);
-      const viewed = await http
-        .get(`/v1/admin/verifications/${userId}/document`)
-        .set('Authorization', adminBearer)
-        .expect(200);
-      const reviewedVersion = viewed.headers['x-document-version'];
-      expect(reviewedVersion).toMatch(/^[a-f0-9]{64}$/);
-      expect(viewed.headers['cache-control']).toBe('private, no-store');
       expect(previousKey).toEqual(expect.any(String));
       const pending = await providers.listVerifications({
         status: 'pending',
@@ -288,6 +291,19 @@ describe('Core App (e2e)', () => {
         verificationStatus: 'rejected',
         verificationRejectionReason: 'Retake the photo',
       });
+      expect(
+        await takeNotifications(
+          (job) =>
+            job.recipientUserId === userId &&
+            job.type === 'provider.verification_updated',
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          recipientEmail: email,
+          verificationStatus: 'rejected',
+          rejectionReason: 'Retake the photo',
+        }),
+      ]);
       const resubmitted = await submit()
         .attach('file', png, 'id.png')
         .expect(200);
@@ -314,36 +330,19 @@ describe('Core App (e2e)', () => {
         'phone',
       ])
         expect(publicProfile.body).not.toHaveProperty(key);
-      for (const status of ['verified', 'rejected']) {
-        await http
-          .patch(`/v1/admin/verifications/${userId}`)
-          .set('Authorization', adminBearer)
-          .send({
-            status,
-            documentVersion: reviewedVersion,
-            reason: 'Reviewed old upload',
-          })
-          .expect(409);
-      }
-      expect((await providers.getProfile(userId)).verificationStatus).toBe(
-        'pending',
-      );
-      const currentDocument = await http
-        .get(`/v1/admin/verifications/${userId}/document`)
-        .set('Authorization', adminBearer)
-        .expect(200);
-      const approved = await http
-        .patch(`/v1/admin/verifications/${userId}`)
-        .set('Authorization', adminBearer)
-        .send({
-          status: 'verified',
-          documentVersion: currentDocument.headers['x-document-version'],
-        })
-        .expect(200);
-      expect(approved.body).toMatchObject({
+      expect(
+        await providers.setVerificationResult(userId, 'verified'),
+      ).toMatchObject({
         verificationStatus: 'verified',
         verificationRejectionReason: null,
       });
+      expect(
+        await takeNotifications(
+          (job) =>
+            job.recipientUserId === userId &&
+            job.type === 'provider.verification_updated',
+        ),
+      ).toEqual([expect.objectContaining({ verificationStatus: 'verified' })]);
       await submit().attach('file', png, 'id.png').expect(409);
     } finally {
       const user = await db.getRepository(User).findOneBy({ email });
@@ -613,67 +612,48 @@ describe('Core App (e2e)', () => {
         .get(`/v1/posts/${id}`)
         .set('Authorization', stranger.bearer)
         .expect(404);
-      const relay = app.get(PostNotificationRelay);
-      await relay.beforeApplicationShutdown();
-      const queue = app.get<Queue<NotificationJob>>(
-        getQueueToken(NOTIFICATIONS_QUEUE),
-      );
-      const relayQueue = Reflect.get(relay, 'queue') as Queue<NotificationJob>;
-      const enqueue = vi
-        .spyOn(relayQueue, 'add')
+      const depart = await http
+        .post(`/v1/posts/${id}/depart`)
+        .set('Authorization', provider.bearer)
+        .expect(200);
+      expect(depart.body).toMatchObject({
+        status: 'on_the_way',
+        exactAddress: 'Private address',
+        latitude: 24.7,
+        departedAt: expect.any(String),
+      });
+      const [departed] = await takeNotifications((job) => job.postId === id);
+      expect(departed).toMatchObject({
+        type: 'provider.departed',
+        recipientUserId: client.id,
+        recipientEmail: client.email,
+        categoryName: 'Test',
+      });
+      expect(departed.eventId).toEqual(expect.any(String));
+
+      // A queue outage is logged but must not undo or fail the departure.
+      const queueOutage = vi
+        .spyOn(
+          Reflect.get(app.get(PostsService), 'notificationsQueue') as Queue,
+          'add',
+        )
         .mockRejectedValue(new Error('Simulated Redis outage'));
-      const inserted: string[] = [];
       try {
-        const depart = await http
-          .post(`/v1/posts/${id}/depart`)
+        await posts.update(second.body.id, {
+          assignedProviderId: provider.id,
+          status: 'assigned',
+          assignedAt: new Date(),
+        });
+        await http
+          .post(`/v1/posts/${second.body.id}/depart`)
           .set('Authorization', provider.bearer)
           .expect(200);
-        expect(depart.body).toMatchObject({
+        expect(queueOutage).toHaveBeenCalledTimes(1);
+        expect(await posts.findOneBy({ id: second.body.id })).toMatchObject({
           status: 'on_the_way',
-          exactAddress: 'Private address',
-          latitude: 24.7,
-          departedAt: expect.any(String),
         });
-        const [pending] = (await db.query(
-          `SELECT event_id, payload FROM notification_outbox WHERE payload->>'postId' = $1`,
-          [id],
-        )) as Array<{ event_id: string; payload: NotificationJob }>;
-        expect(pending.payload).toMatchObject({
-          type: 'provider.departed',
-          recipientUserId: client.id,
-        });
-        inserted.push(pending.event_id);
-        await relay.dispatchPending();
-        const [failed] = await db.query(
-          'SELECT attempts FROM notification_outbox WHERE event_id = $1',
-          [pending.event_id],
-        );
-        expect(failed.attempts).toBeGreaterThan(0);
-        enqueue.mockRestore();
-        await db.query(
-          'UPDATE notification_outbox SET next_attempt_at = NOW() WHERE event_id = $1',
-          [pending.event_id],
-        );
-        await relay.dispatchPending();
-        expect(
-          await db.query(
-            'SELECT event_id FROM notification_outbox WHERE event_id = $1',
-            [pending.event_id],
-          ),
-        ).toHaveLength(0);
-        const queued = await queue.getJob(`notify-${pending.event_id}`);
-        expect(queued?.data).toMatchObject({
-          eventId: pending.event_id,
-          recipientUserId: client.id,
-        });
-        await queued?.remove();
       } finally {
-        enqueue.mockRestore();
-        if (inserted.length)
-          await db.query(
-            'DELETE FROM notification_outbox WHERE event_id = ANY($1::uuid[])',
-            [inserted],
-          );
+        queueOutage.mockRestore();
       }
       const start = await http
         .post(`/v1/posts/${id}/start`)
@@ -744,81 +724,81 @@ describe('Core App (e2e)', () => {
       return { id, client, provider, category };
     };
 
-    it('does not repeat or overwrite a verification review', async () => {
+    it('reopens or cancels posts under Option B using database time', async () => {
       const db = app.get(DataSource);
-      const http = request(app.getHttpServer());
-      // Stop polling so outbox rows stay in place to be counted.
-      await app.get(PostNotificationRelay).beforeApplicationShutdown();
-      const adminBearer = bearer(randomUUID(), 'admin');
-
-      const createPending = async () => {
-        const { id } = await createUser('provider');
-        const key = `${randomUUID()}.png`;
-        await db.getRepository(ProviderProfile).insert({
-          userId: id,
-          verificationStatus: 'pending',
-          idDocumentUrl: key,
+      const postsService = app.get(PostsService);
+      const repo = db.getRepository(JobPost);
+      const reopen = (id: string, newExpiresAt?: Date) =>
+        db.transaction((manager) =>
+          postsService.reopen(manager, id, newExpiresAt),
+        );
+      const assign = async (
+        changes: Partial<JobPost>,
+        status: 'assigned' | 'on_the_way' = 'assigned',
+      ) => {
+        const { id, provider } = await createPost();
+        await repo.update(id, {
+          status,
+          assignedProviderId: provider.id,
+          assignedAt: new Date(),
+          ...(status === 'on_the_way' ? { departedAt: new Date() } : {}),
+          ...changes,
         });
-        const documentVersion = createHash('sha256').update(key).digest('hex');
-        return {
-          id,
-          review: (status: 'verified' | 'rejected', reason?: string) =>
-            http
-              .patch(`/v1/admin/verifications/${id}`)
-              .set('Authorization', adminBearer)
-              .send({ status, documentVersion, reason }),
-          events: async () =>
-            (
-              await db.query(
-                `SELECT event_id FROM notification_outbox
-                 WHERE payload->>'recipientUserId' = $1`,
-                [id],
-              )
-            ).length as number,
-        };
+        return id;
       };
+      const unassigned = {
+        assignedProviderId: null,
+        assignedAt: null,
+        departedAt: null,
+        startedAt: null,
+      };
+      const past = new Date(Date.now() - 60_000);
+      const future = new Date(Date.now() + 3600_000);
 
-      const approved = await createPending();
-      await approved.review('verified').expect(200);
-      const repeated = await approved.review('verified').expect(200);
-      expect(repeated.body.verificationStatus).toBe('verified');
-      await approved.review('rejected', 'Too late').expect(409);
-      expect(await approved.events()).toBe(1);
-
-      const rejected = await createPending();
-      await rejected.review('rejected', 'Blurry photo').expect(200);
-      await rejected.review('rejected', ' Blurry photo ').expect(200);
-      await rejected.review('rejected', 'Another reason').expect(409);
-      await rejected.review('verified').expect(409);
-      expect(await rejected.events()).toBe(1);
-      expect(
-        await app.get(ProvidersService).getProfile(rejected.id),
-      ).toMatchObject({
-        verificationStatus: 'rejected',
-        verificationRejectionReason: 'Blurry photo',
+      const active = await assign({}, 'on_the_way');
+      expect(await reopen(active)).toMatchObject({
+        status: 'open',
+        cancelledAt: null,
+        ...unassigned,
       });
 
-      const duplicate = await createPending();
-      const same = await Promise.all([
-        duplicate.review('verified'),
-        duplicate.review('verified'),
-      ]);
-      expect(same.map(({ status }) => status)).toEqual([200, 200]);
-      expect(await duplicate.events()).toBe(1);
+      const expired = await assign({ expiresAt: past });
+      const cancelled = await reopen(expired);
+      expect(cancelled).toMatchObject({ status: 'cancelled', ...unassigned });
+      expect(cancelled.cancelledAt).toBeInstanceOf(Date);
 
-      const contested = await createPending();
-      const competing = await Promise.all([
-        contested.review('verified'),
-        contested.review('rejected', 'Blurry photo'),
-      ]);
-      expect(competing.map(({ status }) => status).sort()).toEqual([200, 409]);
-      expect(await contested.events()).toBe(1);
+      const extended = await assign({ expiresAt: past }, 'on_the_way');
+      const renewed = await reopen(extended, future);
+      expect(renewed).toMatchObject({
+        status: 'open',
+        cancelledAt: null,
+        ...unassigned,
+      });
+      expect(renewed.expiresAt?.getTime()).toBe(future.getTime());
+
+      const scheduled = await assign({
+        timingType: 'scheduled',
+        expiresAt: null,
+        scheduledAt: future,
+      });
+      await expect(reopen(scheduled, future)).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(await reopen(scheduled)).toMatchObject({ status: 'open' });
+
+      const { id: open } = await createPost();
+      await expect(reopen(open)).rejects.toMatchObject({ status: 409 });
+      await expect(reopen(randomUUID())).rejects.toMatchObject({
+        status: 404,
+      });
+      await expect(reopen(active, past)).rejects.toMatchObject({
+        status: 400,
+      });
     });
 
     it('counts offers when the post ID in the URL is uppercase', async () => {
       const db = app.get(DataSource);
       const http = request(app.getHttpServer());
-      await app.get(PostNotificationRelay).beforeApplicationShutdown();
       const { id, client, provider } = await createPost(
         `abcdef${randomUUID().slice(6)}`,
       );
@@ -848,12 +828,9 @@ describe('Core App (e2e)', () => {
           .expect(200);
         expect(advanced.body).toMatchObject({ id, offersCount: 1 });
       }
-      expect(
-        await db.query(
-          "SELECT event_id FROM notification_outbox WHERE payload->>'postId' = $1",
-          [id],
-        ),
-      ).toHaveLength(1);
+      expect(await takeNotifications((job) => job.postId === id)).toEqual([
+        expect.objectContaining({ type: 'provider.departed', postId: id }),
+      ]);
     });
 
     it('rejects NUL in body and query text, and ignores blank price filters', async () => {
