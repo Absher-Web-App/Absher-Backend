@@ -70,7 +70,7 @@ services:
       [
         'sh',
         '-c',
-        'node ./node_modules/typeorm/cli.js migration:run -d dist-cli/core/apps/core/src/database/data-source.js && node ./node_modules/typeorm/cli.js migration:run -d dist-cli/payments/apps/payments/src/database/data-source.js',
+        'node ./node_modules/typeorm/cli.js migration:run -d dist-cli/core/apps/core/src/database/data-source.js && node ./node_modules/typeorm/cli.js migration:run -d dist-cli/payments/apps/payments/src/database/data-source.js && node ./node_modules/typeorm/cli.js migration:run -d dist-cli/notifications/apps/notifications/src/database/data-source.js',
       ]
     depends_on:
       postgres:
@@ -79,6 +79,7 @@ services:
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/${POSTGRES_DB:-core_db}
       PAYMENTS_DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/payments_db
+      NOTIFICATIONS_DATABASE_URL: postgresql://${POSTGRES_USER:-absher}:${POSTGRES_PASSWORD:-absher_dev_pass}@postgres:5432/notifications_db
 
   # ---------------------------------------------------------------------------
   # 3 Isolated NestJS Microservices (Shared Multi-Stage Image)

@@ -4,6 +4,7 @@ import {
   HealthCheck,
   type HealthCheckResult,
   HealthCheckService,
+  HealthIndicatorService,
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -16,6 +17,7 @@ export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly db: TypeOrmHealthIndicator,
+    private readonly indicator: HealthIndicatorService,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
@@ -42,11 +44,13 @@ export class HealthController {
     return this.health.check([
       () => this.db.pingCheck('database'),
       async () => {
-        const pong = await this.redis.ping();
-        if (pong !== 'PONG') {
-          throw new Error(`Unexpected Redis PING response: ${pong}`);
+        const redis = this.indicator.check('redis');
+        try {
+          if ((await this.redis.ping()) === 'PONG') return redis.up();
+        } catch {
+          // Redis is unavailable; report failed readiness below.
         }
-        return { redis: { status: 'up' } };
+        return redis.down();
       },
     ]);
   }

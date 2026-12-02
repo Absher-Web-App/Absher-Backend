@@ -38,11 +38,26 @@ export interface ParsedDatabaseConfig {
   ca: string | undefined;
 }
 
-export function resolveDatabaseSslConfig(): DatabaseSslOptions | false {
-  const ssl =
-    process.env.DATABASE_SSL !== undefined
-      ? process.env.DATABASE_SSL === 'true'
-      : process.env.NODE_ENV === 'production';
+function parseBooleanEnv(key: string): boolean | undefined {
+  const raw = process.env[key];
+  if (raw === undefined) return undefined;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  throw new Error(`${key} must be true or false`);
+}
+
+export function resolveDatabaseSslConfig(
+  url?: string,
+): DatabaseSslOptions | false {
+  if (url) validateDatabaseUrlTls(url);
+  const production = process.env.NODE_ENV === 'production';
+  const ssl = parseBooleanEnv('DATABASE_SSL') ?? production;
+  const rejectUnauthorized =
+    parseBooleanEnv('DATABASE_SSL_REJECT_UNAUTHORIZED') ?? true;
+  if (production && (!ssl || !rejectUnauthorized)) {
+    throw new Error('Production databases require verified TLS');
+  }
 
   if (!ssl) {
     return false;
@@ -53,8 +68,7 @@ export function resolveDatabaseSslConfig(): DatabaseSslOptions | false {
     : undefined;
 
   return {
-    rejectUnauthorized:
-      process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false',
+    rejectUnauthorized,
     ...(ca ? { ca } : {}),
   };
 }
@@ -91,13 +105,30 @@ export function parseTrustProxy(
   return entries.length === 1 ? entries[0]! : entries;
 }
 
+export function validateDatabaseUrlTls(url: string): void {
+  if (!url) return;
+  const parsed = new URL(url);
+  if (
+    [...parsed.searchParams.keys()].some(
+      (key) =>
+        key.toLowerCase().startsWith('ssl') ||
+        key.toLowerCase() === 'uselibpqcompat',
+    )
+  ) {
+    throw new Error(
+      'Configure database TLS using DATABASE_SSL, DATABASE_SSL_CA, and DATABASE_SSL_REJECT_UNAUTHORIZED, not URL parameters',
+    );
+  }
+}
+
 export function parseDatabaseConfig(
   urlEnvKey = 'DATABASE_URL',
 ): ParsedDatabaseConfig {
+  const url = process.env[urlEnvKey] ?? '';
+  validateDatabaseUrlTls(url);
   const sslOptions = resolveDatabaseSslConfig();
-
   return {
-    url: process.env[urlEnvKey] ?? '',
+    url,
     ssl: sslOptions !== false,
     rejectUnauthorized: sslOptions ? sslOptions.rejectUnauthorized : true,
     ca: sslOptions ? sslOptions.ca : undefined,
