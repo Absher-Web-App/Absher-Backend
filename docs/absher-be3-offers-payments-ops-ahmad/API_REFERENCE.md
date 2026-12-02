@@ -134,6 +134,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 
 | Method | Path | `operationId` | BE Owner | Auth | Status | Purpose |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| `GET` | `/v1/admin/categories` | `listAdminCategories` | **`BE-1`** | `admin` | `200` | List all service categories (active & inactive) for Admin management. |
 | `GET` | `/v1/admin/overview` | `getAdminOverview` | **`BE-1`** | `admin` | `200` | Live KPI counts (`totalUsers`, `clientsCount`, `providersCount`, `suspendedProvidersCount`, `openPostsCount`, `activePostsCount`, `completedPostsCount`, `cancelledPostsCount`, `unreadModerationCount`, `pendingVerificationsCount`). |
 | `GET` | `/v1/admin/users` | `listAdminUsers` | **`BE-1`** | `admin` | `200` | Paginated Clients & Providers list (`?role=all\|client\|provider&isSuspended&search&page&limit`) with rating, jobs count & `verificationStatus`. |
 | `GET` | `/v1/admin/posts` | `listAdminPosts` | **`BE-1`** | `admin` | `200` | Paginated list of all platform service posts (`?status&city&categoryId&page&limit`); click any row to open `GET /v1/posts/:id`. |

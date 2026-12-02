@@ -4,17 +4,13 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NotFoundException, type INestApplication } from '@nestjs/common';
-import { getQueueToken } from '@nestjs/bullmq';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import type { Repository } from 'typeorm';
 import { configureApp } from '@absher/common';
-import {
-  NOTIFICATIONS_QUEUE,
-  type ModerationItemResponse,
-} from '@absher/contracts';
+import type { ModerationItemResponse } from '@absher/contracts';
 import { AppModule } from '../app.module.js';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ServiceCategory } from '../categories/entities/service-category.entity.js';
@@ -72,7 +68,6 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
     listAdminNotesForAdmin: vi.fn(),
     updateAdminNoteModeration: vi.fn(),
   };
-  const notificationsQueue = { add: vi.fn() };
   const adminId = '22222222-2222-4222-8222-222222222201';
   const targetId = '22222222-2222-4222-8222-222222222202';
   let app: INestApplication<Server>;
@@ -121,8 +116,6 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
         verificationDir: uploadDir,
         maxFileSizeBytes: 5 * 1024 * 1024,
       })
-      .overrideProvider(getQueueToken(NOTIFICATIONS_QUEUE))
-      .useValue(notificationsQueue)
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -432,7 +425,7 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       .expect(404);
   });
 
-  it('reviews verification and queues after the mocked DB update succeeds', async () => {
+  it('reviews verification via ProvidersService with validation and auth checks', async () => {
     providers.findByUserId.mockResolvedValue({ idDocumentUrl: 'sample.png' });
     providers.setVerificationResult.mockResolvedValue({
       userId: targetId,
@@ -446,7 +439,6 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       verificationRejectionReason: null,
       updatedAt: '2026-12-01T00:00:00.000Z',
     });
-    notificationsQueue.add.mockResolvedValue({ id: 'queued' });
     const result = await request(app.getHttpServer())
       .patch(`/v1/admin/verifications/${targetId}`)
       .auth(adminToken, { type: 'bearer' })
@@ -456,11 +448,11 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       userId: targetId,
       verificationStatus: 'verified',
     });
-    expect(notificationsQueue.add.mock.invocationCallOrder[0]).toBeGreaterThan(
-      providers.setVerificationResult.mock.invocationCallOrder[0]!,
+    expect(providers.setVerificationResult).toHaveBeenCalledWith(
+      targetId,
+      'verified',
+      undefined,
     );
-    const [, payload, options] = notificationsQueue.add.mock.calls[0]!;
-    expect(options.jobId).toBe(`notify-${payload.eventId}`);
     await request(app.getHttpServer())
       .patch(`/v1/admin/verifications/${targetId}`)
       .auth(clientToken, { type: 'bearer' })
@@ -479,27 +471,7 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       .expect(409);
   });
 
-  it('returns 200 after queue failure but propagates provider DB errors', async () => {
-    providers.setVerificationResult.mockResolvedValue({
-      userId: targetId,
-      fullName: 'Provider',
-      email: 'provider@example.test',
-      phone: '1',
-      city: 'Riyadh',
-      bio: null,
-      verificationStatus: 'rejected',
-      hasIdDocument: true,
-      verificationRejectionReason: 'Incorrect image',
-      updatedAt: '2026-12-01T00:00:00.000Z',
-    });
-    notificationsQueue.add.mockRejectedValue(new Error('Redis unavailable'));
-    const result = await request(app.getHttpServer())
-      .patch(`/v1/admin/verifications/${targetId}`)
-      .auth(adminToken, { type: 'bearer' })
-      .send({ status: 'rejected', reason: 'Incorrect image' })
-      .expect(200);
-    expect(result.body.verificationStatus).toBe('rejected');
-    vi.clearAllMocks();
+  it('propagates provider DB errors on verification review', async () => {
     providers.setVerificationResult.mockRejectedValue(
       new NotFoundException('Provider not found'),
     );
@@ -508,7 +480,6 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       .auth(adminToken, { type: 'bearer' })
       .send({ status: 'rejected', reason: 'Incorrect image' })
       .expect(404);
-    expect(notificationsQueue.add).not.toHaveBeenCalled();
   });
 
   it('delegates single-type moderation pages and validates Admin filters', async () => {

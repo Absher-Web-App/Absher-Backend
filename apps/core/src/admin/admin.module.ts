@@ -1,6 +1,4 @@
-import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { NOTIFICATIONS_QUEUE } from '@absher/contracts';
 import { CategoriesModule } from '../categories/categories.module.js';
 import { OffersModule } from '../offers/offers.module.js';
 import { PostsModule } from '../posts/posts.module.js';
@@ -18,7 +16,6 @@ import { AdminService } from './admin.service.js';
     PostsModule,
     OffersModule,
     ReviewsModule,
-    BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
   ],
   controllers: [AdminController],
   providers: [AdminService],

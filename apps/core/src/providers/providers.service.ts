@@ -275,6 +275,9 @@ export class ProvidersService {
     try {
       await this.notificationsQueue.add(job.type, job, {
         jobId: `notify-${eventId}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 1000 },
+        removeOnFail: false,
       });
     } catch (error) {
       this.logger.error(

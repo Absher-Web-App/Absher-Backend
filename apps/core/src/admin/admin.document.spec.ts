@@ -26,7 +26,6 @@ describe('Private document descriptor lifecycle (mocked filesystem)', () => {
       {} as never,
       {} as never,
       { verificationDir: root, maxFileSizeBytes: 5 * 1024 * 1024 },
-      {} as never,
     );
   });
 

@@ -935,8 +935,31 @@ paths:
           $ref: '#/components/responses/ConflictError'
 
   # ============================================================
-  # ADMIN DASHBOARD (OVERVIEW, USERS, POSTS, MODERATION, VERIFICATIONS)
+  # ADMIN DASHBOARD (CATEGORIES, OVERVIEW, USERS, POSTS, MODERATION, VERIFICATIONS)
   # ============================================================
+  /admin/categories:
+    get:
+      tags: [Admin]
+      summary: List all service categories including inactive ones (`@Roles('admin')`)
+      operationId: listAdminCategories
+      responses:
+        '200':
+          description: List of all service categories (active and inactive)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CategoryResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
   /admin/overview:
     get:
       tags: [Admin]

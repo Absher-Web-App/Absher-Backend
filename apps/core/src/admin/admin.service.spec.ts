@@ -1,7 +1,5 @@
-import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { NOTIFICATIONS_QUEUE } from '@absher/contracts';
 import { CategoriesService } from '../categories/categories.service.js';
 import { uploadConfig } from '../config/upload.config.js';
 import { OffersService } from '../offers/offers.service.js';
@@ -28,7 +26,6 @@ describe('AdminService H1 (mocked owner services)', () => {
   };
   const offers = { countUnreadCancellations: vi.fn() };
   const reviews = { countUnreadAdminNotes: vi.fn() };
-  const notificationsQueue = { add: vi.fn() };
   let service: AdminService;
 
   beforeEach(async () => {
@@ -43,10 +40,6 @@ describe('AdminService H1 (mocked owner services)', () => {
         { provide: OffersService, useValue: offers },
         { provide: ReviewsService, useValue: reviews },
         { provide: uploadConfig.KEY, useValue: { verificationDir: 'unused' } },
-        {
-          provide: getQueueToken(NOTIFICATIONS_QUEUE),
-          useValue: notificationsQueue,
-        },
       ],
     }).compile();
     service = moduleRef.get(AdminService);

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { open, realpath, type FileHandle } from 'node:fs/promises';
 import {
   basename,
@@ -8,7 +7,6 @@ import {
   resolve,
   sep,
 } from 'node:path';
-import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
   ConflictException,
@@ -20,12 +18,9 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import type { Queue } from 'bullmq';
-import {
-  NOTIFICATIONS_QUEUE,
-  type ModerationItemResponse,
-  type ModerationItemType,
-  type NotificationJob,
+import type {
+  ModerationItemResponse,
+  ModerationItemType,
 } from '@absher/contracts';
 import { CategoriesService } from '../categories/categories.service.js';
 import type { CategoryResponseDto } from '../categories/categories.service.js';
@@ -146,8 +141,6 @@ export class AdminService {
     private readonly reviews: ReviewsService,
     @Inject(uploadConfig.KEY)
     private readonly uploadCfg: ConfigType<typeof uploadConfig>,
-    @InjectQueue(NOTIFICATIONS_QUEUE)
-    private readonly notificationsQueue: Queue<NotificationJob>,
   ) {}
 
   async listCategories(): Promise<{ data: CategoryResponseDto[] }> {
@@ -360,38 +353,7 @@ export class AdminService {
       dto.status,
       dto.status === 'rejected' ? reason : undefined,
     );
-    const result = toVerificationItem(updated);
-    const eventId = `verify-${randomUUID()}`;
-    try {
-      await this.notificationsQueue.add(
-        'provider.verification_updated',
-        {
-          eventId,
-          type: 'provider.verification_updated',
-          recipientUserId: userId,
-          recipientEmail: updated.email,
-          recipientName: updated.fullName,
-          verificationStatus: updated.verificationStatus as
-            'verified' | 'rejected',
-          rejectionReason: updated.verificationRejectionReason ?? undefined,
-        } satisfies NotificationJob,
-        {
-          jobId: `notify-${eventId}`,
-          attempts: 3,
-          backoff: { type: 'exponential', delay: 1000 },
-          removeOnFail: false,
-        },
-      );
-    } catch (error) {
-      this.logger.error({
-        event: 'provider.verification_notification_enqueue_failed',
-        eventId,
-        userId,
-        verificationStatus: result.verificationStatus,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-    return result;
+    return toVerificationItem(updated);
   }
 
   async listModerationItems(

@@ -1,10 +1,6 @@
-import { getQueueToken } from '@nestjs/bullmq';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import {
-  NOTIFICATIONS_QUEUE,
-  type ModerationItemResponse,
-} from '@absher/contracts';
+import type { ModerationItemResponse } from '@absher/contracts';
 import { CategoriesService } from '../categories/categories.service.js';
 import { uploadConfig } from '../config/upload.config.js';
 import { OffersService } from '../offers/offers.service.js';
@@ -61,10 +57,6 @@ describe('AdminService H3 (mocked OffersService and ReviewsService)', () => {
         { provide: OffersService, useValue: offers },
         { provide: ReviewsService, useValue: reviews },
         { provide: uploadConfig.KEY, useValue: { verificationDir: 'unused' } },
-        {
-          provide: getQueueToken(NOTIFICATIONS_QUEUE),
-          useValue: { add: vi.fn() },
-        },
       ],
     }).compile();
     service = moduleRef.get(AdminService);
