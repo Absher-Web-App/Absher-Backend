@@ -839,19 +839,98 @@ describe('OffersService', () => {
       expect(mockSettlementsQueue.add).not.toHaveBeenCalled();
     });
 
-    it('requires future newExpiresAt when ASAP post has expired', async () => {
+    it('allows cancelling an expired ASAP post without newExpiresAt (closes as cancelled)', async () => {
+      const expiredAsapPost = makePost({
+        status: 'assigned',
+        assignedProviderId: providerViewer.sub,
+        expiresAt: new Date(Date.now() - 60_000),
+      });
+      const cancelledPost = makePost({ status: 'cancelled' });
+      const acceptedOffer = makeOffer({ status: 'accepted' });
+
+      mockPostsService.findById.mockResolvedValue(expiredAsapPost);
+      mockOffersRepo.findOne.mockResolvedValue(acceptedOffer);
+      mockCancellationsRepo.save.mockResolvedValue(makeCancellation());
+      mockOffersRepo.update.mockResolvedValue({ affected: 1 });
+      mockPostsService.reopen.mockResolvedValue(cancelledPost);
+      mockPostsService.toPostResponseDto.mockReturnValue({
+        id: postId,
+        status: 'cancelled',
+      });
+
+      const result = await service.cancelAndReopenPost(postId, clientViewer, {
+        reason: 'Deadline passed and provider did not show',
+      });
+
+      expect(mockPostsService.reopen).toHaveBeenCalledWith(
+        mockManager,
+        postId,
+        undefined,
+      );
+      expect(mockSettlementsQueue.add).toHaveBeenCalledWith(
+        'refund_full',
+        { offerId, postId, action: 'refund_full' },
+        { jobId: `settle-${offerId}` },
+      );
+      expect(result).toEqual({
+        post: { id: postId, status: 'cancelled' },
+        postStatusAtCancel: 'assigned',
+        settlementQueued: 'refund_full',
+      });
+    });
+
+    it('reopens an expired ASAP post when a future newExpiresAt is provided', async () => {
+      const expiredAsapPost = makePost({
+        status: 'assigned',
+        assignedProviderId: providerViewer.sub,
+        expiresAt: new Date(Date.now() - 60_000),
+      });
+      const futureExpiry = new Date(Date.now() + 3_600_000);
+      const reopenedPost = makePost({
+        status: 'open',
+        expiresAt: futureExpiry,
+      });
+      const acceptedOffer = makeOffer({ status: 'accepted' });
+
+      mockPostsService.findById.mockResolvedValue(expiredAsapPost);
+      mockOffersRepo.findOne.mockResolvedValue(acceptedOffer);
+      mockCancellationsRepo.save.mockResolvedValue(makeCancellation());
+      mockOffersRepo.update.mockResolvedValue({ affected: 1 });
+      mockPostsService.reopen.mockResolvedValue(reopenedPost);
+      mockPostsService.toPostResponseDto.mockReturnValue({
+        id: postId,
+        status: 'open',
+      });
+
+      const result = await service.cancelAndReopenPost(postId, clientViewer, {
+        reason: 'Reopening expired ASAP post with new deadline',
+        newExpiresAt: futureExpiry.toISOString(),
+      });
+
+      expect(mockPostsService.reopen).toHaveBeenCalledWith(
+        mockManager,
+        postId,
+        futureExpiry,
+      );
+      expect(result.post.status).toBe('open');
+    });
+
+    it('rejects newExpiresAt on scheduled posts with 400 BadRequestException', async () => {
       mockPostsService.findById.mockResolvedValue(
         makePost({
           status: 'assigned',
-          expiresAt: new Date(Date.now() - 60_000),
+          timingType: 'scheduled',
+          expiresAt: null,
         }),
       );
 
       await expect(
         service.cancelAndReopenPost(postId, clientViewer, {
-          reason: 'Reopening expired ASAP post',
+          reason: 'Trying newExpiresAt on scheduled post',
+          newExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
         }),
       ).rejects.toThrow(BadRequestException);
+      expect(mockSettlementsQueue.add).not.toHaveBeenCalled();
     });
   });
 

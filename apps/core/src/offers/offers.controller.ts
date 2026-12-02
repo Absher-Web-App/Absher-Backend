@@ -205,6 +205,8 @@ export class OffersController {
     operationId: 'cancelAndReopenPost',
     summary:
       '2-Tier Client Cancel & Re-open (assigned -> 100% refund; on_the_way -> 50/50; in_progress -> 409)',
+    description:
+      'Reopens post (open), or sets status=cancelled when an expired ASAP post is cancelled without newExpiresAt.',
   })
   @ApiOkResponse({ type: CancelReopenResponseDto })
   @ApiResponse({ status: 400, type: ErrorResponseDto })

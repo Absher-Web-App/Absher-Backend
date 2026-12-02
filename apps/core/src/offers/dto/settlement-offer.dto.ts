@@ -25,7 +25,7 @@ export class CancelReopenDto {
     format: 'date-time',
     nullable: true,
     description:
-      'Optional new future expiry if an ASAP post original expiresAt has already passed',
+      'Optional new future expiry for an expired ASAP post (reopens as open if provided; closes as cancelled if omitted)',
   })
   @IsOptional()
   @IsISO8601()

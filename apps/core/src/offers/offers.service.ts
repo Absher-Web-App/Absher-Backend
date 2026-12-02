@@ -480,14 +480,9 @@ export class OffersService {
           );
         }
 
-        if (
-          post.timingType === 'asap' &&
-          post.expiresAt !== null &&
-          post.expiresAt.getTime() <= Date.now() &&
-          !newExpiresAtDate
-        ) {
+        if (newExpiresAtDate && post.timingType !== 'asap') {
           throw new BadRequestException(
-            'newExpiresAt is required when reopening an expired ASAP post',
+            'newExpiresAt is only valid for ASAP posts',
           );
         }
 
