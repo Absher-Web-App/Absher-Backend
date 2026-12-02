@@ -29,7 +29,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 
 - **Fail-Closed Auth & HttpOnly Refresh Cookie:** Send `Authorization: Bearer <accessToken>` on every route unless marked `Public` below. Access tokens live `15m` and stay in FE memory only. Rotating opaque refresh tokens are set and read strictly via the **`absher_refresh_token`** `HttpOnly; SameSite=Lax; Path=/v1/auth` cookie (`Secure` in production, `Max-Age=604800`) — FE must send `withCredentials: true` / `credentials: 'include'` on `/v1/auth/*` calls and never handles the refresh token in JS.
 - **JSON Naming:** All JSON payloads use **`camelCase`** (`maxPrice`, `timingType`, `offersCount`); PostgreSQL columns use `snake_case`.
-- **Strict Validation:** Unknown body fields are rejected with `400` (`ValidationPipe` `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`). Never pass `role`, `clientId`, or `providerId` in request bodies — roles are hardcoded per signup route and actors are read strictly from JWT `sub`. Text fields and text filters that contain a NUL character (`\u0000`) are rejected with `400`; password contents are not affected.
+- **Strict Validation:** Unknown body fields are rejected with `400` (`ValidationPipe` `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`). Never pass `role`, `clientId`, or `providerId` in request bodies — roles are hardcoded per signup route and actors are read strictly from JWT `sub`.
 - **Headers & Responses:** `201 Created` resource endpoints (`POST /v1/categories`, `/v1/posts`, `/v1/posts/:id/offers`) return a `Location` header; `X-Correlation-Id` is propagated across internal service calls; async side effects return honest fields (`settlementQueued`, `paymentReleaseQueued`).
 - **Unified Error Envelope (`400`, `401`, `403`, `404`, `409`, `429`, `500`, `502`, `504`):**
   ```json
@@ -100,7 +100,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 | Method | Path | `operationId` | BE Owner | Auth | Status | Purpose |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | `POST` | `/v1/posts` | `createPost` | **`BE-2`** | `client` | `201` | Create post (`categoryId`, `description` only — no custom title or extra notes, `city`, `area`, optional `exactAddress` & `latitude`/`longitude`, `maxPrice`, `timingType`, `expiresAt` or `scheduledAt`). |
-| `GET` | `/v1/posts` | `listOpenPosts` | **`BE-2`** | `provider` | `200` | Open Posts Feed (`?categoryId&city&timingType&minPrice&maxPrice&sort&limit&cursor`). Automatically excludes expired ASAP posts; omits counterparty phone/address/pin; includes `offersCount`. Blank or whitespace-only `minPrice` and `maxPrice` values are treated as not provided. |
+| `GET` | `/v1/posts` | `listOpenPosts` | **`BE-2`** | `provider` | `200` | Open Posts Feed (`?categoryId&city&timingType&minPrice&maxPrice&sort&limit&cursor`). Automatically excludes expired ASAP posts; omits counterparty phone/address/pin; includes `offersCount`. |
 | `GET` | `/v1/posts/mine` | `listMyPosts` | **`BE-2`** | `client` | `200` | Client's own posts (`?status&limit&cursor`). Includes `offersCount` (for *"Waiting"* vs *"Offers Received"*) and `isExpired`. |
 | `GET` | `/v1/posts/:id` | `getPostById` | **`BE-2`** | `JWT` | `200` | Post details (open post readable by owner or any provider; non-open readable ONLY by owner, assigned provider, or admin — anti-oracle `404` otherwise; unlocks counterparty phone, `exactAddress`, and map pin ONLY while `assigned`/`on_the_way`/`in_progress`). |
 | `POST` | `/v1/posts/:id/cancel` | `cancelOpenPost` | **`BE-3`** | `client` | `200` | Permanently cancel an `open` post (`open -> cancelled`, rejects pending offers). |
@@ -118,7 +118,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 | `GET` | `/v1/offers/mine` | `listMyOffers` | **`BE-3`** | `provider` | `200` | Provider's offers & active jobs (`?status&page&limit`). Unlocks client phone, `exactAddress`, and map pin ONLY on active accepted jobs. |
 | `POST` | `/v1/posts/:id/offers/:offerId/decline` | `declineOffer` | **`BE-3`** | `client` | `200` | Decline one pending offer (`pending -> rejected`) while keeping the post `open`. |
 | `POST` | `/v1/posts/:id/offers/:offerId/accept` | `acceptOffer` | **`BE-3`** | `client` | `200` | Accept one offer: re-checks provider not suspended → sync `POST /internal/payments/hold` (`Idempotency-Key: hold-{offerId}`) → local tx assigns post & rejects other offers (compensating `refund_full` on failure) → unlocks two-way phone/pin → queues `offer.accepted` notification. |
-| `POST` | `/v1/posts/:id/cancel-and-reopen` | `cancelAndReopenPost` | **`BE-3`** | `client` | `200` | Mandatory `reason` (+ optional `newExpiresAt` for expired ASAP). `assigned` → queues `refund_full` (100%); `on_the_way` → queues `split_50_50` (50/50); `in_progress` → `409 Conflict`. Re-opens post, logs `POST_CANCELLATIONS`, re-hides phones/pin. |
+| `POST` | `/v1/posts/:id/cancel-and-reopen` | `cancelAndReopenPost` | **`BE-3`** | `client` | `200` | Mandatory `reason` (+ optional `newExpiresAt` for expired ASAP). `assigned` → queues `refund_full` (100%); `on_the_way` → queues `split_50_50` (50/50); `in_progress` → `409 Conflict`. Re-opens post (`open`) — or sets `cancelled` if expired ASAP without `newExpiresAt` — logs `POST_CANCELLATIONS`, re-hides phones/pin. |
 
 ---
 
@@ -137,12 +137,12 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 | `GET` | `/v1/admin/overview` | `getAdminOverview` | **`BE-1`** | `admin` | `200` | Live KPI counts (`totalUsers`, `clientsCount`, `providersCount`, `suspendedProvidersCount`, `openPostsCount`, `activePostsCount`, `completedPostsCount`, `cancelledPostsCount`, `unreadModerationCount`, `pendingVerificationsCount`). |
 | `GET` | `/v1/admin/users` | `listAdminUsers` | **`BE-1`** | `admin` | `200` | Paginated Clients & Providers list (`?role=all\|client\|provider&isSuspended&search&page&limit`) with rating, jobs count & `verificationStatus`. |
 | `GET` | `/v1/admin/posts` | `listAdminPosts` | **`BE-1`** | `admin` | `200` | Paginated list of all platform service posts (`?status&city&categoryId&page&limit`); click any row to open `GET /v1/posts/:id`. |
-| `GET` | `/v1/admin/moderation` | `listModerationItems` | **`BE-1`** | `admin` | `200` | Paginated inbox of `ADMIN_NOTES` & `POST_CANCELLATIONS` (`?type=all\|admin_note\|cancellation&adminStatus&page&limit`). |
+| `GET` | `/v1/admin/moderation` | `listModerationItems` | **`BE-1`** | `admin` | `200` | Paginated inbox of `ADMIN_NOTES` & `POST_CANCELLATIONS` (`?type=all\|admin_note\|cancellation&adminStatus&page&limit`; when `type=all`, `page * limit <= 1000`, otherwise `400`). |
 | `PATCH` | `/v1/admin/moderation/:type/:id` | `updateModerationStatus` | **`BE-1`** | `admin` | `200` | Update `adminStatus` (`reviewed` \| `action_taken`) and optional `adminActionLog`. |
 | `PATCH` | `/v1/admin/users/:id/suspend` | `setUserSuspension` | **`BE-1`** | `admin` | `200` | Toggle `isSuspended` (`403` on self-suspend). Revokes refresh token; blocks new bids/acceptances while allowing already-active jobs to settle cleanly. |
 | `GET` | `/v1/admin/verifications` | `listProviderVerifications` | **`BE-1`** | `admin` | `200` | Paginated queue of provider ID verification requests (`?status=pending\|verified\|rejected\|unverified\|all&page&limit`). |
 | `GET` | `/v1/admin/verifications/:id/document` | `getProviderVerificationDocument` | **`BE-1`** | `admin` | `200` | Stream provider's private uploaded ID photo (`image/jpeg\|png\|webp`, `Cache-Control: private, no-store`; `{id}` = provider `userId`). FE fetches as authenticated Blob. |
-| `PATCH` | `/v1/admin/verifications/:id` | `reviewProviderVerification` | **`BE-1`** | `admin` | `200` | Manually approve (`verified`) or reject (`rejected` with required `reason`). Requires uploaded ID (`409` otherwise); queues `provider.verification_updated` notification. Repeating the same decision for the same document (including the same `reason` when rejecting) returns `200` and does not send another notification. A different decision on an already reviewed document returns `409`. |
+| `PATCH` | `/v1/admin/verifications/:id` | `reviewProviderVerification` | **`BE-1`** | `admin` | `200` | Manually approve (`verified`) or reject (`rejected` with required `reason`). Requires uploaded ID (`409` otherwise); queues `provider.verification_updated` notification. |
 
 ---
 
@@ -150,8 +150,8 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 
 | Method | Path | `operationId` | BE Owner | Auth | Status | Purpose |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
-| `GET` | `/v1/payments/mine` | `listMyPayments` | **`BE-3`** | `client` | `200` | Client's payment hold, refund, and release history (`?page&limit`). `page` must be at most `2147483647`. |
-| `GET` | `/v1/payments/earnings` | `getMyEarnings` | **`BE-3`** | `provider` | `200` | Provider's `totalEarned`, `heldPending`, and paginated payout list (`?page&limit`). `page` must be at most `2147483647`. |
+| `GET` | `/v1/payments/mine` | `listMyPayments` | **`BE-3`** | `client` | `200` | Client's payment hold, refund, and release history (`?page&limit`). |
+| `GET` | `/v1/payments/earnings` | `getMyEarnings` | **`BE-3`** | `provider` | `200` | Provider's `totalEarned`, `heldPending`, and paginated payout list (`?page&limit`). |
 | `POST` | `http://payments:3002/internal/payments/hold` | `createInternalPaymentHold` | **`BE-3`** | `Internal API Key` | `201` / `200` | **Blocked by Nginx** (excluded from `/v1` prefix in `apps/payments`). Called synchronously by `apps/core` (`2000ms` timeout, `X-Correlation-Id`, `Idempotency-Key: hold-{offerId}`) to lock `totalAmount` in `payments_db` (`504` on timeout). |
 
 ---

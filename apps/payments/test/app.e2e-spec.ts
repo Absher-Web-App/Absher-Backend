@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,6 +11,17 @@ import { configureApp, type JwtPayload, REDIS } from '@absher/common';
 import { PaymentsModule } from '../src/payments.module.js';
 import { PaymentsService } from '../src/payments.service.js';
 
+if (!process.env.PAYMENTS_DATABASE_URL && existsSync('.env')) {
+  process.loadEnvFile('.env');
+}
+
+if (process.env.PAYMENTS_DATABASE_URL) {
+  process.env.PAYMENTS_DATABASE_URL = process.env.PAYMENTS_DATABASE_URL.replace(
+    /\/[^/?]+(\?.*)?$/,
+    '/payments_test$1',
+  );
+}
+
 describe('Payments Service (e2e)', () => {
   let app: INestApplication<Server>;
   let dataSource: DataSource;
@@ -19,7 +31,6 @@ describe('Payments Service (e2e)', () => {
   let jwtService: JwtService;
 
   const clearThrottleKeys = async (): Promise<void> => {
-    if (!redis) return;
     let cursor = '0';
     do {
       const [nextCursor, keys] = await redis.scan(
@@ -53,9 +64,9 @@ describe('Payments Service (e2e)', () => {
 
   beforeAll(async () => {
     const dbUrl = process.env.PAYMENTS_DATABASE_URL ?? '';
-    if (!new URL(dbUrl).pathname.endsWith('_test')) {
+    if (!dbUrl.includes('payments_test')) {
       throw new Error(
-        'Refusing to run payments E2E against a non-test database',
+        `Refusing to run E2E tests against non-test DB: ${dbUrl}`,
       );
     }
 
@@ -81,7 +92,7 @@ describe('Payments Service (e2e)', () => {
 
   afterAll(async () => {
     await clearThrottleKeys();
-    await app?.close();
+    await app.close();
   });
 
   it('GET /v1/health/live returns 200 ok without auth', async () => {
@@ -172,41 +183,6 @@ describe('Payments Service (e2e)', () => {
       'SELECT COUNT(*)::text AS count FROM payments',
     );
     expect(rows[0]?.count).toBe('1');
-  });
-
-  it('treats UUIDs as case-insensitive for hold replay and settlement', async () => {
-    const lower = {
-      postId: 'abcdefab-cdef-4abc-8def-abcdefabcde1',
-      offerId: 'abcdefab-cdef-4abc-8def-abcdefabcde2',
-      clientId: 'abcdefab-cdef-4abc-8def-abcdefabcde3',
-      providerId: 'abcdefab-cdef-4abc-8def-abcdefabcde4',
-    };
-    const upper = {
-      postId: lower.postId.toUpperCase(),
-      offerId: lower.offerId.toUpperCase(),
-      clientId: lower.clientId.toUpperCase(),
-      providerId: lower.providerId.toUpperCase(),
-    };
-    const hold = (ids: typeof lower) =>
-      request(app.getHttpServer())
-        .post('/internal/payments/hold')
-        .set('x-internal-api-key', internalApiKey)
-        .set('Idempotency-Key', 'hold-mixed-case')
-        .send({ ...ids, totalAmount: 50 });
-
-    const first = await hold(upper).expect(201);
-    expect(first.body).toMatchObject(lower);
-    for (const ids of [upper, lower]) {
-      const replay = await hold(ids).expect(200);
-      expect(replay.body.id).toBe(first.body.id);
-    }
-
-    const settled = await paymentsService.settlePayment({
-      offerId: upper.offerId,
-      postId: upper.postId,
-      action: 'release',
-    });
-    expect(settled.status).toBe('released');
   });
 
   it('POST /internal/payments/hold validates fields, forbids extra keys, and rejects oversized or scientific-notation totalAmount with 400', async () => {
@@ -346,28 +322,6 @@ describe('Payments Service (e2e)', () => {
       .get('/v1/payments/mine?limit=51')
       .set('Authorization', `Bearer ${clientToken}`)
       .expect(400);
-  });
-
-  it.each([
-    ['/v1/payments/mine', 'client'],
-    ['/v1/payments/earnings', 'provider'],
-  ] as const)('%s limits page to 2147483647', async (path, role) => {
-    const token = signToken({
-      sub: role === 'client' ? clientId : providerId,
-      email: `${role}@absher.sa`,
-      role,
-    });
-    const list = (page: string) =>
-      request(app.getHttpServer())
-        .get(path)
-        .query({ page, limit: 50 })
-        .set('Authorization', `Bearer ${token}`);
-
-    await list('2147483647').expect(200);
-    for (const page of ['2147483648', '1000000000000000000']) {
-      const invalid = await list(page).expect(400);
-      expect(invalid.body.error.code).toBe('VALIDATION_FAILED');
-    }
   });
 
   it('GET /v1/payments/mine returns only caller payments ordered newest-first with pagination', async () => {

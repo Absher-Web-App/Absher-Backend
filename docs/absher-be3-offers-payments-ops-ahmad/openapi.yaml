@@ -10,7 +10,6 @@ info:
     - **Base prefix:** `/v1`
     - **JSON naming:** `camelCase` in all request/response payloads (PostgreSQL columns remain `snake_case`).
     - **Fail-closed auth & HttpOnly refresh cookie:** Every endpoint requires `BearerAuth` (short-lived `15m` JWT access token held in FE memory) unless explicitly marked public (`security: []`). Rotating opaque refresh tokens are delivered and rotated strictly via the **`absher_refresh_token`** `HttpOnly; SameSite=Lax; Path=/v1/auth` cookie (`Secure` in production) — never returned in JSON bodies.
-    - **NUL characters:** Text fields and text filters that contain a NUL character (`\u0000`) are rejected with `400`; password contents are not affected.
     - **Error envelope:** All `4xx`/`5xx` responses use the canonical `ErrorEnvelope` schema (`{ error: { code, message, details } }`).
     - **Phone & Map-Pin Privacy:** Owners always see their own data; counterparty `phone`, `exactAddress`, `latitude`, and `longitude` are returned **only** while `post.status` is `assigned`, `on_the_way`, or `in_progress`.
 
@@ -512,13 +511,11 @@ paths:
             $ref: '#/components/schemas/TimingType'
         - name: minPrice
           in: query
-          description: A blank or whitespace-only value is treated as not provided.
           schema:
             type: number
             minimum: 0
         - name: maxPrice
           in: query
-          description: A blank or whitespace-only value is treated as not provided.
           schema:
             type: number
             minimum: 0
@@ -871,6 +868,11 @@ paths:
     post:
       tags: [Offers]
       summary: 2-Tier Client Cancel & Re-open (`assigned` -> 100% refund; `on_the_way` -> 50/50 split; `in_progress` -> 409)
+      description: >
+        Logs `POST_CANCELLATIONS`, marks the accepted offer `cancelled`, enqueues payment
+        settlement (`refund_full` or `split_50_50`), and re-hides phones/pin. Reopens the
+        post (`status: open`) unless it is an already-expired ASAP post cancelled without
+        `newExpiresAt`, in which case the post transitions to `status: cancelled`.
       operationId: cancelAndReopenPost
       parameters:
         - $ref: '#/components/parameters/ResourceId'
@@ -882,7 +884,7 @@ paths:
               $ref: '#/components/schemas/CancelReopenRequest'
       responses:
         '200':
-          description: Auto-accepted cancellation logged for Admin, settlement job queued, post re-opened, phones re-hidden
+          description: Auto-accepted cancellation logged for Admin, settlement job queued, phones re-hidden, and post re-opened (`open`) — or marked `cancelled` if an expired ASAP post was cancelled without `newExpiresAt`
           content:
             application/json:
               schema:
@@ -1053,10 +1055,16 @@ paths:
     get:
       tags: [Admin]
       summary: List private client notes and post-assignment cancellation logs (`@Roles('admin')`)
+      description: >
+        Returns a unified, newest-first (`createdAt DESC, id DESC`) paginated inbox of
+        `ADMIN_NOTES` and `POST_CANCELLATIONS`. When `type=all`, `page * limit` must not
+        exceed `1000` (`400 VALIDATION_FAILED` otherwise); pass `type=admin_note` or
+        `type=cancellation` (or filter by `adminStatus`) to paginate deeper into a single source.
       operationId: listModerationItems
       parameters:
         - name: type
           in: query
+          description: Filter source (`all` combines both tables with `page * limit <= 1000`; single types have no 1000-item window cap)
           schema:
             type: string
             enum: [all, admin_note, cancellation]
@@ -1067,12 +1075,14 @@ paths:
             $ref: '#/components/schemas/AdminStatus'
         - name: page
           in: query
+          description: 1-based page number (`page * limit <= 1000` when `type=all`)
           schema:
             type: integer
             minimum: 1
             default: 1
         - name: limit
           in: query
+          description: Page size (`1..50`; `page * limit <= 1000` when `type=all`)
           schema:
             type: integer
             minimum: 1
@@ -1237,7 +1247,7 @@ paths:
     patch:
       tags: [Admin]
       summary: Manually approve (`verified`) or reject (`rejected`) a Provider's ID (`@Roles('admin')`)
-      description: Requires an uploaded ID document when approving (`409` otherwise) and a non-empty `reason` when rejecting (`400` otherwise). Repeating the same decision for the same document (including the same `reason` when rejecting) returns `200` and does not send another notification. A different decision on an already reviewed document returns `409`. Enqueues `provider.verification_updated` email notification. `{id}` is the provider's `userId`.
+      description: Requires an uploaded ID document when approving (`409` otherwise) and a non-empty `reason` when rejecting (`400` otherwise). Enqueues `provider.verification_updated` email notification. `{id}` is the provider's `userId`.
       operationId: reviewProviderVerification
       parameters:
         - $ref: '#/components/parameters/ResourceId'
@@ -1279,7 +1289,6 @@ paths:
           schema:
             type: integer
             minimum: 1
-            maximum: 2147483647
             default: 1
         - name: limit
           in: query
@@ -1313,7 +1322,6 @@ paths:
           schema:
             type: integer
             minimum: 1
-            maximum: 2147483647
             default: 1
         - name: limit
           in: query
@@ -2213,7 +2221,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: Optional new future expiry if an ASAP post's original expiresAt has already passed
+          description: Optional new future expiry for an expired ASAP post (if provided, post reopens as `open`; if omitted on an expired ASAP post, post closes as `cancelled`)
 
     CancelReopenResponse:
       type: object

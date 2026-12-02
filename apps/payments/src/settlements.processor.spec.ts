@@ -167,37 +167,6 @@ describe('PaymentsService.settlePayment & SettlementsProcessor', () => {
     expect(mockRepo.save).not.toHaveBeenCalled();
   });
 
-  it('treats a missing postId as an unrecoverable mismatch', async () => {
-    mockRepo.findOne.mockResolvedValue({
-      postId: '22222222-2222-4222-8222-222222222222',
-      status: 'held',
-    });
-
-    await expect(
-      service.settlePayment({
-        offerId: '44444444-4444-4444-8444-444444444444',
-        action: 'release',
-      } as SettlePaymentJob),
-    ).rejects.toThrow(UnrecoverableError);
-  });
-
-  it('settles when the job uses uppercase UUIDs', async () => {
-    const postId = 'abcdefab-cdef-4abc-8def-abcdefabcdef';
-    mockRepo.findOne.mockResolvedValue({
-      postId,
-      status: 'held',
-      totalAmount: '65.00',
-    });
-
-    const settled = await service.settlePayment({
-      offerId: 'FEDCBAFE-DCBA-4FED-8CBA-FEDCBAFEDCBA',
-      postId: postId.toUpperCase(),
-      action: 'release',
-    });
-
-    expect(settled.status).toBe('released');
-  });
-
   it('skips idempotently when payment is already settled', async () => {
     const alreadySettled = {
       id: '55555555-5555-4555-8555-555555555555',
