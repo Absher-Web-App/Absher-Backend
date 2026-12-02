@@ -10,13 +10,18 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBadRequestResponse,
+  ApiUnauthorizedResponse,
+  ApiForbiddenResponse,
+  ApiConflictResponse,
+  ApiNotFoundResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { Public, Roles } from '@absher/common';
+import { ErrorResponseDto, Public, Roles } from '@absher/common';
 import { CategoriesService } from './categories.service.js';
 import {
   CategoriesListResponse,
@@ -43,6 +48,10 @@ export class CategoriesController {
   @Post()
   @ApiOperation({ operationId: 'createCategory' })
   @ApiCreatedResponse({ type: CategoryResponse })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto })
+  @ApiForbiddenResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
   async create(
     @Body() dto: CreateCategoryDto,
     @Res({ passthrough: true }) res: Response,
@@ -57,6 +66,11 @@ export class CategoriesController {
   @Patch(':id')
   @ApiOperation({ operationId: 'updateCategory' })
   @ApiOkResponse({ type: CategoryResponse })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto })
+  @ApiForbiddenResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCategoryDto,

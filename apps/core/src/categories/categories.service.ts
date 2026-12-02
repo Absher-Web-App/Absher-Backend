@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Redis } from 'ioredis';
@@ -8,6 +9,17 @@ import type { UpdateCategoryDto } from './dto/update-category.dto.js';
 import { ServiceCategory } from './entities/service-category.entity.js';
 
 const ACTIVE_CACHE_KEY = 'categories:active';
+const REVISION_KEY = 'categories:active:revision';
+const POPULATE_IF_CURRENT = `
+if redis.call('GET', KEYS[2]) == ARGV[1] then
+  redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+  return 1
+end
+return 0`;
+const INVALIDATE_WITH_REVISION = `
+redis.call('SET', KEYS[2], ARGV[1])
+redis.call('DEL', KEYS[1])
+return 1`;
 
 export function toCategoryResponse(
   category: ServiceCategory,
@@ -36,11 +48,13 @@ export class CategoriesService {
   ) {}
 
   async listActive(): Promise<CategoryResponseDto[]> {
+    let revision: string | null = null;
     try {
       const cached = await this.redis.get(ACTIVE_CACHE_KEY);
       if (cached !== null) {
         return JSON.parse(cached) as CategoryResponseDto[];
       }
+      revision = await this.readOrInitializeRevision();
     } catch (error) {
       this.logger.warn(`Categories cache read failed: ${String(error)}`);
     }
@@ -52,19 +66,24 @@ export class CategoriesService {
       })
     ).map(toCategoryResponse);
 
-    try {
-      void this.redis
-        .set(
-          ACTIVE_CACHE_KEY,
-          JSON.stringify(data),
-          'EX',
-          300 + Math.floor(Math.random() * 60),
-        )
-        .catch((error: unknown) =>
-          this.logger.warn(`Categories cache write failed: ${String(error)}`),
-        );
-    } catch (error) {
-      this.logger.warn(`Categories cache write failed: ${String(error)}`);
+    if (revision !== null) {
+      try {
+        void this.redis
+          .eval(
+            POPULATE_IF_CURRENT,
+            2,
+            ACTIVE_CACHE_KEY,
+            REVISION_KEY,
+            revision,
+            JSON.stringify(data),
+            String(300 + Math.floor(Math.random() * 60)),
+          )
+          .catch((error: unknown) =>
+            this.logger.warn(`Categories cache write failed: ${String(error)}`),
+          );
+      } catch (error) {
+        this.logger.warn(`Categories cache write failed: ${String(error)}`);
+      }
     }
 
     return data;
@@ -101,12 +120,28 @@ export class CategoriesService {
 
   private async invalidateCache(): Promise<void> {
     try {
-      await this.redis.del(ACTIVE_CACHE_KEY);
+      await this.redis.eval(
+        INVALIDATE_WITH_REVISION,
+        2,
+        ACTIVE_CACHE_KEY,
+        REVISION_KEY,
+        randomUUID(),
+      );
     } catch (error) {
       this.logger.warn(
         `Categories cache invalidation failed: ${String(error)}`,
       );
     }
+  }
+
+  private async readOrInitializeRevision(): Promise<string> {
+    let revision = await this.redis.get(REVISION_KEY);
+    if (revision === null) {
+      await this.redis.set(REVISION_KEY, randomUUID(), 'NX');
+      revision = await this.redis.get(REVISION_KEY);
+    }
+    if (revision === null) throw new Error('Categories revision unavailable');
+    return revision;
   }
 
   async findActiveById(categoryId: string): Promise<ServiceCategory | null> {

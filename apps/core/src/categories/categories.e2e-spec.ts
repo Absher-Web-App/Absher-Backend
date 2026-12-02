@@ -129,6 +129,18 @@ describe('Categories HTTP (e2e)', () => {
       .send(payload)
       .expect(201);
     createdIds.push(first.body.id as string);
+    for (const field of ['nameAr', 'nameEn', 'iconName', 'isActive', 'slug']) {
+      await request(app.getHttpServer())
+        .patch(`/v1/categories/${first.body.id}`)
+        .auth(adminToken, { type: 'bearer' })
+        .send({ [field]: null })
+        .expect(400);
+    }
+    await request(app.getHttpServer())
+      .patch(`/v1/categories/${first.body.id}`)
+      .auth(adminToken, { type: 'bearer' })
+      .send({})
+      .expect(200);
     await request(app.getHttpServer())
       .post('/v1/categories')
       .auth(adminToken, { type: 'bearer' })
