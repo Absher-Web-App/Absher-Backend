@@ -1,0 +1,36 @@
+services:
+  web:
+    build:
+      context: ./docker/frontend
+      target: web
+      additional_contexts:
+        frontend: ${FRONTEND_DIR:-../Absher}
+    restart: unless-stopped
+    depends_on:
+      nginx:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${WEB_PORT:-5173}:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1/v1/health/live || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  dashboard:
+    build:
+      context: ./docker/frontend
+      target: dashboard
+      additional_contexts:
+        frontend: ${FRONTEND_DIR:-../Absher}
+    restart: unless-stopped
+    depends_on:
+      nginx:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${DASHBOARD_PORT:-3000}:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1/v1/health/live || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 5

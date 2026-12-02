@@ -27,6 +27,37 @@
 
 ## Project setup
 
+### Run the full stack with Docker
+
+Start Docker Desktop and keep the `Absher` frontend checkout next to this backend checkout. Set `FRONTEND_DIR` in your local `.env` if the frontend is in another location.
+
+Copy `.env.example` to `.env` for a new checkout and replace `JWT_SECRET` and `INTERNAL_API_KEY` with different random values of at least 32 characters. From this folder, run:
+
+```powershell
+docker compose -f docker-compose.yml -f compose.fullstack.yml up -d --build --wait
+```
+
+On a new local database, load the demo accounts and service categories once:
+
+```powershell
+docker compose exec core node dist-cli/core/apps/core/src/database/seed.js
+```
+
+| App | Local URL |
+| --- | --- |
+| Client and Provider | http://localhost:5173 |
+| Admin dashboard | http://localhost:3000 |
+| API documentation | http://localhost:8080/docs |
+| Mailpit inbox | http://localhost:8025 |
+
+If a host port is occupied, set `WEB_PORT`, `DASHBOARD_PORT`, or `GATEWAY_PORT` in `.env` to an available port. Both frontend containers reach the gateway on Docker's internal network.
+
+The demo password is `AbsherDemo123!`. Sign in as `client@absher.sa`, `provider.verified@absher.sa`, `provider.pending@absher.sa`, or `admin@absher.sa`.
+
+For the backend alone, run `docker compose up -d --build --wait`. To stop the full stack and keep its Docker volumes, run `docker compose -f docker-compose.yml -f compose.fullstack.yml down`.
+
+### Install the backend dependencies on the host
+
 ```bash
 $ npm install
 ```
