@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -36,6 +38,11 @@ import {
   PaginatedMyOffersResponseDto,
   PaginatedOffersResponseDto,
 } from './dto/offer-response.dto.js';
+import {
+  AcceptOfferResponseDto,
+  CancelReopenDto,
+  CancelReopenResponseDto,
+} from './dto/settlement-offer.dto.js';
 import { OffersService } from './offers.service.js';
 
 // Uses root @Controller() so BE-3 mounts explicit subpaths without modifying posts.controller.ts:
@@ -158,5 +165,58 @@ export class OffersController {
     @CurrentUser() user: JwtPayload,
   ): Promise<OfferResponseDto> {
     return this.offersService.declineOffer(postId, offerId, user);
+  }
+
+  @ApiTags('Offers')
+  @Roles('client')
+  @Post('posts/:id/offers/:offerId/accept')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'acceptOffer',
+    summary: 'Accept one offer, place escrow hold, and assign post',
+  })
+  @ApiOkResponse({ type: AcceptOfferResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto })
+  @ApiResponse({ status: 401, type: ErrorResponseDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({ status: 409, type: ErrorResponseDto })
+  @ApiResponse({ status: 502, type: ErrorResponseDto })
+  @ApiResponse({ status: 504, type: ErrorResponseDto })
+  acceptOffer(
+    @Param('id', ParseUUIDPipe) postId: string,
+    @Param('offerId', ParseUUIDPipe) offerId: string,
+    @CurrentUser() user: JwtPayload,
+    @Headers('x-correlation-id') correlationId?: string,
+  ): Promise<AcceptOfferResponseDto> {
+    return this.offersService.acceptOffer(
+      postId,
+      offerId,
+      user,
+      correlationId?.trim() || randomUUID(),
+    );
+  }
+
+  @ApiTags('Offers')
+  @Roles('client')
+  @Post('posts/:id/cancel-and-reopen')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'cancelAndReopenPost',
+    summary:
+      '2-Tier Client Cancel & Re-open (assigned -> 100% refund; on_the_way -> 50/50; in_progress -> 409)',
+  })
+  @ApiOkResponse({ type: CancelReopenResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto })
+  @ApiResponse({ status: 401, type: ErrorResponseDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({ status: 409, type: ErrorResponseDto })
+  cancelAndReopenPost(
+    @Param('id', ParseUUIDPipe) postId: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CancelReopenDto,
+  ): Promise<CancelReopenResponseDto> {
+    return this.offersService.cancelAndReopenPost(postId, user, dto);
   }
 }

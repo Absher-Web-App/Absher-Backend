@@ -4,7 +4,7 @@ import type { JwtPayload } from '@absher/common';
 import { OffersController } from './offers.controller.js';
 import { OffersService } from './offers.service.js';
 
-describe('OffersController (Step A)', () => {
+describe('OffersController', () => {
   let controller: OffersController;
 
   const mockOffersService = {
@@ -13,6 +13,8 @@ describe('OffersController (Step A)', () => {
     listPostOffers: vi.fn(),
     listMyOffers: vi.fn(),
     declineOffer: vi.fn(),
+    acceptOffer: vi.fn(),
+    cancelAndReopenPost: vi.fn(),
   };
 
   const clientViewer: JwtPayload = {
@@ -64,13 +66,19 @@ describe('OffersController (Step A)', () => {
     expect(result).toEqual(expected);
   });
 
-  it('delegates cancelOpenPost, listPostOffers, listMyOffers, and declineOffer', async () => {
+  it('delegates cancelOpenPost, listPostOffers, listMyOffers, declineOffer, acceptOffer, and cancelAndReopenPost', async () => {
     mockOffersService.cancelOpenPost.mockResolvedValue({ id: postId });
     mockOffersService.listPostOffers.mockResolvedValue({ data: [], total: 0 });
     mockOffersService.listMyOffers.mockResolvedValue({ data: [], total: 0 });
     mockOffersService.declineOffer.mockResolvedValue({
       id: offerId,
       status: 'rejected',
+    });
+    mockOffersService.acceptOffer.mockResolvedValue({
+      acceptedOfferId: offerId,
+    });
+    mockOffersService.cancelAndReopenPost.mockResolvedValue({
+      settlementQueued: 'refund_full',
     });
 
     await controller.cancelOpenPost(postId, clientViewer);
@@ -81,6 +89,10 @@ describe('OffersController (Step A)', () => {
     });
     await controller.listMyOffers(providerViewer, { page: 1, limit: 20 });
     await controller.declineOffer(postId, offerId, clientViewer);
+    await controller.acceptOffer(postId, offerId, clientViewer, 'corr-abc');
+    await controller.cancelAndReopenPost(postId, clientViewer, {
+      reason: 'Changed plans before departure',
+    });
 
     expect(mockOffersService.cancelOpenPost).toHaveBeenCalledWith(
       postId,
@@ -99,6 +111,17 @@ describe('OffersController (Step A)', () => {
       postId,
       offerId,
       clientViewer,
+    );
+    expect(mockOffersService.acceptOffer).toHaveBeenCalledWith(
+      postId,
+      offerId,
+      clientViewer,
+      'corr-abc',
+    );
+    expect(mockOffersService.cancelAndReopenPost).toHaveBeenCalledWith(
+      postId,
+      clientViewer,
+      { reason: 'Changed plans before departure' },
     );
   });
 });
