@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   NOTIFICATIONS_QUEUE,
@@ -10,11 +11,13 @@ import { ProvidersModule } from '../providers/providers.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { Offer } from './entities/offer.entity.js';
 import { PostCancellation } from './entities/post-cancellation.entity.js';
+import { offersPaymentsConfig } from './offers-payments.config.js';
 import { OffersController } from './offers.controller.js';
 import { OffersService } from './offers.service.js';
 
 @Module({
   imports: [
+    ConfigModule.forFeature(offersPaymentsConfig),
     TypeOrmModule.forFeature([Offer, PostCancellation]),
     PostsModule,
     UsersModule,
