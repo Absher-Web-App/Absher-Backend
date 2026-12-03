@@ -38,4 +38,25 @@ describe('nginx/nginx.conf gateway policy', () => {
     expect(fallbackIdx).toBeGreaterThan(coreDocsIdx);
     expect(conf.slice(fallbackIdx)).toMatch(/return\s+404;/);
   });
+
+  it('proxies /socket.io/ to core_upstream with WebSocket upgrades and stripped identity headers', () => {
+    const socketIdx = conf.indexOf('location ^~ /socket.io/');
+    const coreApiIdx = conf.indexOf('location /v1/');
+    expect(socketIdx).toBeGreaterThan(-1);
+    expect(socketIdx).toBeLessThan(coreApiIdx);
+
+    const socketBlock = conf.slice(socketIdx, coreApiIdx);
+    expect(socketBlock).toContain('proxy_pass http://core_upstream;');
+    expect(socketBlock).toContain('proxy_set_header Upgrade $http_upgrade;');
+    expect(socketBlock).toContain(
+      'proxy_set_header Connection $connection_upgrade;',
+    );
+    expect(socketBlock).toContain('proxy_buffering off;');
+    expect(socketBlock).toContain('proxy_set_header X-User-Id "";');
+    expect(socketBlock).toContain('proxy_set_header X-User-Role "";');
+    expect(socketBlock).toContain('proxy_set_header X-User-Email "";');
+    expect(socketBlock).toContain(
+      'proxy_set_header X-Forwarded-For $remote_addr;',
+    );
+  });
 });

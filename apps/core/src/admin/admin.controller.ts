@@ -32,6 +32,11 @@ import {
   type JwtPayload,
 } from '@absher/common';
 import type { ModerationItemType } from '@absher/contracts';
+import {
+  AdminConversationListDto,
+  CursorMessagesDto,
+  ListMessagesQueryDto,
+} from '../chat/chat.dto.js';
 import { AdminService } from './admin.service.js';
 import {
   AdminPostsQueryDto,
@@ -299,5 +304,31 @@ export class AdminController {
     @Body() dto: UpdateModerationStatusDto,
   ): Promise<ModerationItemDto> {
     return this.admin.updateModerationStatus(type, id, dto);
+  }
+
+  @Get('posts/:id/conversations')
+  @ApiOperation({ operationId: 'listPostConversationsForAdmin' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: AdminConversationListDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  listPostConversations(
+    @Param('id', ParseUUIDPipe) postId: string,
+  ): Promise<AdminConversationListDto> {
+    return this.admin.listPostConversations(postId);
+  }
+
+  @Get('conversations/:id/messages')
+  @ApiOperation({ operationId: 'listConversationMessagesForAdmin' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: CursorMessagesDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  listConversationMessages(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+    @Query() query: ListMessagesQueryDto,
+  ): Promise<CursorMessagesDto> {
+    return this.admin.listConversationMessages(id, user, query);
   }
 }

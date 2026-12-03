@@ -1,4 +1,4 @@
-import { resolveDatabaseSslConfig } from '@absher/common';
+import { nonEmptyEnv, resolveDatabaseSslConfig } from '@absher/common';
 import { registerAs } from '@nestjs/config';
 import Joi from 'joi';
 
@@ -13,6 +13,18 @@ export const notificationsEnv = Joi.object({
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })
     .required(),
+  REDIS_CACHE_URL: Joi.string()
+    .uri({ scheme: ['redis', 'rediss'] })
+    .allow('')
+    .optional(),
+  REDIS_QUEUE_URL: Joi.string()
+    .uri({ scheme: ['redis', 'rediss'] })
+    .allow('')
+    .optional(),
+  REDIS_PUBSUB_URL: Joi.string()
+    .uri({ scheme: ['redis', 'rediss'] })
+    .allow('')
+    .optional(),
   JWT_SECRET: Joi.string().min(16).required(),
   SMTP_HOST: Joi.string().required(),
   SMTP_PORT: Joi.number().port().default(1025),
@@ -28,7 +40,11 @@ export const notificationsConfig = registerAs('notifications', () => ({
   dbUrl: process.env.NOTIFICATIONS_DATABASE_URL!,
   ssl: resolveDatabaseSslConfig(process.env.NOTIFICATIONS_DATABASE_URL),
   jwtSecret: process.env.JWT_SECRET!,
-  redisUrl: process.env.REDIS_URL!,
+  redisUrl: nonEmptyEnv(process.env.REDIS_CACHE_URL) ?? process.env.REDIS_URL!,
+  redisQueueUrl:
+    nonEmptyEnv(process.env.REDIS_QUEUE_URL) ?? process.env.REDIS_URL!,
+  redisPubsubUrl:
+    nonEmptyEnv(process.env.REDIS_PUBSUB_URL) ?? process.env.REDIS_URL!,
 }));
 
 export const smtpConfig = registerAs('smtp', () => ({

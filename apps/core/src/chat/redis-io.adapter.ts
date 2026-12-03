@@ -2,7 +2,7 @@ import { type INestApplication, Logger } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { Redis } from 'ioredis';
-import type { ServerOptions } from 'socket.io';
+import type { Server, ServerOptions } from 'socket.io';
 import type { ParsedRedisConfig } from '@absher/common';
 
 export interface RedisIoAdapterOptions {
@@ -11,7 +11,7 @@ export interface RedisIoAdapterOptions {
 }
 
 export class RedisIoAdapter extends IoAdapter {
-  private readonly logger = new Logger(RedisIoAdapter.name);
+  private readonly redisLogger = new Logger(RedisIoAdapter.name);
   private pubClient: Redis | null = null;
   private subClient: Redis | null = null;
   private adapterConstructor: ReturnType<typeof createAdapter> | null = null;
@@ -38,10 +38,10 @@ export class RedisIoAdapter extends IoAdapter {
     this.subClient = this.pubClient.duplicate();
 
     this.pubClient.on('error', (err) => {
-      this.logger.warn(`Socket.IO Redis pubClient error: ${err.message}`);
+      this.redisLogger.warn(`Socket.IO Redis pubClient error: ${err.message}`);
     });
     this.subClient.on('error', (err) => {
-      this.logger.warn(`Socket.IO Redis subClient error: ${err.message}`);
+      this.redisLogger.warn(`Socket.IO Redis subClient error: ${err.message}`);
     });
 
     await Promise.all([
@@ -52,8 +52,11 @@ export class RedisIoAdapter extends IoAdapter {
     this.adapterConstructor = createAdapter(this.pubClient, this.subClient);
   }
 
-  override createIOServer(port: number, options?: ServerOptions): unknown {
-    const server = super.createIOServer(port, {
+  override createIOServer(
+    port: number | undefined,
+    options?: ServerOptions,
+  ): Server {
+    const serverOptions = {
       ...options,
       cors: {
         origin: this.options.corsOrigins.length
@@ -61,19 +64,26 @@ export class RedisIoAdapter extends IoAdapter {
           : ['http://localhost:5173', 'http://localhost:3000'],
         credentials: true,
       },
-    }) as { adapter?: (adapter: unknown) => void };
+    } as ServerOptions;
 
-    if (this.adapterConstructor && typeof server.adapter === 'function') {
+    const server = super.createIOServer(port, serverOptions);
+
+    if (this.adapterConstructor) {
       server.adapter(this.adapterConstructor);
     }
 
     return server;
   }
 
-  async close(): Promise<void> {
+  override async dispose(): Promise<void> {
+    await super.dispose();
+    await this.closeRedisClients();
+  }
+
+  async closeRedisClients(): Promise<void> {
     await Promise.all([
-      this.closeClient(this.subClient),
-      this.closeClient(this.pubClient),
+      this.closeRedisClient(this.subClient),
+      this.closeRedisClient(this.pubClient),
     ]);
     this.subClient = null;
     this.pubClient = null;
@@ -102,7 +112,7 @@ export class RedisIoAdapter extends IoAdapter {
     });
   }
 
-  private async closeClient(client: Redis | null): Promise<void> {
+  private async closeRedisClient(client: Redis | null): Promise<void> {
     if (!client) return;
     if (client.status === 'ready') {
       try {

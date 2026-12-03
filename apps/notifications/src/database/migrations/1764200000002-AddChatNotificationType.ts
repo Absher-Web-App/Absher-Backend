@@ -1,8 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddChatNotificationType1764200000002
-  implements MigrationInterface
-{
+export class AddChatNotificationType1764200000002 implements MigrationInterface {
   name = 'AddChatNotificationType1764200000002';
 
   async up(runner: QueryRunner): Promise<void> {

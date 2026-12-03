@@ -64,10 +64,25 @@ export class NotificationsService {
   async record(
     job: NotificationJob,
     message: { title: string; body: string },
-  ): Promise<void> {
-    await this.notifications.query(
+  ): Promise<Notification | null> {
+    const rows = await this.notifications.query<
+      {
+        id: string;
+        event_id: string;
+        user_id: string;
+        type: NotificationJob['type'];
+        title: string;
+        body: string;
+        post_id: string | null;
+        is_read: boolean;
+        read_at: Date | string | null;
+        created_at: Date | string;
+      }[]
+    >(
       `INSERT INTO notifications (event_id, user_id, type, post_id, title, body)
-      VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (event_id) DO NOTHING`,
+      VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (event_id) DO NOTHING
+      RETURNING id, event_id, user_id, type, title, body, post_id, is_read, read_at, created_at`,
       [
         job.eventId,
         job.recipientUserId,
@@ -77,5 +92,29 @@ export class NotificationsService {
         message.body,
       ],
     );
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+
+    const entity = new Notification();
+    entity.id = row.id;
+    entity.eventId = row.event_id;
+    entity.userId = row.user_id;
+    entity.type = row.type;
+    entity.title = row.title;
+    entity.body = row.body;
+    entity.postId = row.post_id;
+    entity.isRead = row.is_read;
+    entity.readAt = row.read_at
+      ? row.read_at instanceof Date
+        ? row.read_at
+        : new Date(row.read_at)
+      : null;
+    entity.createdAt =
+      row.created_at instanceof Date
+        ? row.created_at
+        : new Date(row.created_at);
+    return entity;
   }
 }

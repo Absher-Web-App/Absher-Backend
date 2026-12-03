@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CategoriesService } from '../categories/categories.service.js';
+import { ChatService } from '../chat/chat.service.js';
 import { uploadConfig } from '../config/upload.config.js';
 import { OffersService } from '../offers/offers.service.js';
 import { PostsService } from '../posts/posts.service.js';
@@ -26,6 +27,11 @@ describe('AdminService H1 (mocked owner services)', () => {
   };
   const offers = { countUnreadCancellations: vi.fn() };
   const reviews = { countUnreadAdminNotes: vi.fn() };
+  const chat = {
+    disconnectUser: vi.fn(),
+    listConversationsForAdmin: vi.fn(),
+    listMessages: vi.fn(),
+  };
   let service: AdminService;
 
   beforeEach(async () => {
@@ -39,6 +45,7 @@ describe('AdminService H1 (mocked owner services)', () => {
         { provide: ProvidersService, useValue: providers },
         { provide: OffersService, useValue: offers },
         { provide: ReviewsService, useValue: reviews },
+        { provide: ChatService, useValue: chat },
         { provide: uploadConfig.KEY, useValue: { verificationDir: 'unused' } },
       ],
     }).compile();
@@ -181,6 +188,7 @@ describe('AdminService H1 (mocked owner services)', () => {
       reason: 'Policy violation',
     });
     expect(users.setSuspension).toHaveBeenCalledWith('target-id', true);
+    expect(chat.disconnectUser).toHaveBeenCalledWith('target-id');
     expect(result).toMatchObject({ id: 'target-id', isSuspended: true });
     expect(result).not.toHaveProperty('passwordHash');
     expect(result).not.toHaveProperty('refreshTokenHash');

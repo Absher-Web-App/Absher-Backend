@@ -4,7 +4,9 @@ import { UnrecoverableError, type Job } from 'bullmq';
 import { isEmail } from 'class-validator';
 import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
 import { MailerService } from './mailer.service.js';
+import { toNotificationResponse } from './notifications.dto.js';
 import { NotificationsService } from './notifications.service.js';
+import { RealtimeEmitterService } from './realtime-emitter.service.js';
 
 type Message = { title: string; body: string };
 
@@ -51,6 +53,13 @@ function messageFor(job: NotificationJob): Message {
         title: 'Absher password reset code',
         body: `Hello ${job.recipientName || 'there'},\n\nYour Absher password reset verification code is: ${job.resetCode}\n\nThis code expires in ${job.expiresInMinutes ?? 10} minutes. If you did not request a password reset, you can safely ignore this email.`,
       };
+    case 'chat.message_received': {
+      const sender = job.senderName?.trim() || 'Your counterparty';
+      return {
+        title: 'New chat message',
+        body: `${sender} sent you a message about ${category}.`,
+      };
+    }
     default:
       throw new UnrecoverableError('Unknown notification event');
   }
@@ -64,6 +73,11 @@ export class NotificationsProcessor extends WorkerHost {
     @Inject(NotificationsService)
     private readonly notifications: Pick<NotificationsService, 'record'>,
     @Inject(MailerService) private readonly mailer: Pick<MailerService, 'send'>,
+    @Inject(RealtimeEmitterService)
+    private readonly realtimeEmitter: Pick<
+      RealtimeEmitterService,
+      'emitNotification'
+    >,
   ) {
     super();
   }
@@ -72,7 +86,16 @@ export class NotificationsProcessor extends WorkerHost {
     const message = messageFor(job.data);
     // OTP codes are ephemeral and must not be stored in the bell notification inbox.
     if (job.data.type !== 'auth.password_reset') {
-      await this.notifications.record(job.data, message);
+      const inserted = await this.notifications.record(job.data, message);
+      if (inserted) {
+        this.realtimeEmitter.emitNotification(
+          job.data.recipientUserId,
+          toNotificationResponse(inserted),
+        );
+      }
+    }
+    if (job.data.type === 'chat.message_received') {
+      return;
     }
     if (
       typeof job.data.recipientEmail !== 'string' ||

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CategoriesService } from '../categories/categories.service.js';
+import { ChatService } from '../chat/chat.service.js';
 import { uploadConfig } from '../config/upload.config.js';
 import { OffersService } from '../offers/offers.service.js';
 import { PostsService } from '../posts/posts.service.js';
@@ -48,6 +49,7 @@ describe('AdminService H2 (mocked ProvidersService)', () => {
         { provide: ProvidersService, useValue: providers },
         { provide: OffersService, useValue: {} },
         { provide: ReviewsService, useValue: {} },
+        { provide: ChatService, useValue: {} },
         { provide: uploadConfig.KEY, useValue: { verificationDir: 'unused' } },
       ],
     }).compile();

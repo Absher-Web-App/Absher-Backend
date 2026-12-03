@@ -23,6 +23,7 @@ import {
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsProcessor } from './notifications.processor.js';
 import { NotificationsService } from './notifications.service.js';
+import { RealtimeEmitterService } from './realtime-emitter.service.js';
 
 @Module({
   imports: [
@@ -50,7 +51,7 @@ import { NotificationsService } from './notifications.service.js';
     BullModule.forRootAsync({
       inject: [notificationsConfig.KEY],
       useFactory: (config: ConfigType<typeof notificationsConfig>) => ({
-        connection: { url: config.redisUrl },
+        connection: { url: config.redisQueueUrl },
       }),
     }),
     BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
@@ -60,6 +61,7 @@ import { NotificationsService } from './notifications.service.js';
     NotificationsService,
     NotificationsJwtStrategy,
     NotificationsProcessor,
+    RealtimeEmitterService,
     MailerService,
     {
       provide: MAILER,
