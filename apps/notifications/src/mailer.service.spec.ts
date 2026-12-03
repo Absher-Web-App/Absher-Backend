@@ -1,6 +1,16 @@
 import { createServer, type AddressInfo, type Server } from 'node:net';
-import { createMailTransport } from './mailer.service.js';
-import { notificationsEnv, smtpConfig } from './notifications.config.js';
+import type { Transporter } from 'nodemailer';
+import {
+  createMailpitTransport,
+  createMailTransport,
+  isDemoOrTestRecipient,
+  MailerService,
+} from './mailer.service.js';
+import {
+  type MailMode,
+  notificationsEnv,
+  smtpConfig,
+} from './notifications.config.js';
 
 describe('createMailTransport', () => {
   let server: Server;
@@ -133,5 +143,105 @@ describe('notificationsEnv', () => {
     expect(
       notificationsEnv.validate({ ...env, DATABASE_SSL: 'require' }).error,
     ).toBeDefined();
+  });
+
+  it('defaults MAIL_MODE to auto and rejects unknown modes', () => {
+    const defaults = notificationsEnv.validate(env);
+    expect(defaults.error).toBeUndefined();
+    expect(defaults.value.MAIL_MODE).toBe('auto');
+
+    expect(
+      notificationsEnv.validate({ ...env, MAIL_MODE: 'mailpit' }).error,
+    ).toBeUndefined();
+    expect(
+      notificationsEnv.validate({ ...env, MAIL_MODE: 'invalid' }).error,
+    ).toBeDefined();
+  });
+});
+
+describe('isDemoOrTestRecipient', () => {
+  it.each([
+    ['client@absher.sy', true],
+    ['admin@ABSHER.SY', true],
+    ['user@example.com', true],
+    ['worker@123.example.test', true],
+    ['qa@service.local', true],
+    ['ahmadmyhome@gmail.com', false],
+    ['user@absher.sy.realcompany.com', false],
+  ])('classifies %s -> %s', (email, expected) => {
+    expect(isDemoOrTestRecipient(email)).toBe(expected);
+  });
+});
+
+describe('MailerService routing', () => {
+  const makeTransport = () =>
+    ({
+      sendMail: vi.fn().mockResolvedValue({ messageId: '1' }),
+      close: vi.fn(),
+    }) as unknown as Transporter & {
+      sendMail: ReturnType<typeof vi.fn>;
+      close: ReturnType<typeof vi.fn>;
+    };
+
+  const makeService = (overrides: {
+    isProduction?: boolean;
+    mode?: MailMode;
+  }) => {
+    const smtp = makeTransport();
+    const mailpit = makeTransport();
+    const config = {
+      isProduction: overrides.isProduction ?? false,
+      mode: overrides.mode ?? ('auto' as MailMode),
+      host: 'smtp.gmail.com',
+      port: 587,
+      user: 'absher.main@gmail.com',
+      password: 'secret',
+      from: 'absher.main@gmail.com',
+      mailpitHost: 'mailpit',
+      mailpitPort: 1025,
+    };
+    const service = new MailerService(
+      smtp,
+      config,
+      createMailpitTransport(config) ? mailpit : null,
+    );
+    return { service, smtp, mailpit };
+  };
+
+  it('routes demo domains to Mailpit and real addresses to SMTP in auto mode', async () => {
+    const { service, smtp, mailpit } = makeService({ mode: 'auto' });
+
+    await service.send('client@absher.sy', 'Hi', 'Body');
+    await service.send('ahmadmyhome@gmail.com', 'Hi', 'Body');
+
+    expect(mailpit.sendMail).toHaveBeenCalledTimes(1);
+    expect(mailpit.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'client@absher.sy' }),
+    );
+    expect(smtp.sendMail).toHaveBeenCalledTimes(1);
+    expect(smtp.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'ahmadmyhome@gmail.com' }),
+    );
+  });
+
+  it('forces all addresses to Mailpit when MAIL_MODE=mailpit', async () => {
+    const { service, smtp, mailpit } = makeService({ mode: 'mailpit' });
+
+    await service.send('ahmadmyhome@gmail.com', 'Hi', 'Body');
+
+    expect(mailpit.sendMail).toHaveBeenCalledTimes(1);
+    expect(smtp.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('forces all addresses to SMTP when MAIL_MODE=smtp or in production', async () => {
+    const smtpMode = makeService({ mode: 'smtp' });
+    await smtpMode.service.send('client@absher.sy', 'Hi', 'Body');
+    expect(smtpMode.smtp.sendMail).toHaveBeenCalledTimes(1);
+    expect(smtpMode.mailpit.sendMail).not.toHaveBeenCalled();
+
+    const prod = makeService({ isProduction: true, mode: 'mailpit' });
+    await prod.service.send('client@absher.sy', 'Hi', 'Body');
+    expect(prod.smtp.sendMail).toHaveBeenCalledTimes(1);
+    expect(prod.mailpit.sendMail).not.toHaveBeenCalled();
   });
 });

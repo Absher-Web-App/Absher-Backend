@@ -177,8 +177,8 @@ describe('AuthService', () => {
       id: 'provider-1',
       fullName: 'Test Provider',
       email: 'provider@example.test',
-      phone: '+966500000001',
-      city: 'Riyadh',
+      phone: '+963900000001',
+      city: 'Damascus',
       role: 'provider',
       createdAt: new Date(),
       isSuspended: false,
@@ -186,8 +186,8 @@ describe('AuthService', () => {
     await service.registerProvider({
       fullName: 'Test Provider',
       email: 'provider@example.test',
-      phone: '+966500000001',
-      city: 'Riyadh',
+      phone: '+963900000001',
+      city: 'Damascus',
       password: 'Password123!',
       bio: 'Test bio',
     });
@@ -214,8 +214,8 @@ describe('AuthService', () => {
       service.registerProvider({
         fullName: 'Test Provider',
         email: 'provider@example.test',
-        phone: '+966500000001',
-        city: 'Riyadh',
+        phone: '+963900000001',
+        city: 'Damascus',
         password: 'Password123!',
       }),
     ).rejects.toBe(error);

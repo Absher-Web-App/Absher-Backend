@@ -29,9 +29,12 @@ export const notificationsEnvValidationSchema = Joi.object({
     'http://localhost:5173,http://localhost:3000',
   ),
   TRUST_PROXY: Joi.string().invalid('true').default('uniquelocal'),
+  MAIL_MODE: Joi.string().valid('auto', 'mailpit', 'smtp').default('auto'),
+  MAILPIT_HOST: Joi.string().allow('').optional(),
+  MAILPIT_PORT: Joi.number().port().optional(),
   SMTP_HOST: Joi.string().default('localhost'),
   SMTP_PORT: Joi.number().port().default(1025),
   SMTP_USER: Joi.string().allow('').default(''),
   SMTP_PASS: Joi.string().allow('').default(''),
-  MAIL_FROM: Joi.string().default('no-reply@absher.sa'),
+  MAIL_FROM: Joi.string().default('no-reply@absher.sy'),
 });

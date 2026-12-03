@@ -10,8 +10,10 @@ import { NOTIFICATIONS_QUEUE } from '@absher/contracts';
 import { Notification } from './entities/notification.entity.js';
 import { HealthController } from './health.controller.js';
 import {
+  createMailpitTransport,
   createMailTransport,
   MAILER,
+  MAILPIT_MAILER,
   MailerService,
 } from './mailer.service.js';
 import { NotificationsJwtStrategy } from './notifications-jwt.strategy.js';
@@ -67,6 +69,11 @@ import { RealtimeEmitterService } from './realtime-emitter.service.js';
       provide: MAILER,
       inject: [smtpConfig.KEY],
       useFactory: createMailTransport,
+    },
+    {
+      provide: MAILPIT_MAILER,
+      inject: [smtpConfig.KEY],
+      useFactory: createMailpitTransport,
     },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

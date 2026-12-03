@@ -143,7 +143,7 @@ describe('AdminService H1 (mocked owner services)', () => {
     expect(
       await service.listPosts({
         status: 'open',
-        city: 'Riyadh',
+        city: 'Damascus',
         page: 3,
         limit: 10,
       }),
@@ -155,7 +155,7 @@ describe('AdminService H1 (mocked owner services)', () => {
     });
     expect(posts.listPostsForAdmin).toHaveBeenCalledWith({
       status: 'open',
-      city: 'Riyadh',
+      city: 'Damascus',
       categoryId: undefined,
       page: 3,
       limit: 10,

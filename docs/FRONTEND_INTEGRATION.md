@@ -44,10 +44,10 @@ All seeded accounts share the default password: **`AbsherDemo123!`**
 
 | Role | Email | Notes |
 | --- | --- | --- |
-| **Admin** | `admin@absher.sa` | Full access to `/v1/admin/*` and category management |
-| **Client** | `client@absher.sa` | Can create posts, accept/decline offers, complete/review jobs |
-| **Verified Provider** | `provider.verified@absher.sa` | Verified; can browse open posts, submit offers, depart/start jobs |
-| **Pending Provider** | `provider.pending@absher.sa` | Has a sample ID photo uploaded (`pending` verification) for testing admin review |
+| **Admin** | `admin@absher.sy` | Full access to `/v1/admin/*` and category management |
+| **Client** | `client@absher.sy` | Can create posts, accept/decline offers, complete/review jobs |
+| **Verified Provider** | `provider.verified@absher.sy` | Verified; can browse open posts, submit offers, depart/start jobs |
+| **Pending Provider** | `provider.pending@absher.sy` | Has a sample ID photo uploaded (`pending` verification) for testing admin review |
 
 ### Seeded Service Categories
 

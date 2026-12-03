@@ -92,7 +92,7 @@ describe('Core App (e2e)', () => {
       fullName: 'Test Provider',
       email,
       phone: randomUUID().slice(0, 18),
-      city: 'Riyadh',
+      city: 'Damascus',
       password: 'StrongTestPass123!',
       bio: 'Test bio',
     };
@@ -359,7 +359,7 @@ describe('Core App (e2e)', () => {
       fullName: 'Test Client',
       email: `${randomUUID()}@example.com`,
       phone: randomUUID().slice(0, 18),
-      city: 'Riyadh',
+      city: 'Damascus',
       password: 'StrongTestPass123!',
     };
     await http
@@ -691,7 +691,7 @@ describe('Core App (e2e)', () => {
           fullName: `Test ${role}`,
           email: `${id}@example.test`,
           phone: id.slice(0, 18),
-          city: 'Riyadh',
+          city: 'Damascus',
           role,
           passwordHash: 'unused-test-hash',
         });
@@ -714,7 +714,7 @@ describe('Core App (e2e)', () => {
         clientId: client.id,
         categoryId: category.id,
         description: 'Regression test post',
-        city: 'Riyadh',
+        city: 'Damascus',
         area: 'Test area',
         maxPrice: '50.00',
         timingType: 'asap',
@@ -842,7 +842,7 @@ describe('Core App (e2e)', () => {
         .send({
           categoryId: category.id,
           description: 'Please help\0 me today',
-          city: 'Riyadh',
+          city: 'Damascus',
           area: 'Test area',
           maxPrice: 20,
           timingType: 'asap',
@@ -860,10 +860,10 @@ describe('Core App (e2e)', () => {
           .set('Authorization', bearer(provider.id, 'provider'));
       await browse('city=%00').expect(400);
       for (const query of ['maxPrice=', 'maxPrice=%20', 'minPrice=']) {
-        const result = await browse(`city=Riyadh&${query}`).expect(200);
+        const result = await browse(`city=Damascus&${query}`).expect(200);
         expect(result.body.data).toEqual([expect.objectContaining({ id })]);
       }
-      const filtered = await browse('city=Riyadh&maxPrice=0').expect(200);
+      const filtered = await browse('city=Damascus&maxPrice=0').expect(200);
       expect(filtered.body.data).toEqual([]);
     });
   });
@@ -1190,9 +1190,9 @@ describe('Core App (e2e)', () => {
           clientId,
           'Coordinate Constraint Client',
           `${clientId}@example.test`,
-          `+966${Date.now().toString().slice(-9)}`,
+          `+963${Date.now().toString().slice(-9)}`,
           'test-password-hash',
-          'Riyadh',
+          'Damascus',
         ],
       );
       await db.query(
@@ -1215,7 +1215,7 @@ describe('Core App (e2e)', () => {
           clientId,
           categoryId,
           'A direct database coordinate constraint test',
-          'Riyadh',
+          'Damascus',
           'Test Area',
           10,
           24.7,

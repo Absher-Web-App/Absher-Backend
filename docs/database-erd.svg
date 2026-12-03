@@ -1,0 +1,839 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 2894" width="1920" height="2894" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.05"/>
+    </filter>
+
+    <!-- Crisp Crow's Foot (IE) Markers scaled for 1920px readability -->
+    <marker id="cf-one" viewBox="0 0 22 18" refX="22" refY="9" markerWidth="20" markerHeight="16" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <line x1="0" y1="9" x2="22" y2="9" stroke="#64748B" stroke-width="2"/>
+      <line x1="13" y1="2" x2="13" y2="16" stroke="#64748B" stroke-width="2.1"/>
+      <line x1="18" y1="2" x2="18" y2="16" stroke="#64748B" stroke-width="2.1"/>
+    </marker>
+
+    <marker id="cf-zero-one" viewBox="0 0 24 18" refX="24" refY="9" markerWidth="22" markerHeight="16" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <line x1="0" y1="9" x2="24" y2="9" stroke="#64748B" stroke-width="2"/>
+      <circle cx="8" cy="9" r="4.3" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+      <line x1="18" y1="2" x2="18" y2="16" stroke="#64748B" stroke-width="2.1"/>
+    </marker>
+
+    <marker id="cf-zero-many" viewBox="0 0 26 18" refX="26" refY="9" markerWidth="24" markerHeight="17" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <line x1="0" y1="9" x2="26" y2="9" stroke="#64748B" stroke-width="2"/>
+      <circle cx="7" cy="9" r="4.3" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+      <path d="M 13 9 L 26 2 M 13 9 L 26 16" fill="none" stroke="#64748B" stroke-width="2"/>
+    </marker>
+
+    <marker id="cf-one-many" viewBox="0 0 26 18" refX="26" refY="9" markerWidth="24" markerHeight="17" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <line x1="0" y1="9" x2="26" y2="9" stroke="#64748B" stroke-width="2"/>
+      <line x1="9" y1="2" x2="9" y2="16" stroke="#64748B" stroke-width="2.1"/>
+      <path d="M 13 9 L 26 2 M 13 9 L 26 16" fill="none" stroke="#64748B" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <!-- Clean Paper Background -->
+  <rect width="1920" height="2894" fill="#F8FAFC"/>
+
+  <!-- =================================================================== -->
+  <!-- HEADER                                                              -->
+  <!-- =================================================================== -->
+  <rect x="0" y="0" width="1920" height="104" fill="#FFFFFF"/>
+  <line x1="0" y1="104" x2="1920" y2="104" stroke="#E2E8F0" stroke-width="1.4"/>
+
+  <text x="40" y="48" font-size="30" font-weight="800" fill="#0F172A">Absher (أبشر) — Physical Database Design (ERD)</text>
+  <text x="40" y="79" font-size="15.5" fill="#64748B">PostgreSQL 17 · Strict Database-per-Service (3 Isolated Databases · 12 Tables · Zero Cross-DB Foreign Keys)</text>
+
+  <rect x="1488" y="26" width="392" height="52" rx="10" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.3"/>
+  <text x="1684" y="49" text-anchor="middle" font-size="13.5" font-weight="800" fill="#334155">PHYSICAL ERD · CROW'S FOOT (IE) NOTATION</text>
+  <text x="1684" y="68" text-anchor="middle" font-size="12.5" fill="#64748B">core_db (10) · payments_db (1) · notifications_db (1)</text>
+
+  <!-- =================================================================== -->
+  <!-- DATABASE 1: core_db (TOP FULL-WIDTH BOUNDARY)                       -->
+  <!-- =================================================================== -->
+  <rect x="36" y="132" width="1848" height="1908" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+  <text x="68" y="170" font-size="17" font-weight="800" fill="#1E3A8A" letter-spacing="0.4">DATABASE 1 · core_db</text>
+  <text x="292" y="170" font-size="14.5" fill="#64748B">Owned exclusively by apps/core · 10 tables · All intra-DB FKs enforce ON DELETE RESTRICT</text>
+
+  <!-- Core Key Indexes & Guards Card (Bottom-Left whitespace under service_categories) -->
+  <rect x="64" y="1610" width="510" height="316" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.3"/>
+  <text x="86" y="1646" font-size="15.5" font-weight="800" fill="#1E293B">core_db — Key Indexes &amp; Guards</text>
+  <text x="86" y="1678" font-size="13.5" fill="#475569">• Partial UKs on offers prevent race conditions (23505 → 409)</text>
+  <text x="86" y="1706" font-size="13.5" fill="#475569">• Partial open-feed indexes on job_posts (category, city, created)</text>
+  <text x="86" y="1734" font-size="13.5" fill="#475569">• Partial unread/pending indexes for Admin review queues</text>
+  <text x="86" y="1762" font-size="13.5" fill="#475569">• Cursor indexes on conversations &amp; messages + idempotent UK</text>
+  <text x="86" y="1790" font-size="13.5" fill="#475569">• B-tree indexes covering every child foreign key column</text>
+  <text x="86" y="1818" font-size="13.5" fill="#475569">• Secondary actor FKs (→users) enforced via REFERENCES users(id)</text>
+  <text x="86" y="1850" font-size="12.5" font-weight="600" fill="#64748B">Migrations: InitCore · EnforceCoordinatePair · AddChatTables</text>
+
+  <!-- Relationships inside core_db -->
+  <path d="M 319 672 L 319 774" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-one)"/>
+  <rect x="271" y="711" width="96" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="319" y="727.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">has profile</text>
+
+  <path d="M 574 284 L 702 284" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="600" y="250" width="76" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="638" y="266.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">creates</text>
+
+  <path d="M 574 396 L 702 396" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-zero-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="588" y="362" width="100" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="638" y="378.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">assigned to</text>
+
+  <path d="M 574 580 L 616 580 L 616 1180 L 702 1180" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="577" y="968" width="78" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="616" y="984.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">submits</text>
+
+  <path d="M 574 1390 L 658 1390 L 658 840 L 702 840" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"/>
+  <path d="M 574 1390 L 658 1390 L 658 840 L 702 840" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="615" y="732" width="86" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="658" y="748.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">classifies</text>
+
+  <path d="M 968 960 L 968 1060" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="926" y="998" width="84" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="968" y="1014.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">receives</text>
+
+  <path d="M 968 1382 L 968 1484" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-one)"/>
+  <rect x="919" y="1421" width="98" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="968" y="1437.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">opens chat</text>
+
+  <path d="M 1234 324 L 1362 324" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-one)"/>
+  <rect x="1256" y="290" width="84" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="1298" y="306.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">rated by</text>
+
+  <path d="M 1234 720 L 1362 720" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-one)"/>
+  <rect x="1246" y="686" width="104" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="1298" y="702.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">private note</text>
+
+  <path d="M 1234 848 L 1312 848 L 1312 1068 L 1362 1068" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="1261" y="942" width="102" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="1312" y="958.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">logs cancels</text>
+
+  <path d="M 1234 1200 L 1362 1200" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-one)"/>
+  <rect x="1258" y="1166" width="100" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="1308" y="1182.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">cancelled in</text>
+
+  <path d="M 1234 900 L 1268 900 L 1268 1568 L 1234 1568" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"/>
+  <path d="M 1234 900 L 1268 900 L 1268 1568 L 1234 1568" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="1229" y="1372" width="78" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="1268" y="1388.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">chat for</text>
+
+  <path d="M 1234 1696 L 1362 1696" fill="none" stroke="#64748B" stroke-width="2" stroke-linejoin="round" marker-start="url(#cf-one)" marker-end="url(#cf-zero-many)"/>
+  <rect x="1256" y="1662" width="84" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.1"/>
+  <text x="1298" y="1678.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">contains</text>
+
+
+  <!-- Tables inside core_db -->
+  <!-- Table: users (64,190 510x482) -->
+  <g id="tbl-users" transform="translate(64, 190)" filter="url(#card-shadow)">
+    <rect width="510" height="482" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="508.6" height="48" rx="11" fill="#EFF4FF"/>
+    <rect x="0.7" y="38" width="508.6" height="10.7" fill="#EFF4FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#3B82F6"/>
+    <line x1="0" y1="48" x2="510" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#1E3A8A" font-family="'JetBrains Mono', Consolas, monospace">users</text>
+    <text x="494" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Identity</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="494" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="494" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">full_name</text>
+    <text x="494" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="122" x2="494" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">email</text>
+    <text x="494" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="154" x2="494" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="28.5" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">phone</text>
+    <text x="494" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="186" x2="494" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">password_hash</text>
+    <text x="494" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="218" x2="494" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">refresh_token_hash</text>
+    <text x="494" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="250" x2="494" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">refresh_token_expires_at</text>
+    <text x="494" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="282" x2="494" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">role</text>
+    <text x="494" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="314" x2="494" y2="314" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="334" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">city</text>
+    <text x="494" y="334" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="346" x2="494" y2="346" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="366" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">avatar_url</text>
+    <text x="494" y="366" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="378" x2="494" y2="378" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="398" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">is_suspended</text>
+    <text x="494" y="398" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">boolean</text>
+    <line x1="16" y1="410" x2="494" y2="410" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="430" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="494" y="430" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="448" x2="494" y2="448" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="470" font-size="12" fill="#64748B">CHECK role IN ('client','provider','admin') · Partial IDX refresh_token</text>
+  </g>
+
+  <!-- Table: provider_profiles (64,774 510x386) -->
+  <g id="tbl-provider_profiles" transform="translate(64, 774)" filter="url(#card-shadow)">
+    <rect width="510" height="386" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="508.6" height="48" rx="11" fill="#EFF4FF"/>
+    <rect x="0.7" y="38" width="508.6" height="10.7" fill="#EFF4FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#3B82F6"/>
+    <line x1="0" y1="48" x2="510" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#1E3A8A" font-family="'JetBrains Mono', Consolas, monospace">provider_profiles</text>
+    <text x="494" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">1:1 Extension</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="494" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="494" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <rect x="48" y="96" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="62.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">user_id</text>
+    <text x="494" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="494" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">bio</text>
+    <text x="494" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="154" x2="494" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">verification_status</text>
+    <text x="494" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="186" x2="494" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">id_document_url</text>
+    <text x="494" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="218" x2="494" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">verification_rejection_reason</text>
+    <text x="494" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="250" x2="494" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">avg_rating</text>
+    <text x="494" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(3,2)</text>
+    <line x1="16" y1="282" x2="494" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">completed_jobs_count</text>
+    <text x="494" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">int</text>
+    <line x1="16" y1="314" x2="494" y2="314" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="334" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">updated_at</text>
+    <text x="494" y="334" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="352" x2="494" y2="352" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="374" font-size="12" fill="#64748B">CHECK verification_status (4) · avg_rating 0..5 · completed &gt;= 0</text>
+  </g>
+
+  <!-- Table: service_categories (64,1266 510x290) -->
+  <g id="tbl-service_categories" transform="translate(64, 1266)" filter="url(#card-shadow)">
+    <rect width="510" height="290" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="508.6" height="48" rx="11" fill="#EFF4FF"/>
+    <rect x="0.7" y="38" width="508.6" height="10.7" fill="#EFF4FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#3B82F6"/>
+    <line x1="0" y1="48" x2="510" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#1E3A8A" font-family="'JetBrains Mono', Consolas, monospace">service_categories</text>
+    <text x="494" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">5 Predefined</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="494" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="494" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">name_ar</text>
+    <text x="494" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="122" x2="494" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">name_en</text>
+    <text x="494" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="154" x2="494" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="28.5" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">slug</text>
+    <text x="494" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="186" x2="494" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">icon_name</text>
+    <text x="494" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="218" x2="494" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">is_active</text>
+    <text x="494" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">boolean</text>
+    <line x1="16" y1="256" x2="494" y2="256" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="278" font-size="12" fill="#64748B">Seeded with 5 spec categories · Redis cache-aside</text>
+  </g>
+
+  <!-- Table: job_posts (702,190 532x770) -->
+  <g id="tbl-job_posts" transform="translate(702, 190)" filter="url(#card-shadow)">
+    <rect width="532" height="770" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="530.6" height="48" rx="11" fill="#EFF4FF"/>
+    <rect x="0.7" y="38" width="530.6" height="10.7" fill="#EFF4FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#3B82F6"/>
+    <line x1="0" y1="48" x2="532" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#1E3A8A" font-family="'JetBrains Mono', Consolas, monospace">job_posts</text>
+    <text x="516" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Core Aggregate</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="516" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="516" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_id</text>
+    <text x="516" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="516" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">category_id</text>
+    <text x="516" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="154" x2="516" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">assigned_provider_id</text>
+    <text x="516" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid?</text>
+    <line x1="16" y1="186" x2="516" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">description</text>
+    <text x="516" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="218" x2="516" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">city</text>
+    <text x="516" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="250" x2="516" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">area</text>
+    <text x="516" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="282" x2="516" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">exact_address</text>
+    <text x="516" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="314" x2="516" y2="314" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="334" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">latitude</text>
+    <text x="516" y="334" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(9,6)?</text>
+    <line x1="16" y1="346" x2="516" y2="346" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="366" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">longitude</text>
+    <text x="516" y="366" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(9,6)?</text>
+    <line x1="16" y1="378" x2="516" y2="378" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="398" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">max_price</text>
+    <text x="516" y="398" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(12,2) &gt;0</text>
+    <line x1="16" y1="410" x2="516" y2="410" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="430" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">timing_type</text>
+    <text x="516" y="430" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="442" x2="516" y2="442" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="462" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">scheduled_at</text>
+    <text x="516" y="462" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="474" x2="516" y2="474" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="494" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">expires_at</text>
+    <text x="516" y="494" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="506" x2="516" y2="506" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="526" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">status</text>
+    <text x="516" y="526" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="538" x2="516" y2="538" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="558" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">assigned_at</text>
+    <text x="516" y="558" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="570" x2="516" y2="570" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="590" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">departed_at</text>
+    <text x="516" y="590" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="602" x2="516" y2="602" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="622" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">started_at</text>
+    <text x="516" y="622" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="634" x2="516" y2="634" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="654" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">completed_at</text>
+    <text x="516" y="654" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="666" x2="516" y2="666" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="686" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">cancelled_at</text>
+    <text x="516" y="686" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="698" x2="516" y2="698" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="718" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="516" y="718" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="736" x2="516" y2="736" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="758" font-size="12" fill="#64748B">CHECK timing (asap vs scheduled) · pin pair (-90..90,-180..180) · 6 statuses</text>
+  </g>
+
+  <!-- Table: offers (702,1060 532x322) -->
+  <g id="tbl-offers" transform="translate(702, 1060)" filter="url(#card-shadow)">
+    <rect width="532" height="322" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="530.6" height="48" rx="11" fill="#EFF4FF"/>
+    <rect x="0.7" y="38" width="530.6" height="10.7" fill="#EFF4FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#3B82F6"/>
+    <line x1="0" y1="48" x2="532" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#1E3A8A" font-family="'JetBrains Mono', Consolas, monospace">offers</text>
+    <text x="516" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Bids</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="516" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="516" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_id</text>
+    <text x="516" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="516" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_id</text>
+    <text x="516" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="154" x2="516" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">offered_price</text>
+    <text x="516" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(12,2) &gt;0</text>
+    <line x1="16" y1="186" x2="516" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">note</text>
+    <text x="516" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="218" x2="516" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">status</text>
+    <text x="516" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="250" x2="516" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="516" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="288" x2="516" y2="288" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="310" font-size="12" fill="#64748B">Partial UKs: 1 accepted/post · 1 active (pending|accepted)/provider/post</text>
+  </g>
+
+  <!-- Table: conversations (702,1484 532x514) -->
+  <g id="tbl-conversations" transform="translate(702, 1484)" filter="url(#card-shadow)">
+    <rect width="532" height="514" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="530.6" height="48" rx="11" fill="#ECFDF5"/>
+    <rect x="0.7" y="38" width="530.6" height="10.7" fill="#ECFDF5"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#10B981"/>
+    <line x1="0" y1="48" x2="532" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#065F46" font-family="'JetBrains Mono', Consolas, monospace">conversations</text>
+    <text x="516" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Real-Time Chat</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="516" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="516" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <rect x="48" y="96" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="62.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">offer_id</text>
+    <text x="516" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="516" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_id</text>
+    <text x="516" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="154" x2="516" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_id</text>
+    <text x="516" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="186" x2="516" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="192" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="206" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_id</text>
+    <text x="516" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="218" x2="516" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">status</text>
+    <text x="516" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="250" x2="516" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">closed_reason</text>
+    <text x="516" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="282" x2="516" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">last_activity_at</text>
+    <text x="516" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="314" x2="516" y2="314" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="334" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">last_message_preview</text>
+    <text x="516" y="334" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="346" x2="516" y2="346" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="366" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_last_read_at</text>
+    <text x="516" y="366" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="378" x2="516" y2="378" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="398" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_last_read_at</text>
+    <text x="516" y="398" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="410" x2="516" y2="410" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="430" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="516" y="430" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="442" x2="516" y2="442" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="462" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">closed_at</text>
+    <text x="516" y="462" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="480" x2="516" y2="480" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="502" font-size="12" fill="#64748B">CHECK client_id &lt;&gt; provider_id · active/closed state consistency</text>
+  </g>
+
+  <!-- Table: reviews (1362,190 494x290) -->
+  <g id="tbl-reviews" transform="translate(1362, 190)" filter="url(#card-shadow)">
+    <rect width="494" height="290" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="492.6" height="48" rx="11" fill="#EFF4FF"/>
+    <rect x="0.7" y="38" width="492.6" height="10.7" fill="#EFF4FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#3B82F6"/>
+    <line x1="0" y1="48" x2="494" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#1E3A8A" font-family="'JetBrains Mono', Consolas, monospace">reviews</text>
+    <text x="478" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Public Rating</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="478" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="478" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <rect x="48" y="96" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="62.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_id</text>
+    <text x="478" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="478" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_id</text>
+    <text x="478" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="154" x2="478" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_id</text>
+    <text x="478" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="186" x2="478" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">rating</text>
+    <text x="478" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">int 1..5</text>
+    <line x1="16" y1="218" x2="478" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="478" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="256" x2="478" y2="256" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="278" font-size="12" fill="#64748B">CHECK rating BETWEEN 1 AND 5 · UNIQUE(post_id)</text>
+  </g>
+
+  <!-- Table: admin_notes (1362,550 494x354) -->
+  <g id="tbl-admin_notes" transform="translate(1362, 550)" filter="url(#card-shadow)">
+    <rect width="494" height="354" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="492.6" height="48" rx="11" fill="#F5F3FF"/>
+    <rect x="0.7" y="38" width="492.6" height="10.7" fill="#F5F3FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#8B5CF6"/>
+    <line x1="0" y1="48" x2="494" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#4C1D95" font-family="'JetBrains Mono', Consolas, monospace">admin_notes</text>
+    <text x="478" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Admin-Only</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="478" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="478" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <rect x="48" y="96" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="62.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_id</text>
+    <text x="478" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="478" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_id</text>
+    <text x="478" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="154" x2="478" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_id</text>
+    <text x="478" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="186" x2="478" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">note_text</text>
+    <text x="478" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="218" x2="478" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">admin_status</text>
+    <text x="478" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="250" x2="478" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">admin_action_log</text>
+    <text x="478" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="282" x2="478" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="478" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="320" x2="478" y2="320" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="342" font-size="12" fill="#64748B">CHECK admin_status IN ('unread','reviewed','action_taken')</text>
+  </g>
+
+  <!-- Table: post_cancellations (1362,980 494x418) -->
+  <g id="tbl-post_cancellations" transform="translate(1362, 980)" filter="url(#card-shadow)">
+    <rect width="494" height="418" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="492.6" height="48" rx="11" fill="#F5F3FF"/>
+    <rect x="0.7" y="38" width="492.6" height="10.7" fill="#F5F3FF"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#8B5CF6"/>
+    <line x1="0" y1="48" x2="494" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#4C1D95" font-family="'JetBrains Mono', Consolas, monospace">post_cancellations</text>
+    <text x="478" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Audit</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="478" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="478" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_id</text>
+    <text x="478" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="478" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <rect x="48" y="128" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="62.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">offer_id</text>
+    <text x="478" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="154" x2="478" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_id</text>
+    <text x="478" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="186" x2="478" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="192" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="206" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_id</text>
+    <text x="478" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="218" x2="478" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_status_at_cancel</text>
+    <text x="478" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="250" x2="478" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">reason</text>
+    <text x="478" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="282" x2="478" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">admin_status</text>
+    <text x="478" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="314" x2="478" y2="314" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="334" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">admin_action_log</text>
+    <text x="478" y="334" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text?</text>
+    <line x1="16" y1="346" x2="478" y2="346" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="366" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="478" y="366" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="384" x2="478" y2="384" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="406" font-size="12" fill="#64748B">CHECK post_status_at_cancel IN ('assigned','on_the_way')</text>
+  </g>
+
+  <!-- Table: messages (1362,1554 494x290) -->
+  <g id="tbl-messages" transform="translate(1362, 1554)" filter="url(#card-shadow)">
+    <rect width="494" height="290" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="492.6" height="48" rx="11" fill="#ECFDF5"/>
+    <rect x="0.7" y="38" width="492.6" height="10.7" fill="#ECFDF5"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#10B981"/>
+    <line x1="0" y1="48" x2="494" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#065F46" font-family="'JetBrains Mono', Consolas, monospace">messages</text>
+    <text x="478" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Real-Time Chat</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="478" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="478" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">conversation_id</text>
+    <text x="478" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="122" x2="478" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="29" height="20" rx="5" fill="#E0E7FF"/>
+    <text x="28.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">sender_id</text>
+    <text x="478" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid →users</text>
+    <line x1="16" y1="154" x2="478" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">body</text>
+    <text x="478" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text 1..2000</text>
+    <line x1="16" y1="186" x2="478" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_message_id</text>
+    <text x="478" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid?</text>
+    <line x1="16" y1="218" x2="478" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="478" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="256" x2="478" y2="256" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="278" font-size="12" fill="#64748B">Partial UK (conv, sender, client_message_id) · Cursor IDX</text>
+  </g>
+
+
+  <!-- =================================================================== -->
+  <!-- HORIZONTAL DB-PER-SERVICE ISOLATION DIVIDER                         -->
+  <!-- =================================================================== -->
+  <line x1="36" y1="2076" x2="1884" y2="2076" stroke="#CBD5E1" stroke-width="1.8" stroke-dasharray="8,6"/>
+  <rect x="706" y="2060" width="508" height="32" rx="16" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="960" y="2081" text-anchor="middle" font-size="13" font-weight="800" fill="#475569" letter-spacing="0.6">STRICT DB-PER-SERVICE ISOLATION · ZERO CROSS-DB FOREIGN KEYS</text>
+
+  <!-- =================================================================== -->
+  <!-- DATABASE 2: payments_db (BOTTOM LEFT)                               -->
+  <!-- =================================================================== -->
+  <rect x="36" y="2112" width="908" height="628" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+  <text x="64" y="2150" font-size="17" font-weight="800" fill="#065F46" letter-spacing="0.4">DATABASE 2 · payments_db</text>
+  <text x="64" y="2174" font-size="13.5" fill="#64748B">Owned exclusively by apps/payments · Isolated financial escrow ledger</text>
+
+  <!-- Table: payments (64,2192 530x514) -->
+  <g id="tbl-payments" transform="translate(64, 2192)" filter="url(#card-shadow)">
+    <rect width="530" height="514" rx="12" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="528.6" height="48" rx="11" fill="#ECFDF5"/>
+    <rect x="0.7" y="38" width="528.6" height="10.7" fill="#ECFDF5"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#059669"/>
+    <line x1="0" y1="48" x2="530" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#065F46" font-family="'JetBrains Mono', Consolas, monospace">payments</text>
+    <text x="514" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Escrow Ledger</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="514" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="514" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="36" height="20" rx="5" fill="#FFEDD5"/>
+    <text x="32" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#9A3412">REF</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_id</text>
+    <text x="514" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid core.posts</text>
+    <line x1="16" y1="122" x2="514" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="36" height="20" rx="5" fill="#FFEDD5"/>
+    <text x="32" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#9A3412">REF</text>
+    <rect x="55" y="128" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="69.5" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">offer_id</text>
+    <text x="514" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid core.offers</text>
+    <line x1="16" y1="154" x2="514" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="160" width="36" height="20" rx="5" fill="#FFEDD5"/>
+    <text x="32" y="174" text-anchor="middle" font-size="11" font-weight="800" fill="#9A3412">REF</text>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_id</text>
+    <text x="514" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid core.users</text>
+    <line x1="16" y1="186" x2="514" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="192" width="36" height="20" rx="5" fill="#FFEDD5"/>
+    <text x="32" y="206" text-anchor="middle" font-size="11" font-weight="800" fill="#9A3412">REF</text>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_id</text>
+    <text x="514" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid core.users</text>
+    <line x1="16" y1="218" x2="514" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="224" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="28.5" y="238" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">idempotency_key</text>
+    <text x="514" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="250" x2="514" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">total_amount</text>
+    <text x="514" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(12,2) &gt;0</text>
+    <line x1="16" y1="282" x2="514" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">provider_payout_amount</text>
+    <text x="514" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(12,2)</text>
+    <line x1="16" y1="314" x2="514" y2="314" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="334" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">client_refund_amount</text>
+    <text x="514" y="334" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(12,2)</text>
+    <line x1="16" y1="346" x2="514" y2="346" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="366" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">platform_fee_amount</text>
+    <text x="514" y="366" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">numeric(12,2)</text>
+    <line x1="16" y1="378" x2="514" y2="378" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="398" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">status</text>
+    <text x="514" y="398" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="410" x2="514" y2="410" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="430" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">held_at</text>
+    <text x="514" y="430" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="442" x2="514" y2="442" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="462" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">settled_at</text>
+    <text x="514" y="462" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="480" x2="514" y2="480" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="502" font-size="12" fill="#64748B">CHECK status (4) · held OR payout + refund + fee = total</text>
+  </g>
+
+
+  <rect x="614" y="2192" width="306" height="416" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.3"/>
+  <text x="634" y="2226" font-size="15" font-weight="800" fill="#065F46">Invariants &amp; Indexes</text>
+  <text x="634" y="2258" font-size="13" font-weight="700" fill="#1E293B">Conservation of Money CHECK:</text>
+  <text x="634" y="2280" font-size="12.5" fill="#475569">status = 'held' OR</text>
+  <text x="634" y="2300" font-size="12.5" fill="#475569">payout + refund + fee = total</text>
+  <text x="634" y="2332" font-size="13" font-weight="700" fill="#1E293B">Idempotency Guards:</text>
+  <text x="634" y="2354" font-size="12.5" fill="#475569">• UNIQUE(offer_id)</text>
+  <text x="634" y="2374" font-size="12.5" fill="#475569">• UNIQUE(idempotency_key)</text>
+  <text x="634" y="2406" font-size="13" font-weight="700" fill="#1E293B">Query Indexes:</text>
+  <text x="634" y="2428" font-size="12.5" fill="#475569">• (post_id)</text>
+  <text x="634" y="2448" font-size="12.5" fill="#475569">• (client_id, held_at DESC, id)</text>
+  <text x="634" y="2468" font-size="12.5" fill="#475569">• (provider_id, held_at DESC, id)</text>
+  <text x="634" y="2506" font-size="12" font-weight="600" fill="#64748B">Cross-DB UUIDs tagged REF</text>
+  <text x="634" y="2524" font-size="12" fill="#64748B">(no FK to core_db)</text>
+
+  <!-- =================================================================== -->
+  <!-- DATABASE 3: notifications_db (BOTTOM RIGHT)                         -->
+  <!-- =================================================================== -->
+  <rect x="976" y="2112" width="908" height="628" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+  <text x="1004" y="2150" font-size="17" font-weight="800" fill="#92400E" letter-spacing="0.4">DATABASE 3 · notifications_db</text>
+  <text x="1004" y="2174" font-size="13.5" fill="#64748B">Owned exclusively by apps/notifications · Idempotent bell inbox</text>
+
+  <!-- Table: notifications (1004,2192 520x418) -->
+  <g id="tbl-notifications" transform="translate(1004, 2192)" filter="url(#card-shadow)">
+    <rect width="520" height="418" rx="12" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="518.6" height="48" rx="11" fill="#FFFBEB"/>
+    <rect x="0.7" y="38" width="518.6" height="10.7" fill="#FFFBEB"/>
+    <rect x="0.7" y="0.7" width="6" height="48" rx="2" fill="#D97706"/>
+    <line x1="0" y1="48" x2="520" y2="48" stroke="#E2E8F0" stroke-width="1.2"/>
+    <text x="18" y="31" font-size="18.5" font-weight="800" fill="#92400E" font-family="'JetBrains Mono', Consolas, monospace">notifications</text>
+    <text x="504" y="29" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Bell Inbox</text>
+    <rect x="14" y="64" width="29" height="20" rx="5" fill="#FEF3C7"/>
+    <text x="28.5" y="78" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+    <text x="92" y="78" font-size="15" font-weight="700" fill="#0F172A" font-family="'JetBrains Mono', Consolas, monospace">id</text>
+    <text x="504" y="78" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid</text>
+    <line x1="16" y1="90" x2="504" y2="90" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="96" width="29" height="20" rx="5" fill="#DCFCE7"/>
+    <text x="28.5" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+    <text x="92" y="110" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">event_id</text>
+    <text x="504" y="110" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="122" x2="504" y2="122" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="128" width="36" height="20" rx="5" fill="#FFEDD5"/>
+    <text x="32" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#9A3412">REF</text>
+    <text x="92" y="142" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">user_id</text>
+    <text x="504" y="142" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid core.users</text>
+    <line x1="16" y1="154" x2="504" y2="154" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="174" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">type</text>
+    <text x="504" y="174" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text 7 events</text>
+    <line x1="16" y1="186" x2="504" y2="186" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="206" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">title</text>
+    <text x="504" y="206" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="218" x2="504" y2="218" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="238" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">body</text>
+    <text x="504" y="238" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">text</text>
+    <line x1="16" y1="250" x2="504" y2="250" stroke="#F1F5F9" stroke-width="1"/>
+    <rect x="14" y="256" width="36" height="20" rx="5" fill="#FFEDD5"/>
+    <text x="32" y="270" text-anchor="middle" font-size="11" font-weight="800" fill="#9A3412">REF</text>
+    <text x="92" y="270" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">post_id</text>
+    <text x="504" y="270" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">uuid? core.posts</text>
+    <line x1="16" y1="282" x2="504" y2="282" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="302" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">is_read</text>
+    <text x="504" y="302" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">boolean</text>
+    <line x1="16" y1="314" x2="504" y2="314" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="334" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">read_at</text>
+    <text x="504" y="334" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz?</text>
+    <line x1="16" y1="346" x2="504" y2="346" stroke="#F1F5F9" stroke-width="1"/>
+    <text x="92" y="366" font-size="15" font-weight="500" fill="#1E293B" font-family="'JetBrains Mono', Consolas, monospace">created_at</text>
+    <text x="504" y="366" text-anchor="end" font-size="13.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">timestamptz</text>
+    <line x1="16" y1="384" x2="504" y2="384" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="16" y="406" font-size="12" fill="#64748B">UNIQUE(event_id) · Partial IDX WHERE is_read = false</text>
+  </g>
+
+
+  <rect x="1544" y="2192" width="316" height="416" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.3"/>
+  <text x="1564" y="2226" font-size="15" font-weight="800" fill="#92400E">Event Types &amp; Indexes</text>
+  <text x="1564" y="2258" font-size="13" font-weight="700" fill="#1E293B">CHECK (7 event types):</text>
+  <text x="1564" y="2280" font-size="12.5" fill="#475569">• offer.created</text>
+  <text x="1564" y="2300" font-size="12.5" fill="#475569">• offer.accepted</text>
+  <text x="1564" y="2320" font-size="12.5" fill="#475569">• provider.departed</text>
+  <text x="1564" y="2340" font-size="12.5" fill="#475569">• post.cancelled</text>
+  <text x="1564" y="2360" font-size="12.5" fill="#475569">• job.completed</text>
+  <text x="1564" y="2380" font-size="12.5" fill="#475569">• provider.verification_updated</text>
+  <text x="1564" y="2400" font-size="12.5" fill="#475569">• chat.message_received</text>
+  <text x="1564" y="2434" font-size="13" font-weight="700" fill="#1E293B">Indexes:</text>
+  <text x="1564" y="2456" font-size="12.5" fill="#475569">• (user_id, created_at DESC, id)</text>
+  <text x="1564" y="2476" font-size="12.5" fill="#475569">• Partial: (user_id) WHERE</text>
+  <text x="1564" y="2494" font-size="12.5" fill="#475569">  is_read = false</text>
+  <text x="1564" y="2530" font-size="12" font-weight="600" fill="#64748B">Idempotency: UNIQUE(event_id)</text>
+  <text x="1564" y="2550" font-size="12" fill="#64748B">Migrations: Init + AddChatType</text>
+
+  <!-- =================================================================== -->
+  <!-- LEGEND BAR                                                          -->
+  <!-- =================================================================== -->
+  <rect x="36" y="2770" width="1848" height="96" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.4"/>
+
+  <!-- Row 1: Column Badges & Nullability -->
+  <rect x="64" y="2790" width="30" height="20" rx="5" fill="#FEF3C7"/>
+  <text x="79" y="2804" text-anchor="middle" font-size="11" font-weight="800" fill="#92400E">PK</text>
+  <text x="104" y="2805" font-size="14" fill="#334155">Primary Key (uuid)</text>
+
+  <rect x="276" y="2790" width="30" height="20" rx="5" fill="#E0E7FF"/>
+  <text x="291" y="2804" text-anchor="middle" font-size="11" font-weight="800" fill="#3730A3">FK</text>
+  <text x="316" y="2805" font-size="14" fill="#334155">Foreign Key (RESTRICT)</text>
+
+  <rect x="528" y="2790" width="30" height="20" rx="5" fill="#DCFCE7"/>
+  <text x="543" y="2804" text-anchor="middle" font-size="11" font-weight="800" fill="#166534">UK</text>
+  <text x="568" y="2805" font-size="14" fill="#334155">Unique Key</text>
+
+  <rect x="692" y="2790" width="38" height="20" rx="5" fill="#FFEDD5"/>
+  <text x="711" y="2804" text-anchor="middle" font-size="11" font-weight="800" fill="#9A3412">REF</text>
+  <text x="740" y="2805" font-size="14" fill="#334155">Cross-DB UUID Ref (No FK)</text>
+
+  <text x="974" y="2805" font-size="14" fill="#334155"><tspan font-family="'JetBrains Mono', Consolas, monospace" font-weight="700" fill="#475569">type?</tspan> = Nullable  ·  <tspan font-family="'JetBrains Mono', Consolas, monospace" font-weight="700" fill="#475569">type</tspan> = NOT NULL</text>
+
+  <!-- Domain dots on right of Row 1 -->
+  <rect x="1352" y="2793" width="14" height="14" rx="3" fill="#3B82F6"/>
+  <text x="1374" y="2805" font-size="13.5" fill="#475569">Core</text>
+  <rect x="1434" y="2793" width="14" height="14" rx="3" fill="#10B981"/>
+  <text x="1456" y="2805" font-size="13.5" fill="#475569">Chat</text>
+  <rect x="1518" y="2793" width="14" height="14" rx="3" fill="#8B5CF6"/>
+  <text x="1540" y="2805" font-size="13.5" fill="#475569">Moderation</text>
+  <rect x="1648" y="2793" width="14" height="14" rx="3" fill="#059669"/>
+  <text x="1670" y="2805" font-size="13.5" fill="#475569">Payments</text>
+  <rect x="1760" y="2793" width="14" height="14" rx="3" fill="#D97706"/>
+  <text x="1782" y="2805" font-size="13.5" fill="#475569">Notifications</text>
+
+  <!-- Row 2: Crow's Foot Notation -->
+  <line x1="64" y1="2838" x2="132" y2="2838" stroke="#64748B" stroke-width="2" marker-end="url(#cf-one)"/>
+  <text x="144" y="2843" font-size="14" fill="#334155">Exactly One (1,1)</text>
+
+  <line x1="316" y1="2838" x2="384" y2="2838" stroke="#64748B" stroke-width="2" marker-end="url(#cf-zero-one)"/>
+  <text x="396" y="2843" font-size="14" fill="#334155">Zero or One (0,1)</text>
+
+  <line x1="566" y1="2838" x2="634" y2="2838" stroke="#64748B" stroke-width="2" marker-end="url(#cf-zero-many)"/>
+  <text x="646" y="2843" font-size="14" fill="#334155">Zero or More (0,N)</text>
+
+  <line x1="834" y1="2838" x2="902" y2="2838" stroke="#64748B" stroke-width="2" marker-end="url(#cf-one-many)"/>
+  <text x="914" y="2843" font-size="14" fill="#334155">One or More (1,N)</text>
+
+  <text x="1856" y="2843" text-anchor="end" font-size="13" fill="#64748B">Source of Truth: TypeORM Migrations (core_db · payments_db · notifications_db)</text>
+</svg>

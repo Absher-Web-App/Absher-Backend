@@ -1115,7 +1115,7 @@
           concepts: [
             {
               title: 'Integer Minor-Unit Money Math',
-              why: 'Avoids floating-point rounding bugs; e.g., 15.01 SAR split_50_50 becomes 7.50 provider + 7.51 client so provider + client + fee = total to the exact halala.',
+              why: 'Avoids floating-point rounding bugs; e.g., 15.01 SYP split_50_50 becomes 7.50 provider + 7.51 client so provider + client + fee = total to the exact piastre.',
               where: 'apps/payments/src/settlement-math.ts:27-44, 68-84',
               code: 'const providerMinor = Math.floor(totalMinor / 2);\nreturn { status: \'split_50_50\', providerMinor, clientMinor: totalMinor - providerMinor, feeMinor: 0 };'
             },

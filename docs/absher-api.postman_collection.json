@@ -93,7 +93,7 @@
             "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"client@absher.sa\",\n  \"password\": \"AbsherDemo123!\"\n}"
+              "raw": "{\n  \"email\": \"client@absher.sy\",\n  \"password\": \"AbsherDemo123!\"\n}"
             }
           }
         },
@@ -120,7 +120,7 @@
             "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"provider.verified@absher.sa\",\n  \"password\": \"AbsherDemo123!\"\n}"
+              "raw": "{\n  \"email\": \"provider.verified@absher.sy\",\n  \"password\": \"AbsherDemo123!\"\n}"
             }
           }
         },
@@ -147,7 +147,7 @@
             "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@absher.sa\",\n  \"password\": \"AbsherDemo123!\"\n}"
+              "raw": "{\n  \"email\": \"admin@absher.sy\",\n  \"password\": \"AbsherDemo123!\"\n}"
             }
           }
         },
@@ -174,7 +174,7 @@
             "url": "{{baseUrl}}/auth/register/client",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Sara Al-Qahtani\",\n  \"email\": \"sara.client@example.com\",\n  \"phone\": \"+966501112233\",\n  \"city\": \"Riyadh\",\n  \"password\": \"StrongPass123!\"\n}"
+              "raw": "{\n  \"fullName\": \"Sara Al-Qahtani\",\n  \"email\": \"sara.client@example.com\",\n  \"phone\": \"+963901112233\",\n  \"city\": \"Damascus\",\n  \"password\": \"StrongPass123!\"\n}"
             }
           }
         },
@@ -201,7 +201,7 @@
             "url": "{{baseUrl}}/auth/register/provider",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Faisal Al-Dossary\",\n  \"email\": \"faisal.provider@example.com\",\n  \"phone\": \"+966504445566\",\n  \"city\": \"Riyadh\",\n  \"password\": \"StrongPass123!\",\n  \"bio\": \"Experienced mobile car wash and errand provider.\"\n}"
+              "raw": "{\n  \"fullName\": \"Faisal Al-Dossary\",\n  \"email\": \"faisal.provider@example.com\",\n  \"phone\": \"+963904445566\",\n  \"city\": \"Damascus\",\n  \"password\": \"StrongPass123!\",\n  \"bio\": \"Experienced mobile car wash and errand provider.\"\n}"
             }
           }
         },
@@ -245,7 +245,7 @@
             "url": "{{baseUrl}}/auth/password/forgot",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"client@absher.sa\"\n}"
+              "raw": "{\n  \"email\": \"client@absher.sy\"\n}"
             }
           }
         },
@@ -272,7 +272,7 @@
             "url": "{{baseUrl}}/auth/password/verify",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"client@absher.sa\",\n  \"code\": \"123456\"\n}"
+              "raw": "{\n  \"email\": \"client@absher.sy\",\n  \"code\": \"123456\"\n}"
             }
           }
         },
@@ -310,7 +310,7 @@
             "url": "{{baseUrl}}/users/me",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Ahmad Al-Mansour\",\n  \"city\": \"Riyadh\"\n}"
+              "raw": "{\n  \"fullName\": \"Ahmad Al-Mansour\",\n  \"city\": \"Damascus\"\n}"
             }
           }
         },
@@ -330,7 +330,7 @@
             "url": "{{baseUrl}}/providers/me",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bio\": \"Fast and reliable service in North Riyadh.\"\n}"
+              "raw": "{\n  \"bio\": \"Fast and reliable service in Damascus.\"\n}"
             }
           }
         },
@@ -434,7 +434,7 @@
             "url": "{{baseUrl}}/posts",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"description\": \"Need exterior and interior car wash in front of my house.\",\n  \"city\": \"Riyadh\",\n  \"area\": \"Al-Olaya\",\n  \"exactAddress\": \"Building 14, Street 5\",\n  \"latitude\": 24.7136,\n  \"longitude\": 46.6753,\n  \"maxPrice\": 80,\n  \"timingType\": \"asap\",\n  \"expiresAt\": \"{{futureExpiresAt}}\"\n}"
+              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"description\": \"Need exterior and interior car wash in front of my house.\",\n  \"city\": \"Damascus\",\n  \"area\": \"Al-Malki\",\n  \"exactAddress\": \"Building 14, Street 5\",\n  \"latitude\": 33.5138,\n  \"longitude\": 36.2765,\n  \"maxPrice\": 80,\n  \"timingType\": \"asap\",\n  \"expiresAt\": \"{{futureExpiresAt}}\"\n}"
             }
           }
         },
@@ -444,11 +444,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/posts?city=Riyadh&sort=newest&limit=20",
+              "raw": "{{baseUrl}}/posts?city=Damascus&sort=newest&limit=20",
               "host": ["{{baseUrl}}"],
               "path": ["posts"],
               "query": [
-                { "key": "city", "value": "Riyadh" },
+                { "key": "city", "value": "Damascus" },
                 { "key": "sort", "value": "newest" },
                 { "key": "limit", "value": "20" }
               ]

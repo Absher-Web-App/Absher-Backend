@@ -16,7 +16,7 @@
   {
     "userId": "22222222-2222-4222-8222-222222222204",
     "fullName": "Khalid Al-Otaibi",
-    "city": "Riyadh",
+    "city": "Damascus",
     "avatarUrl": null,
     "bio": "Demo pending provider account.",
     "verificationStatus": "pending",

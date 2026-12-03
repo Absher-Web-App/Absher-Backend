@@ -171,8 +171,8 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
       .send({
         fullName: `${label} ${userSeq}`,
         email: `chat-client-${userSeq}@absher-e2e.test`,
-        phone: `+96650${String(2000000 + userSeq)}`,
-        city: 'Riyadh',
+        phone: `+96390${String(2000000 + userSeq)}`,
+        city: 'Damascus',
         password: 'StrongTestPassword123!',
       })
       .expect(201);
@@ -190,8 +190,8 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
       .send({
         fullName: `${label} ${userSeq}`,
         email: `chat-provider-${userSeq}@absher-e2e.test`,
-        phone: `+96655${String(2000000 + userSeq)}`,
-        city: 'Riyadh',
+        phone: `+96395${String(2000000 + userSeq)}`,
+        city: 'Damascus',
         password: 'StrongTestPassword123!',
         bio: 'Verified provider',
       })
@@ -224,8 +224,8 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
       .send({
         fullName: `Admin ${userSeq}`,
         email,
-        phone: `+96659${String(2000000 + userSeq)}`,
-        city: 'Riyadh',
+        phone: `+96399${String(2000000 + userSeq)}`,
+        city: 'Damascus',
         password: 'StrongTestPassword123!',
       })
       .expect(201);
@@ -273,11 +273,11 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
       .send({
         categoryId,
         description: 'Need quick errand help with live chat coordination',
-        city: 'Riyadh',
-        area: 'Al Olaya',
+        city: 'Damascus',
+        area: 'Al-Malki',
         exactAddress: 'Tower 5, Gate B',
-        latitude: 24.713552,
-        longitude: 46.675296,
+        latitude: 33.513807,
+        longitude: 36.276528,
         maxPrice: 120,
         timingType: 'asap',
         expiresAt,

@@ -3,6 +3,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { isEmail } from 'class-validator';
 import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
+import { renderNotificationEmail } from './email-template.js';
 import { MailerService } from './mailer.service.js';
 import { toNotificationResponse } from './notifications.dto.js';
 import { NotificationsService } from './notifications.service.js';
@@ -18,7 +19,7 @@ function messageFor(job: NotificationJob): Message {
     case 'offer.created':
       return {
         title: 'New offer received',
-        body: `You received a new offer${job.amount === undefined ? '' : ` of ${job.amount} SAR`} on ${category}.`,
+        body: `You received a new offer${job.amount === undefined ? '' : ` of ${job.amount} SYP`} on ${category}.`,
       };
     case 'offer.accepted':
       return { title: 'Offer accepted', body: 'Your offer was accepted.' };
@@ -104,10 +105,12 @@ export class NotificationsProcessor extends WorkerHost {
       throw new UnrecoverableError('Invalid notification recipient email');
     }
     try {
+      const html = renderNotificationEmail(job.data, message);
       await this.mailer.send(
         job.data.recipientEmail,
         message.title,
         message.body,
+        html,
       );
     } catch (error) {
       this.logger.warn(

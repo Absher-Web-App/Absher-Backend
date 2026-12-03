@@ -125,8 +125,8 @@ describe('Offers & Reviews End-to-End (Core + Payments + Postgres + Redis)', () 
       .send({
         fullName: `${label} ${userSeq}`,
         email: `client-${userSeq}@absher-e2e.test`,
-        phone: `+96650${String(1000000 + userSeq)}`,
-        city: 'Riyadh',
+        phone: `+96390${String(1000000 + userSeq)}`,
+        city: 'Damascus',
         password: 'StrongTestPassword123!',
       })
       .expect(201);
@@ -144,8 +144,8 @@ describe('Offers & Reviews End-to-End (Core + Payments + Postgres + Redis)', () 
       .send({
         fullName: `${label} ${userSeq}`,
         email: `provider-${userSeq}@absher-e2e.test`,
-        phone: `+96655${String(1000000 + userSeq)}`,
-        city: 'Riyadh',
+        phone: `+96395${String(1000000 + userSeq)}`,
+        city: 'Damascus',
         password: 'StrongTestPassword123!',
         bio: 'Experienced technician',
       })
@@ -195,12 +195,12 @@ describe('Offers & Reviews End-to-End (Core + Payments + Postgres + Redis)', () 
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         categoryId,
-        description: 'Need AC maintenance service in Al Olaya apartment',
-        city: 'Riyadh',
-        area: 'Al Olaya',
+        description: 'Need AC maintenance service in Al-Malki apartment',
+        city: 'Damascus',
+        area: 'Al-Malki',
         exactAddress: 'Building 12, Apt 4',
-        latitude: 24.713552,
-        longitude: 46.675296,
+        latitude: 33.513807,
+        longitude: 36.276528,
         maxPrice,
         timingType: 'asap',
         expiresAt,
@@ -798,7 +798,7 @@ describe('Offers & Reviews End-to-End (Core + Payments + Postgres + Redis)', () 
       completedJobsCount: 2,
     });
 
-    // Provider earnings endpoint reflects both released jobs (90 + 45 = 135 SAR)
+    // Provider earnings endpoint reflects both released jobs (90 + 45 = 135 SYP)
     const earnings = await paymentsHttp()
       .get('/v1/payments/earnings')
       .set('Authorization', `Bearer ${provider.token}`)

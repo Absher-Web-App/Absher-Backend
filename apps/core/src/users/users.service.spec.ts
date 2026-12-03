@@ -125,8 +125,8 @@ describe('UsersService', () => {
     const input = {
       fullName: 'Test Client',
       email: 'client@example.test',
-      phone: '+966500000001',
-      city: 'Riyadh',
+      phone: '+963900000001',
+      city: 'Damascus',
       role: 'client' as const,
       passwordHash: 'hash',
       refreshTokenHash: 'session',

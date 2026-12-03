@@ -1694,12 +1694,12 @@ components:
           type: string
           minLength: 8
           maxLength: 20
-          example: '+966501234567'
+          example: '+963901234567'
         city:
           type: string
           minLength: 2
           maxLength: 60
-          example: Riyadh
+          example: Damascus
         password:
           type: string
           format: password
@@ -1725,12 +1725,12 @@ components:
           type: string
           minLength: 8
           maxLength: 20
-          example: '+966559876543'
+          example: '+963959876543'
         city:
           type: string
           minLength: 2
           maxLength: 60
-          example: Riyadh
+          example: Damascus
         password:
           type: string
           format: password
@@ -1741,7 +1741,7 @@ components:
           type: string
           maxLength: 500
           nullable: true
-          example: Fast and reliable personal errands across North Riyadh.
+          example: Fast and reliable personal errands across Damascus.
 
     LoginRequest:
       type: object
@@ -1985,12 +1985,12 @@ components:
           type: string
           minLength: 2
           maxLength: 60
-          example: Riyadh
+          example: Damascus
         area:
           type: string
           minLength: 2
           maxLength: 80
-          example: Al Olaya
+          example: Al-Malki
         exactAddress:
           type: string
           maxLength: 250
@@ -2002,13 +2002,13 @@ components:
           maximum: 90
           nullable: true
           description: Must be provided together with longitude; revealed only while active
-          example: 24.713552
+          example: 33.513807
         longitude:
           type: number
           minimum: -180
           maximum: 180
           nullable: true
-          example: 46.675296
+          example: 36.276528
         maxPrice:
           type: number
           exclusiveMinimum: 0
@@ -2760,7 +2760,7 @@ components:
           example: New offer received
         body:
           type: string
-          example: Omar Al-Harbi offered 65 SAR on your Car Wash request.
+          example: Omar Al-Harbi offered 65 SYP on your Car Wash request.
         postId:
           type: string
           format: uuid

@@ -288,7 +288,7 @@ describe('Payments Service (e2e)', () => {
     expect(unauth.body.error.code).toBe('UNAUTHORIZED');
 
     const expiredToken = jwtService.sign(
-      { sub: clientId, email: 'client@absher.sa', role: 'client' },
+      { sub: clientId, email: 'client@absher.sy', role: 'client' },
       { expiresIn: -10 },
     );
     const expired = await request(app.getHttpServer())
@@ -299,7 +299,7 @@ describe('Payments Service (e2e)', () => {
 
     const providerToken = signToken({
       sub: providerId,
-      email: 'provider@absher.sa',
+      email: 'provider@absher.sy',
       role: 'provider',
     });
     const wrongRole = await request(app.getHttpServer())
@@ -310,7 +310,7 @@ describe('Payments Service (e2e)', () => {
 
     const clientToken = signToken({
       sub: clientId,
-      email: 'client@absher.sa',
+      email: 'client@absher.sy',
       role: 'client',
     });
     await request(app.getHttpServer())
@@ -336,7 +336,7 @@ describe('Payments Service (e2e)', () => {
 
     const clientToken = signToken({
       sub: clientId,
-      email: 'client@absher.sa',
+      email: 'client@absher.sy',
       role: 'client',
     });
 
@@ -366,7 +366,7 @@ describe('Payments Service (e2e)', () => {
 
     const clientToken = signToken({
       sub: clientId,
-      email: 'client@absher.sa',
+      email: 'client@absher.sy',
       role: 'client',
     });
     await request(app.getHttpServer())
@@ -391,7 +391,7 @@ describe('Payments Service (e2e)', () => {
 
     const providerToken = signToken({
       sub: providerId,
-      email: 'provider@absher.sa',
+      email: 'provider@absher.sy',
       role: 'provider',
     });
 
@@ -496,7 +496,7 @@ describe('Payments Service (e2e)', () => {
   it('ThrottlerGuard enforces Redis-backed rate limiting (429) on public user routes', async () => {
     const clientToken = signToken({
       sub: clientId,
-      email: 'client@absher.sa',
+      email: 'client@absher.sy',
       role: 'client',
     });
 

@@ -24,7 +24,7 @@ All 3 routes are proxied by Nginx under `/v1/notifications` and require `Authori
         "id": "b7c42d90-2b3d-4f08-9e94-7a610b61a9e1",
         "type": "offer.created",
         "title": "New offer received",
-        "body": "You received a new offer of 75 SAR on your Car Wash request.",
+        "body": "You received a new offer of 75 SYP on your Car Wash request.",
         "postId": "74f505b2-9008-4260-a3c5-5297d7c4ead0",
         "isRead": false,
         "readAt": null,
@@ -156,7 +156,7 @@ Follow the exact conventions already established in `Absher-Frontend`:
    - `npm run typecheck` passes with 0 errors.
    - `npm run build` succeeds cleanly.
 3. **Manual / Live E2E check against `http://localhost:8080/v1`:**
-   - Log in as `client@absher.sa` / `AbsherDemo123!` → confirm bell badge shows real unread count from `GET /v1/notifications` (`200 OK`).
+   - Log in as `client@absher.sy` / `AbsherDemo123!` → confirm bell badge shows real unread count from `GET /v1/notifications` (`200 OK`).
    - Open bell dropdown → click one unread notification → confirm `PATCH /v1/notifications/:id/read` (`200 OK`), unread badge decrements, and navigation opens the linked post.
    - Click `"Mark all as read"` → confirm `POST /v1/notifications/read-all` (`200 OK`) and unread count becomes `0`.
-   - Log out and log in as `provider.verified@absher.sa` → confirm provider sees their own notifications (no client notifications leaked).
+   - Log out and log in as `provider.verified@absher.sy` → confirm provider sees their own notifications (no client notifications leaked).

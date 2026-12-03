@@ -7,7 +7,7 @@ import { CreatePostRequest, FilterPostsQueryDto } from './post-requests.dto.js';
 const body = {
   categoryId: '11111111-1111-4111-8111-111111111111',
   description: 'A valid service description',
-  city: 'Riyadh',
+  city: 'Damascus',
   area: 'Test Area',
   timingType: 'asap',
   expiresAt: '2099-01-01T12:00:00.000Z',
@@ -60,7 +60,7 @@ describe('NUL characters in text', () => {
     fullName: 'Test Provider',
     email: 'provider@example.test',
     phone: '0500000000',
-    city: 'Riyadh',
+    city: 'Damascus',
     password: 'StrongTestPass123!',
   };
 

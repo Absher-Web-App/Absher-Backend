@@ -24,7 +24,7 @@ All 13 previously reported Client/Provider contract mismatches and both Admin Da
 ### 1. Full Client ↔ Provider Marketplace Journey (`http://localhost:5173`)
 Created and completed live end-to-end:
 - **Post ID:** `74f505b2-9008-4260-a3c5-5297d7c4ead0` (`"Full E2E browser test car wash request"`)
-- **Offer ID:** `7700aa81-ff0f-4c43-aa16-75063d7fa441` (`75` SAR by Omar Al-Harbi)
+- **Offer ID:** `7700aa81-ff0f-4c43-aa16-75063d7fa441` (`75` SYP by Omar Al-Harbi)
 
 | Step | Flow & Route | Verified Live HTTP Calls | Result |
 | --- | --- | --- | --- |
@@ -62,8 +62,8 @@ Created and completed live end-to-end:
 | **Admin Mutations (`:3000`)** | Approve pending provider verification (`Khalid Al-Otaibi` moved to Verified) | `PATCH /v1/admin/verifications/:id` (`200`) | **PASS** |
 | **Sign-Up (`:5173`)** | Register new Client (`Noura Al-Saud`) and new Provider (`Tariq Al-Zahrani`) | `POST /v1/auth/register/client` (`201`), `POST /v1/auth/register/provider` (`201`) | **PASS** |
 | **Decline & Cancel Open (`:5173`)** | Decline incoming offer (post stays `open`), then permanently cancel open post | `POST /v1/posts/:id/offers/:offerId/decline` (`200`), `POST /v1/posts/:id/cancel` (`200`) | **PASS** |
-| **2-Tier Cancel & Re-open — Tier 1 (`:5173`)** | Cancel while `assigned` (`80` SAR) → reopened to `open`, phone removed, `80 · Fully refunded` | `POST /v1/posts/:id/cancel-and-reopen` (`200`), `GET /v1/payments/mine` (`200`) | **PASS** |
-| **2-Tier Cancel & Re-open — Tier 2 (`:5173`)** | Cancel while `on_the_way` (`80` SAR) → reopened to `open`, phone removed, `80 · 50/50 split confirmed` | `POST /v1/posts/:id/depart` (`200`), `POST /v1/posts/:id/cancel-and-reopen` (`200`), `GET /v1/payments/mine` (`200`) | **PASS** |
+| **2-Tier Cancel & Re-open — Tier 1 (`:5173`)** | Cancel while `assigned` (`80` SYP) → reopened to `open`, phone removed, `80 · Fully refunded` | `POST /v1/posts/:id/cancel-and-reopen` (`200`), `GET /v1/payments/mine` (`200`) | **PASS** |
+| **2-Tier Cancel & Re-open — Tier 2 (`:5173`)** | Cancel while `on_the_way` (`80` SYP) → reopened to `open`, phone removed, `80 · 50/50 split confirmed` | `POST /v1/posts/:id/depart` (`200`), `POST /v1/posts/:id/cancel-and-reopen` (`200`), `GET /v1/payments/mine` (`200`) | **PASS** |
 | **Password Reset Flow (`:5173` + Mailpit)** | Forgot → 6-digit OTP email → wrong OTP rejected (`401`) → verify OTP (`200`) → reset password (`204`) → old password rejected (`401`) → new password login (`200`) | `POST /v1/auth/password/forgot` (`204`), `/verify` (`401`/`200`), `/reset` (`204`), `/login` (`401`/`200`) | **PASS** *(tested with `supportsPasswordReset = true` in `src/features/auth/auth.api.ts`)* |
 
 ---

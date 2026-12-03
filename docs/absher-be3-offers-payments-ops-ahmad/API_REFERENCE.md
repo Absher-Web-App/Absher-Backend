@@ -175,11 +175,11 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 {
   "categoryId": "11111111-1111-4111-8111-111111111111",
   "description": "Wash my white Camry parked outside Building B before 4 PM.",
-  "city": "Riyadh",
-  "area": "Al Olaya",
+  "city": "Damascus",
+  "area": "Al-Malki",
   "exactAddress": "King Fahd Rd, Tower B, Parking Spot 14",
-  "latitude": 24.713552,
-  "longitude": 46.675296,
+  "latitude": 33.513807,
+  "longitude": 36.276528,
   "maxPrice": 80,
   "timingType": "asap",
   "expiresAt": "2026-11-26T20:00:00.000Z"
@@ -194,7 +194,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
     "status": "assigned",
     "offersCount": 3,
     "isExpired": false,
-    "counterpartyPhone": "+966559876543",
+    "counterpartyPhone": "+963959876543",
     "assignedProviderId": "33333333-3333-4333-8333-333333333333",
     "assignedAt": "2026-11-26T18:10:00.000Z"
   },

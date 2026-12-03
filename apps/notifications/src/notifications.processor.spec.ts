@@ -22,7 +22,7 @@ function makeRecordedRow(data: NotificationJob) {
     userId: data.recipientUserId,
     type: data.type,
     title: 'New offer received',
-    body: 'You received a new offer of 65 SAR on your request.',
+    body: 'You received a new offer of 65 SYP on your request.',
     postId: data.postId ?? null,
     isRead: false,
     readAt: null,
@@ -160,6 +160,7 @@ describe('NotificationsProcessor', () => {
     expect(send).toHaveBeenCalledWith(
       'person@example.com',
       'Absher password reset code',
+      expect.stringContaining('482910'),
       expect.stringContaining('482910'),
     );
   });
