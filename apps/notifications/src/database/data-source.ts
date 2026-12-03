@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { resolveDatabaseSslConfig } from '../../../../libs/common/src/config-helpers.js';
 import { Notification } from '../entities/notification.entity.js';
 import { InitNotifications1764200000001 } from './migrations/1764200000001-InitNotifications.js';
+import { AddChatNotificationType1764200000002 } from './migrations/1764200000002-AddChatNotificationType.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 const url = process.env.NOTIFICATIONS_DATABASE_URL;
@@ -17,7 +18,10 @@ export const notificationsDataSource = new DataSource({
   url,
   ssl: resolveDatabaseSslConfig(url),
   entities: [Notification],
-  migrations: [InitNotifications1764200000001],
+  migrations: [
+    InitNotifications1764200000001,
+    AddChatNotificationType1764200000002,
+  ],
   synchronize: false,
   migrationsRun: false,
 });

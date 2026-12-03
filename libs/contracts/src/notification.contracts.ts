@@ -5,6 +5,7 @@ export type NotificationEventType =
   | 'post.cancelled'
   | 'job.completed'
   | 'provider.verification_updated'
+  | 'chat.message_received'
   | 'auth.password_reset';
 
 export interface NotificationJob {
@@ -14,6 +15,8 @@ export interface NotificationJob {
   recipientEmail: string;
   recipientName: string;
   postId?: string;
+  conversationId?: string;
+  senderName?: string;
   categoryName?: string;
   amount?: number;
   verificationStatus?: 'verified' | 'rejected';

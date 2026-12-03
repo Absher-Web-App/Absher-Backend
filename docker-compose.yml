@@ -192,8 +192,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (see .env.example)}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@absher.sa}
