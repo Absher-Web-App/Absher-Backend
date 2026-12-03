@@ -1,0 +1,371 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1700" width="1920" height="1700" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.05"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 1 1.5 L 11 6 L 1 10.5 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <!-- Clean Paper Background -->
+  <rect width="1920" height="1700" fill="#F8FAFC"/>
+
+  <!-- =================================================================== -->
+  <!-- HEADER                                                              -->
+  <!-- =================================================================== -->
+  <rect x="0" y="0" width="1920" height="104" fill="#FFFFFF"/>
+  <line x1="0" y1="104" x2="1920" y2="104" stroke="#E2E8F0" stroke-width="1.4"/>
+
+  <text x="40" y="48" font-size="30" font-weight="800" fill="#0F172A">Absher (أبشر) — Role &amp; Permission Design (RBAC + ABAC)</text>
+  <text x="40" y="79" font-size="15.5" fill="#64748B">Fail-Closed Multi-Layer Authorization Pipeline · Server-Assigned Roles · Object Ownership &amp; Verification Gates · Complete Access Matrix</text>
+
+  <rect x="1504" y="26" width="376" height="52" rx="10" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.3"/>
+  <text x="1692" y="49" text-anchor="middle" font-size="13.5" font-weight="800" fill="#334155">AUTHORIZATION ARCHITECTURE</text>
+  <text x="1692" y="68" text-anchor="middle" font-size="12.5" fill="#64748B">PEP / PDP Guard Chain + RBAC Access Matrix</text>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 1: AUTHORIZATION ENFORCEMENT PIPELINE                       -->
+  <!-- =================================================================== -->
+  <rect x="36" y="132" width="1848" height="608" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+  <text x="64" y="172" font-size="18" font-weight="800" fill="#0F172A">1. Request Authorization Pipeline (Fail-Closed Defense-in-Depth)</text>
+  <text x="1856" y="172" text-anchor="end" font-size="14" fill="#64748B">Every external HTTP request traverses all 5 layers before touching domain state</text>
+
+  <!-- 5 Pipeline Stages -->
+  <g transform="translate(64, 204)" filter="url(#card-shadow)">
+    <rect width="316" height="274" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="314.6" height="62" rx="11" fill="#F0FDFA"/>
+    <rect x="0.7" y="52" width="314.6" height="10.7" fill="#F0FDFA"/>
+    <rect x="0.7" y="0.7" width="6" height="62" rx="2" fill="#0D9488"/>
+    <line x1="0" y1="62" x2="316" y2="62" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="14" width="28" height="24" rx="6" fill="#0D9488"/>
+    <text x="30" y="31" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FFFFFF">1</text>
+    <text x="54" y="31" font-size="16.5" font-weight="800" fill="#115E59">Edge Security</text>
+    <text x="54" y="51" font-size="12" font-weight="600" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">nginx/nginx.conf</text>
+    <text x="18" y="92" font-size="13.5" fill="#334155">• Strips spoofed X-User-* headers</text>
+    <text x="18" y="120" font-size="13.5" fill="#334155">• Overwrites X-Forwarded-For IP</text>
+    <text x="18" y="148" font-size="13.5" fill="#334155">• Blocks /internal/* &amp; /uploads/*</text>
+    <text x="18" y="176" font-size="13.5" fill="#334155">• Caps upload body at 6 MB</text>
+    <rect x="14" y="230" width="288" height="30" rx="7" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+    <text x="158" y="249" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991B1B">Blocked routes → 404 Not Found</text>
+  </g>
+
+  <g transform="translate(418, 204)" filter="url(#card-shadow)">
+    <rect width="316" height="274" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="314.6" height="62" rx="11" fill="#FFFBEB"/>
+    <rect x="0.7" y="52" width="314.6" height="10.7" fill="#FFFBEB"/>
+    <rect x="0.7" y="0.7" width="6" height="62" rx="2" fill="#D97706"/>
+    <line x1="0" y1="62" x2="316" y2="62" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="14" width="28" height="24" rx="6" fill="#D97706"/>
+    <text x="30" y="31" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FFFFFF">2</text>
+    <text x="54" y="31" font-size="16.5" font-weight="800" fill="#92400E">Rate Limiting</text>
+    <text x="54" y="51" font-size="12" font-weight="600" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">AppThrottlerGuard</text>
+    <text x="18" y="92" font-size="13.5" fill="#334155">• Redis-backed shared counters</text>
+    <text x="18" y="120" font-size="13.5" fill="#334155">• Global default: 120 req / min</text>
+    <text x="18" y="148" font-size="13.5" fill="#334155">• Auth: 5/m · Chat send: 30/m</text>
+    <text x="18" y="176" font-size="13.5" fill="#334155">• @ThrottleFailClosed on Payments</text>
+    <rect x="14" y="230" width="288" height="30" rx="7" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+    <text x="158" y="249" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991B1B">Limit → 429 · Fail-closed → 503</text>
+  </g>
+
+  <g transform="translate(772, 204)" filter="url(#card-shadow)">
+    <rect width="334" height="274" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="332.6" height="62" rx="11" fill="#EFF6FF"/>
+    <rect x="0.7" y="52" width="332.6" height="10.7" fill="#EFF6FF"/>
+    <rect x="0.7" y="0.7" width="6" height="62" rx="2" fill="#2563EB"/>
+    <line x1="0" y1="62" x2="334" y2="62" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="14" width="28" height="24" rx="6" fill="#2563EB"/>
+    <text x="30" y="31" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FFFFFF">3</text>
+    <text x="54" y="31" font-size="16.5" font-weight="800" fill="#1E3A8A">Authentication</text>
+    <text x="54" y="51" font-size="12" font-weight="600" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">JwtAuthGuard (Global)</text>
+    <text x="18" y="92" font-size="13.5" fill="#334155">• Fail-closed on all HTTP routes</text>
+    <text x="18" y="120" font-size="13.5" fill="#334155">• @Public() explicitly opts out</text>
+    <text x="18" y="148" font-size="13.5" fill="#334155">• Verifies 15m Bearer JWT token</text>
+    <text x="18" y="176" font-size="13.5" fill="#334155">• Refresh: HttpOnly SHA-256 cookie</text>
+    <rect x="14" y="230" width="306" height="30" rx="7" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+    <text x="167" y="249" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991B1B">Missing / invalid JWT → 401</text>
+  </g>
+
+  <g transform="translate(1144, 204)" filter="url(#card-shadow)">
+    <rect width="320" height="274" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="318.6" height="62" rx="11" fill="#F5F3FF"/>
+    <rect x="0.7" y="52" width="318.6" height="10.7" fill="#F5F3FF"/>
+    <rect x="0.7" y="0.7" width="6" height="62" rx="2" fill="#7C3AED"/>
+    <line x1="0" y1="62" x2="320" y2="62" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="14" width="28" height="24" rx="6" fill="#7C3AED"/>
+    <text x="30" y="31" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FFFFFF">4</text>
+    <text x="54" y="31" font-size="16.5" font-weight="800" fill="#5B21B6">Coarse RBAC</text>
+    <text x="54" y="51" font-size="12" font-weight="600" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">RolesGuard (Global)</text>
+    <text x="18" y="92" font-size="13.5" fill="#334155">• Reads @Roles() metadata via</text>
+    <text x="18" y="120" font-size="13.5" fill="#334155">• Reflector.getAllAndOverride</text>
+    <text x="18" y="148" font-size="13.5" fill="#334155">• Roles: client · provider · admin</text>
+    <text x="18" y="176" font-size="13.5" fill="#334155">• Role assigned server-side only</text>
+    <rect x="14" y="230" width="292" height="30" rx="7" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+    <text x="160" y="249" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991B1B">Role mismatch → 403 Forbidden</text>
+  </g>
+
+  <g transform="translate(1502, 204)" filter="url(#card-shadow)">
+    <rect width="354" height="274" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="352.6" height="62" rx="11" fill="#ECFDF5"/>
+    <rect x="0.7" y="52" width="352.6" height="10.7" fill="#ECFDF5"/>
+    <rect x="0.7" y="0.7" width="6" height="62" rx="2" fill="#059669"/>
+    <line x1="0" y1="62" x2="354" y2="62" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="14" width="28" height="24" rx="6" fill="#059669"/>
+    <text x="30" y="31" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FFFFFF">5</text>
+    <text x="54" y="31" font-size="16.5" font-weight="800" fill="#065F46">Object &amp; ABAC Rules</text>
+    <text x="54" y="51" font-size="12" font-weight="600" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">Domain Services (PDP)</text>
+    <text x="18" y="92" font-size="13.5" fill="#334155">• Ownership check (anti-oracle 404)</text>
+    <text x="18" y="120" font-size="13.5" fill="#334155">• Bid gate: verified &amp; !suspended</text>
+    <text x="18" y="148" font-size="13.5" fill="#334155">• Admin self-suspension blocked</text>
+    <text x="18" y="176" font-size="13.5" fill="#334155">• Phone/Pin unlocked on active jobs</text>
+    <rect x="14" y="230" width="326" height="30" rx="7" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+    <text x="177" y="249" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991B1B">Policy fail → 403 / 404 / 409</text>
+  </g>
+
+
+  <!-- Connecting Arrows between Pipeline Stages -->
+  <line x1="380" y1="340" x2="412" y2="340" stroke="#64748B" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <line x1="734" y1="340" x2="766" y2="340" stroke="#64748B" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <line x1="1106" y1="340" x2="1138" y2="340" stroke="#64748B" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <line x1="1464" y1="340" x2="1496" y2="340" stroke="#64748B" stroke-width="2.4" marker-end="url(#arrow)"/>
+
+  <!-- Specialized Auth Channels (Below Pipeline) -->
+  <!-- Channel A: Internal Service-to-Service -->
+  <g transform="translate(64, 514)" filter="url(#card-shadow)">
+    <rect width="876" height="196" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="874.6" height="46" rx="11" fill="#F5F3FF"/>
+    <rect x="0.7" y="36" width="874.6" height="10.7" fill="#F5F3FF"/>
+    <rect x="0.7" y="0.7" width="6" height="46" rx="2" fill="#7C3AED"/>
+    <line x1="0" y1="46" x2="876" y2="46" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="20" y="30" font-size="16" font-weight="800" fill="#5B21B6">Service-to-Service Channel — InternalApiKeyGuard</text>
+    <text x="856" y="29" text-anchor="end" font-size="12.5" font-weight="600" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">POST /internal/payments/hold</text>
+
+    <text x="20" y="80" font-size="14" fill="#334155">• <tspan font-weight="700" fill="#0F172A">Network Isolation:</tspan> Nginx blocks all external /internal/* traffic with HTTP 404.</text>
+    <text x="20" y="108" font-size="14" fill="#334155">• <tspan font-weight="700" fill="#0F172A">Guard Bypass &amp; Secret Check:</tspan> Marked @Public() + @UseGuards(InternalApiKeyGuard);</text>
+    <text x="34" y="132" font-size="13.5" fill="#475569">verifies x-internal-api-key via crypto.timingSafeEqual (constant-time comparison).</text>
+    <text x="20" y="164" font-size="14" fill="#334155">• <tspan font-weight="700" fill="#0F172A">Failure Mode:</tspan> Missing, empty, or mismatched key immediately returns <tspan font-weight="700" fill="#991B1B">401 Unauthorized</tspan>.</text>
+  </g>
+
+  <!-- Channel B: WebSocket Auth -->
+  <g transform="translate(980, 514)" filter="url(#card-shadow)">
+    <rect width="876" height="196" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="0.7" y="0.7" width="874.6" height="46" rx="11" fill="#ECFDF5"/>
+    <rect x="0.7" y="36" width="874.6" height="10.7" fill="#ECFDF5"/>
+    <rect x="0.7" y="0.7" width="6" height="46" rx="2" fill="#059669"/>
+    <line x1="0" y1="46" x2="876" y2="46" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="20" y="30" font-size="16" font-weight="800" fill="#065F46">Real-Time WebSocket Channel — RealtimeGateway</text>
+    <text x="856" y="29" text-anchor="end" font-size="12.5" font-weight="600" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">WSS /socket.io/ (/realtime)</text>
+
+    <text x="20" y="80" font-size="14" fill="#334155">• <tspan font-weight="700" fill="#0F172A">Handshake Auth:</tspan> Verifies Bearer JWT on connect + checks user is not suspended in DB.</text>
+    <text x="20" y="108" font-size="14" fill="#334155">• <tspan font-weight="700" fill="#0F172A">Room Isolation:</tspan> Auto-joins private user:{userId} room for live bell notifications.</text>
+    <text x="20" y="136" font-size="14" fill="#334155">• <tspan font-weight="700" fill="#0F172A">Chat Authorization:</tspan> Joining conv:{id} verifies caller is conversation client_id or provider_id.</text>
+    <text x="20" y="164" font-size="14" fill="#334155">• <tspan font-weight="700" fill="#0F172A">Rate Guard:</tspan> Typing indicators throttled with 400ms per-socket cooldown; HTTP send 30/min.</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 2: ROLE & PERMISSION ACCESS MATRIX                          -->
+  <!-- =================================================================== -->
+  <rect x="36" y="768" width="1848" height="798" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+  <text x="64" y="810" font-size="18" font-weight="800" fill="#0F172A">2. Role &amp; Permission Access Matrix (RBAC + Ownership &amp; Verification Gates)</text>
+  <text x="1856" y="810" text-anchor="end" font-size="14" fill="#64748B">Verified across all controllers in apps/core, apps/payments &amp; apps/notifications</text>
+
+  <rect x="64" y="836" width="1792" height="48" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="82" y="866" text-anchor="start" font-size="14.5" font-weight="800" fill="#1E293B">Resource / Capability &amp; Routes</text>
+  <text x="699" y="866" text-anchor="middle" font-size="14.5" font-weight="800" fill="#1E293B">Guest (Unauth)</text>
+  <text x="936" y="866" text-anchor="middle" font-size="14.5" font-weight="800" fill="#1E293B">Client</text>
+  <text x="1208" y="866" text-anchor="middle" font-size="14.5" font-weight="800" fill="#1E293B">Provider</text>
+  <text x="1486" y="866" text-anchor="middle" font-size="14.5" font-weight="800" fill="#1E293B">Admin</text>
+  <text x="1740" y="866" text-anchor="middle" font-size="14.5" font-weight="800" fill="#1E293B">Internal S2S</text>
+  <rect x="64" y="884" width="1792" height="54" fill="#FFFFFF"/>
+  <line x1="64" y1="938" x2="1856" y2="938" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="907" font-size="14" font-weight="700" fill="#0F172A">Health &amp; Service Categories</text>
+  <text x="82" y="926" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">GET /v1/health*, GET /v1/categories</text>
+  <rect x="606" y="895" width="186" height="32" rx="8" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="699" y="916" text-anchor="middle" font-size="12.8" font-weight="700" fill="#065F46">Allow (@Public)</text>
+  <rect x="816" y="895" width="240" height="32" rx="8" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="936" y="916" text-anchor="middle" font-size="12.8" font-weight="700" fill="#065F46">Allow</text>
+  <rect x="1080" y="895" width="256" height="32" rx="8" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="1208" y="916" text-anchor="middle" font-size="12.8" font-weight="700" fill="#065F46">Allow</text>
+  <rect x="1360" y="895" width="252" height="32" rx="8" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="1486" y="916" text-anchor="middle" font-size="12.8" font-weight="700" fill="#065F46">Allow</text>
+  <rect x="1636" y="895" width="208" height="32" rx="8" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="1740" y="916" text-anchor="middle" font-size="12.8" font-weight="700" fill="#64748B">—</text>
+  <rect x="64" y="938" width="1792" height="54" fill="#F8FAFC"/>
+  <line x1="64" y1="992" x2="1856" y2="992" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="961" font-size="14" font-weight="700" fill="#0F172A">Auth &amp; Session Lifecycle</text>
+  <text x="82" y="980" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">/v1/auth/register/{client|provider}, login, refresh, logout</text>
+  <rect x="606" y="949" width="186" height="32" rx="8" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+  <text x="699" y="970" text-anchor="middle" font-size="12.8" font-weight="700" fill="#92400E">Allow (Role Fixed)</text>
+  <rect x="816" y="949" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="970" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Session</text>
+  <rect x="1080" y="949" width="256" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1208" y="970" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Session</text>
+  <rect x="1360" y="949" width="252" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1486" y="970" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Session</text>
+  <rect x="1636" y="949" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="970" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="992" width="1792" height="54" fill="#FFFFFF"/>
+  <line x1="64" y1="1046" x2="1856" y2="1046" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1015" font-size="14" font-weight="700" fill="#0F172A">Own Account Profile</text>
+  <text x="82" y="1034" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">GET / PATCH /v1/users/me</text>
+  <rect x="606" y="1003" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1024" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1003" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1024" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Only</text>
+  <rect x="1080" y="1003" width="256" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1208" y="1024" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Only</text>
+  <rect x="1360" y="1003" width="252" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1486" y="1024" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Only</text>
+  <rect x="1636" y="1003" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1024" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="1046" width="1792" height="54" fill="#F8FAFC"/>
+  <line x1="64" y1="1100" x2="1856" y2="1100" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1069" font-size="14" font-weight="700" fill="#0F172A">Provider Profile &amp; Private ID Upload</text>
+  <text x="82" y="1088" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">GET/PATCH /v1/providers/me, POST /me/verification, GET /:id</text>
+  <rect x="606" y="1057" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1078" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1057" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1078" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Public /:id Only</text>
+  <rect x="1080" y="1057" width="256" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1208" y="1078" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Manage Own + Upload ID</text>
+  <rect x="1360" y="1057" width="252" height="32" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
+  <text x="1486" y="1078" text-anchor="middle" font-size="12.8" font-weight="700" fill="#5B21B6">Public /:id + Stream ID</text>
+  <rect x="1636" y="1057" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1078" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="1100" width="1792" height="54" fill="#FFFFFF"/>
+  <line x1="64" y1="1154" x2="1856" y2="1154" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1123" font-size="14" font-weight="700" fill="#0F172A">Job Posts — Create, Mine &amp; Cancel Open</text>
+  <text x="82" y="1142" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">POST /v1/posts, GET /posts/mine, POST /posts/:id/cancel</text>
+  <rect x="606" y="1111" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1132" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1111" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1132" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Only (Not Suspended)</text>
+  <rect x="1080" y="1111" width="256" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1208" y="1132" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1360" y="1111" width="252" height="32" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
+  <text x="1486" y="1132" text-anchor="middle" font-size="12.8" font-weight="700" fill="#5B21B6">Read All (/admin/posts)</text>
+  <rect x="1636" y="1111" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1132" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="1154" width="1792" height="54" fill="#F8FAFC"/>
+  <line x1="64" y1="1208" x2="1856" y2="1208" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1177" font-size="14" font-weight="700" fill="#0F172A">Job Posts — Open Feed &amp; Job Progression</text>
+  <text x="82" y="1196" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">GET /v1/posts, POST /posts/:id/{depart|start}</text>
+  <rect x="606" y="1165" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1186" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1165" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1186" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own /:id Only</text>
+  <rect x="1080" y="1165" width="256" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1208" y="1186" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Feed + Assigned Only</text>
+  <rect x="1360" y="1165" width="252" height="32" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
+  <text x="1486" y="1186" text-anchor="middle" font-size="12.8" font-weight="700" fill="#5B21B6">Read All (/admin/posts)</text>
+  <rect x="1636" y="1165" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1186" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="1208" width="1792" height="54" fill="#FFFFFF"/>
+  <line x1="64" y1="1262" x2="1856" y2="1262" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1231" font-size="14" font-weight="700" fill="#0F172A">Offers — Submit Bid &amp; My Offers</text>
+  <text x="82" y="1250" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">POST /v1/posts/:id/offers, GET /v1/offers/mine</text>
+  <rect x="606" y="1219" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1240" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1219" width="240" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="936" y="1240" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1080" y="1219" width="256" height="32" rx="8" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+  <text x="1208" y="1240" text-anchor="middle" font-size="12.8" font-weight="700" fill="#92400E">Verified &amp; !Suspended</text>
+  <rect x="1360" y="1219" width="252" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1486" y="1240" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1636" y="1219" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1240" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="1262" width="1792" height="54" fill="#F8FAFC"/>
+  <line x1="64" y1="1316" x2="1856" y2="1316" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1285" font-size="14" font-weight="700" fill="#0F172A">Offers — Review, Accept, Cancel-Reopen &amp; Complete</text>
+  <text x="82" y="1304" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">GET /posts/:id/offers, accept, decline, cancel-and-reopen, complete</text>
+  <rect x="606" y="1273" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1294" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1273" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1294" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Post Only</text>
+  <rect x="1080" y="1273" width="256" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1208" y="1294" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1360" y="1273" width="252" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1486" y="1294" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1636" y="1273" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1294" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="1316" width="1792" height="54" fill="#FFFFFF"/>
+  <line x1="64" y1="1370" x2="1856" y2="1370" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1339" font-size="14" font-weight="700" fill="#0F172A">Real-Time Chat &amp; Conversations</text>
+  <text x="82" y="1358" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">/v1/conversations/* &amp; Socket.IO /realtime</text>
+  <rect x="606" y="1327" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1348" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1327" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1348" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Participant Only</text>
+  <rect x="1080" y="1327" width="256" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1208" y="1348" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Participant Only</text>
+  <rect x="1360" y="1327" width="252" height="32" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
+  <text x="1486" y="1348" text-anchor="middle" font-size="12.8" font-weight="700" fill="#5B21B6">Read-Only Audit (/admin)</text>
+  <rect x="1636" y="1327" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1348" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="1370" width="1792" height="54" fill="#F8FAFC"/>
+  <line x1="64" y1="1424" x2="1856" y2="1424" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1393" font-size="14" font-weight="700" fill="#0F172A">Payments &amp; Escrow Ledger</text>
+  <text x="82" y="1412" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">GET /v1/payments/{mine|earnings}, POST /internal/payments/hold</text>
+  <rect x="606" y="1381" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1402" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1381" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1402" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">/mine (Own Only)</text>
+  <rect x="1080" y="1381" width="256" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1208" y="1402" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">/earnings (Own Only)</text>
+  <rect x="1360" y="1381" width="252" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1486" y="1402" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1636" y="1381" width="208" height="32" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
+  <text x="1740" y="1402" text-anchor="middle" font-size="12.8" font-weight="700" fill="#5B21B6">Hold (API Key)</text>
+  <rect x="64" y="1424" width="1792" height="54" fill="#FFFFFF"/>
+  <line x1="64" y1="1478" x2="1856" y2="1478" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1447" font-size="14" font-weight="700" fill="#0F172A">In-App Notifications Bell Inbox</text>
+  <text x="82" y="1466" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">GET /v1/notifications, PATCH /:id/read, POST /read-all</text>
+  <rect x="606" y="1435" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1456" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1435" width="240" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="936" y="1456" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Inbox Only</text>
+  <rect x="1080" y="1435" width="256" height="32" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="1208" y="1456" text-anchor="middle" font-size="12.8" font-weight="700" fill="#1E40AF">Own Inbox Only</text>
+  <rect x="1360" y="1435" width="252" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1486" y="1456" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1636" y="1435" width="208" height="32" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
+  <text x="1740" y="1456" text-anchor="middle" font-size="12.8" font-weight="700" fill="#5B21B6">BullMQ Enqueue</text>
+  <rect x="64" y="1478" width="1792" height="54" fill="#F8FAFC"/>
+  <line x1="64" y1="1532" x2="1856" y2="1532" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="1501" font-size="14" font-weight="700" fill="#0F172A">Admin Console &amp; Category Management</text>
+  <text x="82" y="1520" font-size="11.5" fill="#64748B" font-family="'JetBrains Mono', Consolas, monospace">/v1/admin/* (KPIs, verify, moderation, suspend) · POST/PATCH /categories</text>
+  <rect x="606" y="1489" width="186" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="699" y="1510" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">401 Unauth</text>
+  <rect x="816" y="1489" width="240" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="936" y="1510" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1080" y="1489" width="256" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1208" y="1510" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">403 Forbidden</text>
+  <rect x="1360" y="1489" width="252" height="32" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
+  <text x="1486" y="1510" text-anchor="middle" font-size="12.8" font-weight="700" fill="#5B21B6">Full (No Self-Suspend)</text>
+  <rect x="1636" y="1489" width="208" height="32" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="1740" y="1510" text-anchor="middle" font-size="12.8" font-weight="700" fill="#991B1B">Deny</text>
+  <rect x="64" y="836" width="1792" height="696" rx="10" fill="none" stroke="#CBD5E1" stroke-width="1.4"/>
+
+
+  <!-- =================================================================== -->
+  <!-- LEGEND BAR                                                          -->
+  <!-- =================================================================== -->
+  <rect x="36" y="1594" width="1848" height="74" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.4"/>
+
+  <rect x="64" y="1617" width="110" height="28" rx="7" fill="#ECFDF5" stroke="#A7F3D0"/>
+  <text x="119" y="1635" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065F46">Public / Allow</text>
+
+  <rect x="192" y="1617" width="196" height="28" rx="7" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="290" y="1635" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E40AF">Scoped (Own / Participant)</text>
+
+  <rect x="406" y="1617" width="214" height="28" rx="7" fill="#FFFBEB" stroke="#FDE68A"/>
+  <text x="513" y="1635" text-anchor="middle" font-size="12.5" font-weight="700" fill="#92400E">Gated (Verified / Role Fixed)</text>
+
+  <rect x="638" y="1617" width="178" height="28" rx="7" fill="#F5F3FF" stroke="#DDD6FE"/>
+  <text x="727" y="1635" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5B21B6">Admin / Internal S2S</text>
+
+  <rect x="834" y="1617" width="154" height="28" rx="7" fill="#FEF2F2" stroke="#FECACA"/>
+  <text x="911" y="1635" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991B1B">Denied (401 / 403)</text>
+
+  <text x="1856" y="1636" text-anchor="end" font-size="13" fill="#64748B">Security Invariant: Counterparty phone, exact address &amp; map pin are stripped from DTOs outside assigned / on_the_way / in_progress</text>
+</svg>

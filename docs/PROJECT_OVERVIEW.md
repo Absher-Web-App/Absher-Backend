@@ -10,6 +10,12 @@
 | **API Entry Point** | `http://localhost:8080/v1/*` & `ws://localhost:8080/socket.io/` (via Nginx Gateway) |
 | **System Diagram** | [system-design.svg](./system-design.svg) |
 | **Database ERD** | [database-erd.svg](./database-erd.svg) |
+| **Role & Permission Design** | [role-permission-design.svg](./role-permission-design.svg) |
+| **Performance Report** | [PERFORMANCE_OPTIMIZATION.md](./PERFORMANCE_OPTIMIZATION.md) |
+| **Testing Strategy** | [TESTING.md](./TESTING.md) |
+| **CI/CD Pipeline** | [CICD.md](./CICD.md) |
+| **AI Tools & Workflow** | [AI_TOOLS.md](./AI_TOOLS.md) |
+| **OpenAPI / Swagger** | [swagger.json](./swagger.json) |
 
 ---
 
