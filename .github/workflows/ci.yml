@@ -65,6 +65,11 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 1025:1025
+          - 8025:8025
       redis:
         image: redis:7-alpine
         ports:
@@ -80,6 +85,13 @@ jobs:
       DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/core_test
       PAYMENTS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/payments_test
       NOTIFICATIONS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/notifications_test
+      TEST_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/core_test
+      TEST_PAYMENTS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/payments_test
+      TEST_NOTIFICATIONS_DATABASE_URL: postgresql://absher:absher_test_pass@localhost:5432/notifications_test
+      TEST_REDIS_URL: redis://localhost:6379
+      TEST_SMTP_HOST: localhost
+      TEST_SMTP_PORT: '1025'
+      TEST_MAILPIT_URL: http://localhost:8025
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-test-jwt-secret-key-minimum-32-chars
       JWT_EXPIRES_IN: 15m
@@ -130,5 +142,54 @@ jobs:
       - name: Run Payments migrations against payments_test
         run: npm run migration:run:payments
 
+      - name: Run Notifications migrations against notifications_test
+        run: npm run migration:run:notifications
+
+      - name: Run integration test suite (if present)
+        run: npx vitest run --config ./vitest.config.int.ts --passWithNoTests
+
       - name: Run E2E test suite (Vitest + Supertest)
         run: npm run test:e2e
+
+  docker:
+    name: Docker Image Build & Runtime Smoke Check
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production multi-stage Docker image
+        run: docker build -t absher-backend:ci .
+
+      - name: Verify non-root user, ESM entrypoints, CLI data-sources, and bcrypt native prebuild
+        run: |
+          docker run --rm absher-backend:ci node --input-type=module -e "
+            import { existsSync } from 'node:fs';
+            import bcrypt from 'bcrypt';
+            if (process.getuid() === 0) throw new Error('Container running as root');
+            for (const f of [
+              'dist/apps/core/main.js',
+              'dist/apps/payments/main.js',
+              'dist/apps/notifications/main.js',
+              'dist-cli/core/apps/core/src/database/data-source.js',
+              'dist-cli/core/apps/core/src/database/seed.js',
+              'dist-cli/payments/apps/payments/src/database/data-source.js',
+            ]) {
+              if (!existsSync(f)) throw new Error('Missing build artifact: ' + f);
+            }
+            const { coreDataSource } = await import('./dist-cli/core/apps/core/src/database/data-source.js');
+            const { paymentsDataSource } = await import('./dist-cli/payments/apps/payments/src/database/data-source.js');
+            if (coreDataSource.options.ssl?.rejectUnauthorized !== true) {
+              throw new Error('Core data-source production SSL rejectUnauthorized must be true');
+            }
+            if (paymentsDataSource.options.ssl?.rejectUnauthorized !== true) {
+              throw new Error('Payments data-source production SSL rejectUnauthorized must be true');
+            }
+            const hash = await bcrypt.hash('smoke-test', 4);
+            if (!(await bcrypt.compare('smoke-test', hash))) {
+              throw new Error('bcrypt native check failed');
+            }
+            console.log('Docker runtime smoke check passed');
+          "

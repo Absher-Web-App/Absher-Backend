@@ -6,7 +6,11 @@ import { RedisModule } from '@absher/common';
 import { databaseConfig } from './config/database.config.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { jwtConfig } from './config/jwt.config.js';
-import { redisConfig } from './config/redis.config.js';
+import {
+  redisConfig,
+  redisPubsubConfig,
+  redisQueueConfig,
+} from './config/redis.config.js';
 import { uploadConfig } from './config/upload.config.js';
 
 @Module({
@@ -14,7 +18,14 @@ import { uploadConfig } from './config/upload.config.js';
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: envValidationSchema,
-      load: [databaseConfig, jwtConfig, redisConfig, uploadConfig],
+      load: [
+        databaseConfig,
+        jwtConfig,
+        redisConfig,
+        redisQueueConfig,
+        redisPubsubConfig,
+        uploadConfig,
+      ],
     }),
     RedisModule,
     TypeOrmModule.forRootAsync({
@@ -26,18 +37,24 @@ import { uploadConfig } from './config/upload.config.js';
         synchronize: false,
         migrationsRun: false,
         maxQueryExecutionTime: 200,
-        ssl: db.ssl ? { rejectUnauthorized: false } : false,
+        ssl: db.ssl
+          ? {
+              rejectUnauthorized: db.rejectUnauthorized,
+              ...(db.ca ? { ca: db.ca } : {}),
+            }
+          : false,
       }),
     }),
     BullModule.forRootAsync({
-      inject: [redisConfig.KEY],
-      useFactory: (redis: ConfigType<typeof redisConfig>) => ({
+      inject: [redisQueueConfig.KEY],
+      useFactory: (redis: ConfigType<typeof redisQueueConfig>) => ({
         connection: {
           host: redis.host,
           port: redis.port,
           username: redis.username,
           password: redis.password,
           db: redis.db,
+          ...(redis.tls ? { tls: redis.tls } : {}),
         },
         defaultJobOptions: {
           attempts: 3,

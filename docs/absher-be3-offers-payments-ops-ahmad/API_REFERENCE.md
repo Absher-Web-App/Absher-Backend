@@ -118,7 +118,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 | `GET` | `/v1/offers/mine` | `listMyOffers` | **`BE-3`** | `provider` | `200` | Provider's offers & active jobs (`?status&page&limit`). Unlocks client phone, `exactAddress`, and map pin ONLY on active accepted jobs. |
 | `POST` | `/v1/posts/:id/offers/:offerId/decline` | `declineOffer` | **`BE-3`** | `client` | `200` | Decline one pending offer (`pending -> rejected`) while keeping the post `open`. |
 | `POST` | `/v1/posts/:id/offers/:offerId/accept` | `acceptOffer` | **`BE-3`** | `client` | `200` | Accept one offer: re-checks provider not suspended → sync `POST /internal/payments/hold` (`Idempotency-Key: hold-{offerId}`) → local tx assigns post & rejects other offers (compensating `refund_full` on failure) → unlocks two-way phone/pin → queues `offer.accepted` notification. |
-| `POST` | `/v1/posts/:id/cancel-and-reopen` | `cancelAndReopenPost` | **`BE-3`** | `client` | `200` | Mandatory `reason` (+ optional `newExpiresAt` for expired ASAP). `assigned` → queues `refund_full` (100%); `on_the_way` → queues `split_50_50` (50/50); `in_progress` → `409 Conflict`. Re-opens post, logs `POST_CANCELLATIONS`, re-hides phones/pin. |
+| `POST` | `/v1/posts/:id/cancel-and-reopen` | `cancelAndReopenPost` | **`BE-3`** | `client` | `200` | Mandatory `reason` (+ optional `newExpiresAt` for expired ASAP). `assigned` → queues `refund_full` (100%); `on_the_way` → queues `split_50_50` (50/50); `in_progress` → `409 Conflict`. Re-opens post (`open`) — or sets `cancelled` if expired ASAP without `newExpiresAt` — logs `POST_CANCELLATIONS`, re-hides phones/pin. |
 
 ---
 
@@ -134,10 +134,11 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 
 | Method | Path | `operationId` | BE Owner | Auth | Status | Purpose |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| `GET` | `/v1/admin/categories` | `listAdminCategories` | **`BE-1`** | `admin` | `200` | List all service categories (active & inactive) for Admin management. |
 | `GET` | `/v1/admin/overview` | `getAdminOverview` | **`BE-1`** | `admin` | `200` | Live KPI counts (`totalUsers`, `clientsCount`, `providersCount`, `suspendedProvidersCount`, `openPostsCount`, `activePostsCount`, `completedPostsCount`, `cancelledPostsCount`, `unreadModerationCount`, `pendingVerificationsCount`). |
 | `GET` | `/v1/admin/users` | `listAdminUsers` | **`BE-1`** | `admin` | `200` | Paginated Clients & Providers list (`?role=all\|client\|provider&isSuspended&search&page&limit`) with rating, jobs count & `verificationStatus`. |
 | `GET` | `/v1/admin/posts` | `listAdminPosts` | **`BE-1`** | `admin` | `200` | Paginated list of all platform service posts (`?status&city&categoryId&page&limit`); click any row to open `GET /v1/posts/:id`. |
-| `GET` | `/v1/admin/moderation` | `listModerationItems` | **`BE-1`** | `admin` | `200` | Paginated inbox of `ADMIN_NOTES` & `POST_CANCELLATIONS` (`?type=all\|admin_note\|cancellation&adminStatus&page&limit`). |
+| `GET` | `/v1/admin/moderation` | `listModerationItems` | **`BE-1`** | `admin` | `200` | Paginated inbox of `ADMIN_NOTES` & `POST_CANCELLATIONS` (`?type=all\|admin_note\|cancellation&adminStatus&page&limit`; when `type=all`, `page * limit <= 1000`, otherwise `400`). |
 | `PATCH` | `/v1/admin/moderation/:type/:id` | `updateModerationStatus` | **`BE-1`** | `admin` | `200` | Update `adminStatus` (`reviewed` \| `action_taken`) and optional `adminActionLog`. |
 | `PATCH` | `/v1/admin/users/:id/suspend` | `setUserSuspension` | **`BE-1`** | `admin` | `200` | Toggle `isSuspended` (`403` on self-suspend). Revokes refresh token; blocks new bids/acceptances while allowing already-active jobs to settle cleanly. |
 | `GET` | `/v1/admin/verifications` | `listProviderVerifications` | **`BE-1`** | `admin` | `200` | Paginated queue of provider ID verification requests (`?status=pending\|verified\|rejected\|unverified\|all&page&limit`). |
@@ -174,11 +175,11 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 {
   "categoryId": "11111111-1111-4111-8111-111111111111",
   "description": "Wash my white Camry parked outside Building B before 4 PM.",
-  "city": "Riyadh",
-  "area": "Al Olaya",
+  "city": "Damascus",
+  "area": "Al-Malki",
   "exactAddress": "King Fahd Rd, Tower B, Parking Spot 14",
-  "latitude": 24.713552,
-  "longitude": 46.675296,
+  "latitude": 33.513807,
+  "longitude": 36.276528,
   "maxPrice": 80,
   "timingType": "asap",
   "expiresAt": "2026-11-26T20:00:00.000Z"
@@ -193,7 +194,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
     "status": "assigned",
     "offersCount": 3,
     "isExpired": false,
-    "counterpartyPhone": "+966559876543",
+    "counterpartyPhone": "+963959876543",
     "assignedProviderId": "33333333-3333-4333-8333-333333333333",
     "assignedAt": "2026-11-26T18:10:00.000Z"
   },

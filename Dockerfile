@@ -11,6 +11,7 @@ COPY . .
 RUN npm run build:all \
   && npx tsc -p apps/core/tsconfig.cli.json \
   && npx tsc -p apps/payments/tsconfig.cli.json \
+  && npx tsc -p apps/notifications/tsconfig.cli.json \
   && npm prune --omit=dev
 
 # 3. Slim non-root runtime image (Native ESM requires package.json in runtime stage)

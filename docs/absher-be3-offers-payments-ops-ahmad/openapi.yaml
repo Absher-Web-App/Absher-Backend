@@ -868,6 +868,11 @@ paths:
     post:
       tags: [Offers]
       summary: 2-Tier Client Cancel & Re-open (`assigned` -> 100% refund; `on_the_way` -> 50/50 split; `in_progress` -> 409)
+      description: >
+        Logs `POST_CANCELLATIONS`, marks the accepted offer `cancelled`, enqueues payment
+        settlement (`refund_full` or `split_50_50`), and re-hides phones/pin. Reopens the
+        post (`status: open`) unless it is an already-expired ASAP post cancelled without
+        `newExpiresAt`, in which case the post transitions to `status: cancelled`.
       operationId: cancelAndReopenPost
       parameters:
         - $ref: '#/components/parameters/ResourceId'
@@ -879,7 +884,7 @@ paths:
               $ref: '#/components/schemas/CancelReopenRequest'
       responses:
         '200':
-          description: Auto-accepted cancellation logged for Admin, settlement job queued, post re-opened, phones re-hidden
+          description: Auto-accepted cancellation logged for Admin, settlement job queued, phones re-hidden, and post re-opened (`open`) — or marked `cancelled` if an expired ASAP post was cancelled without `newExpiresAt`
           content:
             application/json:
               schema:
@@ -930,8 +935,31 @@ paths:
           $ref: '#/components/responses/ConflictError'
 
   # ============================================================
-  # ADMIN DASHBOARD (OVERVIEW, USERS, POSTS, MODERATION, VERIFICATIONS)
+  # ADMIN DASHBOARD (CATEGORIES, OVERVIEW, USERS, POSTS, MODERATION, VERIFICATIONS)
   # ============================================================
+  /admin/categories:
+    get:
+      tags: [Admin]
+      summary: List all service categories including inactive ones (`@Roles('admin')`)
+      operationId: listAdminCategories
+      responses:
+        '200':
+          description: List of all service categories (active and inactive)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CategoryResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
   /admin/overview:
     get:
       tags: [Admin]
@@ -1050,10 +1078,16 @@ paths:
     get:
       tags: [Admin]
       summary: List private client notes and post-assignment cancellation logs (`@Roles('admin')`)
+      description: >
+        Returns a unified, newest-first (`createdAt DESC, id DESC`) paginated inbox of
+        `ADMIN_NOTES` and `POST_CANCELLATIONS`. When `type=all`, `page * limit` must not
+        exceed `1000` (`400 VALIDATION_FAILED` otherwise); pass `type=admin_note` or
+        `type=cancellation` (or filter by `adminStatus`) to paginate deeper into a single source.
       operationId: listModerationItems
       parameters:
         - name: type
           in: query
+          description: Filter source (`all` combines both tables with `page * limit <= 1000`; single types have no 1000-item window cap)
           schema:
             type: string
             enum: [all, admin_note, cancellation]
@@ -1064,12 +1098,14 @@ paths:
             $ref: '#/components/schemas/AdminStatus'
         - name: page
           in: query
+          description: 1-based page number (`page * limit <= 1000` when `type=all`)
           schema:
             type: integer
             minimum: 1
             default: 1
         - name: limit
           in: query
+          description: Page size (`1..50`; `page * limit <= 1000` when `type=all`)
           schema:
             type: integer
             minimum: 1
@@ -1658,12 +1694,12 @@ components:
           type: string
           minLength: 8
           maxLength: 20
-          example: '+966501234567'
+          example: '+963901234567'
         city:
           type: string
           minLength: 2
           maxLength: 60
-          example: Riyadh
+          example: Damascus
         password:
           type: string
           format: password
@@ -1689,12 +1725,12 @@ components:
           type: string
           minLength: 8
           maxLength: 20
-          example: '+966559876543'
+          example: '+963959876543'
         city:
           type: string
           minLength: 2
           maxLength: 60
-          example: Riyadh
+          example: Damascus
         password:
           type: string
           format: password
@@ -1705,7 +1741,7 @@ components:
           type: string
           maxLength: 500
           nullable: true
-          example: Fast and reliable personal errands across North Riyadh.
+          example: Fast and reliable personal errands across Damascus.
 
     LoginRequest:
       type: object
@@ -1949,12 +1985,12 @@ components:
           type: string
           minLength: 2
           maxLength: 60
-          example: Riyadh
+          example: Damascus
         area:
           type: string
           minLength: 2
           maxLength: 80
-          example: Al Olaya
+          example: Al-Malki
         exactAddress:
           type: string
           maxLength: 250
@@ -1966,13 +2002,13 @@ components:
           maximum: 90
           nullable: true
           description: Must be provided together with longitude; revealed only while active
-          example: 24.713552
+          example: 33.513807
         longitude:
           type: number
           minimum: -180
           maximum: 180
           nullable: true
-          example: 46.675296
+          example: 36.276528
         maxPrice:
           type: number
           exclusiveMinimum: 0
@@ -2208,7 +2244,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: Optional new future expiry if an ASAP post's original expiresAt has already passed
+          description: Optional new future expiry for an expired ASAP post (if provided, post reopens as `open`; if omitted on an expired ASAP post, post closes as `cancelled`)
 
     CancelReopenResponse:
       type: object
@@ -2724,7 +2760,7 @@ components:
           example: New offer received
         body:
           type: string
-          example: Omar Al-Harbi offered 65 SAR on your Car Wash request.
+          example: Omar Al-Harbi offered 65 SYP on your Car Wash request.
         postId:
           type: string
           format: uuid

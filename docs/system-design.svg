@@ -1,0 +1,484 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1160" width="1600" height="1160" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <!-- Drop shadows -->
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/>
+    </filter>
+    <filter id="shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+
+    <!-- Arrowheads -->
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1E293B"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#EA580C"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/>
+    </marker>
+
+    <!-- Subtle background grid -->
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.9" fill="#CBD5E1" opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1600" height="1160" fill="#F8FAFC"/>
+  <rect width="1600" height="1160" fill="url(#dot-grid)"/>
+
+  <!-- =================================================================== -->
+  <!-- HEADER / TITLE BAR                                                  -->
+  <!-- =================================================================== -->
+  <rect x="0" y="0" width="1600" height="86" fill="#FFFFFF"/>
+  <line x1="0" y1="86" x2="1600" y2="86" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <text x="36" y="38" font-size="22" font-weight="800" fill="#0F172A">Absher (أبشر) — System Architecture Diagram</text>
+  <text x="36" y="64" font-size="13" fill="#475569">Reverse-Marketplace Backend · 3 Isolated NestJS Microservices · Nginx API Gateway · Strict DB-per-Service · Redis (Cache, BullMQ, Socket.IO Pub/Sub)</text>
+
+  <!-- C4 Badge -->
+  <rect x="1282" y="22" width="282" height="42" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <text x="1423" y="40" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1D4ED8">C4 MODEL · LEVEL 2 (CONTAINER)</text>
+  <text x="1423" y="55" text-anchor="middle" font-size="10.5" fill="#3B82F6">Scope: Absher Backend Platform · v1.0</text>
+
+  <!-- =================================================================== -->
+  <!-- ROW 1: EXTERNAL ACTORS & WEB FRONTEND (OUTSIDE SYSTEM BOUNDARY)     -->
+  <!-- =================================================================== -->
+
+  <!-- Actors Container Group -->
+  <rect x="36" y="102" width="510" height="110" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" stroke-dasharray="5,4"/>
+  <text x="52" y="120" font-size="10.5" font-weight="700" fill="#475569" letter-spacing="0.6">EXTERNAL ACTORS (USERS)</text>
+
+  <!-- Actor 1: Guest -->
+  <g transform="translate(50, 128)" filter="url(#shadow-sm)">
+    <rect width="112" height="72" rx="8" fill="#1E3A5F"/>
+    <circle cx="56" cy="18" r="7" fill="#93C5FD"/>
+    <path d="M 44 33 C 44 27 68 27 68 33" fill="#93C5FD"/>
+    <text x="56" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Guest</text>
+    <text x="56" y="63" text-anchor="middle" font-size="9.5" fill="#CBD5E1">Browse &amp; Register</text>
+  </g>
+
+  <!-- Actor 2: Client -->
+  <g transform="translate(172, 128)" filter="url(#shadow-sm)">
+    <rect width="112" height="72" rx="8" fill="#1E3A5F"/>
+    <circle cx="56" cy="18" r="7" fill="#93C5FD"/>
+    <path d="M 44 33 C 44 27 68 27 68 33" fill="#93C5FD"/>
+    <text x="56" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Client</text>
+    <text x="56" y="63" text-anchor="middle" font-size="9.5" fill="#CBD5E1">Post, Hire &amp; Rate</text>
+  </g>
+
+  <!-- Actor 3: Provider -->
+  <g transform="translate(294, 128)" filter="url(#shadow-sm)">
+    <rect width="112" height="72" rx="8" fill="#1E3A5F"/>
+    <circle cx="56" cy="18" r="7" fill="#93C5FD"/>
+    <path d="M 44 33 C 44 27 68 27 68 33" fill="#93C5FD"/>
+    <text x="56" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Provider</text>
+    <text x="56" y="63" text-anchor="middle" font-size="9.5" fill="#CBD5E1">Verify, Bid &amp; Serve</text>
+  </g>
+
+  <!-- Actor 4: Admin -->
+  <g transform="translate(416, 128)" filter="url(#shadow-sm)">
+    <rect width="116" height="72" rx="8" fill="#1E3A5F"/>
+    <circle cx="58" cy="18" r="7" fill="#FDE68A"/>
+    <path d="M 46 33 C 46 27 70 27 70 33" fill="#FDE68A"/>
+    <text x="58" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Admin</text>
+    <text x="58" y="63" text-anchor="middle" font-size="9.5" fill="#CBD5E1">Approve &amp; Moderate</text>
+  </g>
+
+  <!-- Arrow: Actors -> Web App -->
+  <line x1="546" y1="158" x2="624" y2="158" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+  <rect x="556" y="139" width="58" height="16" rx="4" fill="#F8FAFC"/>
+  <text x="585" y="151" text-anchor="middle" font-size="10" font-weight="600" fill="#334155">HTTPS</text>
+
+  <!-- External Container: Web Frontend -->
+  <g transform="translate(632, 106)" filter="url(#shadow)">
+    <rect width="456" height="102" rx="10" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8"/>
+    <rect width="456" height="28" rx="10" fill="#F1F5F9"/>
+    <rect y="18" width="456" height="10" fill="#F1F5F9"/>
+    <line x1="0" y1="28" x2="456" y2="28" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="16" y="19" font-size="12.5" font-weight="700" fill="#0F172A">Responsive Web Application</text>
+    <text x="440" y="18" text-anchor="end" font-size="10" font-weight="600" fill="#475569">[External · SPA Frontend]</text>
+    <text x="16" y="49" font-size="11.5" fill="#334155">Client Portal · Provider Portal · Admin Moderation Dashboard</text>
+    <text x="16" y="68" font-size="11" fill="#64748B">Leaflet / OpenStreetMap Pin · Socket.IO Client · In-Memory JWT + HttpOnly Cookie</text>
+    <rect x="16" y="77" width="144" height="17" rx="4" fill="#EFF6FF"/>
+    <text x="88" y="89" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1D4ED8">REST API: /v1/*</text>
+    <rect x="170" y="77" width="166" height="17" rx="4" fill="#F0FDFA"/>
+    <text x="253" y="89" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F766E">Real-Time WS: /socket.io/</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- SYSTEM BOUNDARY: ABSHER BACKEND PLATFORM                            -->
+  <!-- =================================================================== -->
+  <rect x="28" y="236" width="1316" height="794" rx="14" fill="#FFFFFF" fill-opacity="0.72" stroke="#64748B" stroke-width="2" stroke-dasharray="8,5"/>
+  <rect x="44" y="225" width="440" height="22" rx="6" fill="#0F172A"/>
+  <text x="264" y="240" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF" letter-spacing="0.4">SYSTEM BOUNDARY: Absher Backend Platform (Docker Compose · NestJS)</text>
+
+  <!-- Arrows: Web App -> Nginx -->
+  <line x1="745" y1="208" x2="745" y2="270" stroke="#1E293B" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <rect x="598" y="242" width="140" height="20" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="668" y="256" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1E293B">HTTPS / JSON (/v1/*)</text>
+
+  <line x1="955" y1="215" x2="955" y2="270" stroke="#0D9488" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+  <rect x="965" y="242" width="175" height="20" rx="4" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
+  <text x="1052" y="256" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0F766E">WSS / Socket.IO (Chat &amp; Bell)</text>
+
+  <!-- =================================================================== -->
+  <!-- ROW 2: NGINX API GATEWAY                                            -->
+  <!-- =================================================================== -->
+  <g transform="translate(450, 276)" filter="url(#shadow)">
+    <rect width="580" height="100" rx="10" fill="#F0FDFA" stroke="#0D9488" stroke-width="2"/>
+    <rect width="580" height="28" rx="10" fill="#0F766E"/>
+    <rect y="18" width="580" height="10" fill="#0F766E"/>
+    <text x="16" y="19" font-size="13" font-weight="700" fill="#FFFFFF">Nginx API Gateway (:8080 → :80)</text>
+    <text x="564" y="18" text-anchor="end" font-size="10" font-weight="600" fill="#CCFBF1">[Nginx 1.27 Alpine · Reverse Proxy]</text>
+
+    <text x="16" y="48" font-size="11.5" fill="#134E4A">Single External Entry Point · Routes HTTP /v1/* &amp; Upgrades WebSocket /socket.io/</text>
+    <text x="16" y="66" font-size="11" fill="#115E59">Injects X-Correlation-Id · Overwrites X-Forwarded-For · 6 MB Body Limit (ID Uploads)</text>
+
+    <!-- Security badge strip -->
+    <rect x="14" y="74" width="552" height="19" rx="4" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+    <text x="290" y="87" text-anchor="middle" font-size="10" font-weight="700" fill="#B91C1C">EDGE SECURITY: Blocks /internal/* &amp; /uploads/* (404) · Strips spoofable X-User-* headers · Fail-closed /</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ROUTING BUS: NGINX -> 3 MICROSERVICES                               -->
+  <!-- =================================================================== -->
+  <!-- Main trunk from Nginx -->
+  <line x1="740" y1="376" x2="740" y2="412" stroke="#1E293B" stroke-width="2"/>
+  <!-- Horizontal distribution bus -->
+  <line x1="230" y1="412" x2="1137" y2="412" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Branch 1: HTTP to Core -->
+  <line x1="230" y1="412" x2="230" y2="458" stroke="#1E293B" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <rect x="64" y="419" width="248" height="30" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="188" y="432" text-anchor="middle" font-size="10" font-weight="700" fill="#1E293B">HTTP /v1/* (auth, posts, offers, admin, chat)</text>
+  <text x="188" y="444" text-anchor="middle" font-size="9.5" fill="#475569">Swagger /docs · Health /v1/health*</text>
+
+  <!-- Branch 1b: WebSocket direct from Nginx to Core -->
+  <path d="M 520 383 L 520 398 L 372 398 L 372 458" fill="none" stroke="#0D9488" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+  <rect x="318" y="420" width="108" height="22" rx="5" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
+  <text x="372" y="435" text-anchor="middle" font-size="10" font-weight="700" fill="#0F766E">WS /socket.io/</text>
+
+  <!-- Branch 2: HTTP to Payments -->
+  <line x1="740" y1="412" x2="740" y2="458" stroke="#1E293B" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <rect x="632" y="420" width="216" height="24" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="740" y="436" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">HTTP /v1/payments/* &amp; /docs/payments</text>
+
+  <!-- Branch 3: HTTP to Notifications -->
+  <line x1="1137" y1="412" x2="1137" y2="458" stroke="#1E293B" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <rect x="1030" y="420" width="214" height="24" rx="5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="1137" y="436" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">HTTP /v1/notifications/*</text>
+
+  <!-- =================================================================== -->
+  <!-- ROW 3: 3 ISOLATED NESTJS MICROSERVICES                              -->
+  <!-- =================================================================== -->
+
+  <!-- Service 1: Core -->
+  <g transform="translate(50, 466)" filter="url(#shadow)">
+    <rect width="390" height="218" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+    <rect width="390" height="44" rx="10" fill="#1D4ED8"/>
+    <rect y="34" width="390" height="10" fill="#1D4ED8"/>
+    <text x="16" y="20" font-size="12.8" font-weight="800" fill="#FFFFFF">Core Service (apps/core · :3001)</text>
+    <text x="16" y="36" font-size="10" font-weight="600" fill="#DBEAFE">[NestJS 12 · TypeORM · Socket.IO · BullMQ Producer]</text>
+
+    <text x="16" y="66" font-size="11" font-weight="700" fill="#1E3A8A">5-Layer One-Way Module DAG (Zero circular deps)</text>
+    <text x="16" y="83" font-size="10.8" fill="#334155">• Users, Categories (Redis cache-aside), Providers (ID upload)</text>
+    <text x="16" y="100" font-size="10.8" fill="#334155">• Auth: Fail-closed JWT (15m) + HttpOnly SHA-256 Cookie</text>
+    <text x="16" y="117" font-size="10.8" fill="#334155">• Posts, Offers, Reviews &amp; Admin Notes, Moderation Console</text>
+    <text x="16" y="134" font-size="10.8" fill="#334155">• Real-Time Chat: RealtimeGateway + RedisIoAdapter</text>
+    <text x="16" y="151" font-size="10.8" fill="#334155">• Escrow Saga: Sync hold + compensating refund_full</text>
+
+    <line x1="14" y1="166" x2="376" y2="166" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="176" width="118" height="28" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="75" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">Global APP_GUARD</text>
+    <rect x="142" y="176" width="114" height="28" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="199" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">Redis Throttler</text>
+    <rect x="264" y="176" width="110" height="28" rx="5" fill="#F0FDFA" stroke="#99F6E4"/>
+    <text x="319" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#0F766E">Swagger /docs</text>
+  </g>
+
+  <!-- Sync Inter-Service Arrow: Core -> Payments -->
+  <line x1="440" y1="572" x2="554" y2="572" stroke="#1E293B" stroke-width="2.2" marker-end="url(#arrow-slate)"/>
+  <rect x="446" y="514" width="108" height="50" rx="6" fill="#FEFCE8" stroke="#FDE047" stroke-width="1.2"/>
+  <text x="500" y="528" text-anchor="middle" font-size="9.5" font-weight="800" fill="#854D0E">Sync HTTP Hold</text>
+  <text x="500" y="542" text-anchor="middle" font-size="8.8" font-weight="600" fill="#713F12">POST /internal/</text>
+  <text x="500" y="555" text-anchor="middle" font-size="8.8" fill="#713F12">payments/hold (2s)</text>
+
+  <rect x="446" y="582" width="108" height="32" rx="5" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="500" y="595" text-anchor="middle" font-size="8.8" font-weight="600" fill="#475569">x-internal-api-key</text>
+  <text x="500" y="607" text-anchor="middle" font-size="8.8" fill="#475569">Idempotency-Key</text>
+
+  <!-- Service 2: Payments -->
+  <g transform="translate(562, 466)" filter="url(#shadow)">
+    <rect width="346" height="218" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+    <rect width="346" height="44" rx="10" fill="#1D4ED8"/>
+    <rect y="34" width="346" height="10" fill="#1D4ED8"/>
+    <text x="16" y="20" font-size="12.8" font-weight="800" fill="#FFFFFF">Payments Service (apps/payments · :3002)</text>
+    <text x="16" y="36" font-size="10" font-weight="600" fill="#DBEAFE">[NestJS 12 · TypeORM · BullMQ Worker]</text>
+
+    <text x="16" y="66" font-size="11" font-weight="700" fill="#1E3A8A">Isolated Financial Escrow &amp; Settlements</text>
+    <text x="16" y="83" font-size="10.8" fill="#334155">• Public HTTP: /v1/payments/mine &amp; /earnings</text>
+    <text x="16" y="100" font-size="10.8" fill="#334155">• Internal HTTP: POST /internal/payments/hold</text>
+    <text x="16" y="117" font-size="10.8" fill="#334155">• Worker: SettlementsProcessor (idempotent jobId)</text>
+    <text x="16" y="134" font-size="10.8" fill="#334155">• Exact minor-unit math: release (-fee),</text>
+    <text x="16" y="151" font-size="10.8" fill="#334155">  refund_full (100%), split_50_50 (50% / 50%)</text>
+
+    <line x1="14" y1="166" x2="332" y2="166" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="176" width="128" height="28" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="80" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">InternalApiKeyGuard</text>
+    <rect x="152" y="176" width="178" height="28" rx="5" fill="#F0FDFA" stroke="#99F6E4"/>
+    <text x="241" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#0F766E">Swagger /docs/payments</text>
+  </g>
+
+  <!-- Service 3: Notifications -->
+  <g transform="translate(954, 466)" filter="url(#shadow)">
+    <rect width="366" height="218" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+    <rect width="366" height="44" rx="10" fill="#1D4ED8"/>
+    <rect y="34" width="366" height="10" fill="#1D4ED8"/>
+    <text x="16" y="20" font-size="12.5" font-weight="800" fill="#FFFFFF">Notifications Service (apps/notifications · :3003)</text>
+    <text x="16" y="36" font-size="10" font-weight="600" fill="#DBEAFE">[NestJS 12 · TypeORM · BullMQ Worker · Nodemailer]</text>
+
+    <text x="16" y="66" font-size="11" font-weight="700" fill="#1E3A8A">Async Bell Inbox, Live Push &amp; Email Dispatch</text>
+    <text x="16" y="83" font-size="10.8" fill="#334155">• Public HTTP: GET/PATCH /v1/notifications/*</text>
+    <text x="16" y="100" font-size="10.8" fill="#334155">• Worker: NotificationsProcessor (notifications)</text>
+    <text x="16" y="117" font-size="10.8" fill="#334155">  1. Idempotent inbox insert (UNIQUE event_id)</text>
+    <text x="16" y="134" font-size="10.8" fill="#334155">  2. Live bell push via @socket.io/redis-emitter</text>
+    <text x="16" y="151" font-size="10.8" fill="#334155">  3. Branded HTML email via Nodemailer</text>
+
+    <line x1="14" y1="166" x2="352" y2="166" stroke="#E2E8F0" stroke-width="1"/>
+    <rect x="16" y="176" width="144" height="28" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="88" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">JWT + Roles Guard</text>
+    <rect x="168" y="176" width="182" height="28" rx="5" fill="#F0FDFA" stroke="#99F6E4"/>
+    <text x="259" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#0F766E">/v1/notifications/health/*</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- EXTERNAL SYSTEM (RIGHT): SMTP / MAILPIT                             -->
+  <!-- =================================================================== -->
+  <line x1="1320" y1="575" x2="1382" y2="575" stroke="#64748B" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-grey)"/>
+  <rect x="1326" y="546" width="48" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="1350" y="560" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">SMTP</text>
+
+  <g transform="translate(1390, 502)" filter="url(#shadow)">
+    <rect width="184" height="146" rx="10" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8"/>
+    <rect width="184" height="30" rx="10" fill="#475569"/>
+    <rect y="20" width="184" height="10" fill="#475569"/>
+    <text x="92" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Email Provider</text>
+    <text x="92" y="48" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">[External System]</text>
+    <text x="92" y="72" text-anchor="middle" font-size="11" font-weight="600" fill="#0F172A">SMTP Server (Prod)</text>
+    <text x="92" y="90" text-anchor="middle" font-size="10.5" fill="#475569">Mailpit :1025 / :8025</text>
+    <text x="92" y="106" text-anchor="middle" font-size="10" fill="#64748B">(Local Development)</text>
+    <rect x="18" y="117" width="148" height="19" rx="4" fill="#F1F5F9"/>
+    <text x="92" y="130" text-anchor="middle" font-size="9.5" font-weight="600" fill="#475569">Transactional Alerts</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- CONNECTIONS: ROW 3 (SERVICES) <-> ROW 4 (DATA, REDIS, STORAGE)      -->
+  <!-- =================================================================== -->
+
+  <!-- 1. Core -> uploads_data (Private Volume) -->
+  <line x1="120" y1="684" x2="120" y2="788" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+  <rect x="52" y="730" width="136" height="22" rx="4" fill="#F5F3FF" stroke="#DDD6FE"/>
+  <text x="120" y="745" text-anchor="middle" font-size="9.5" font-weight="700" fill="#6D28D9">Private File I/O (IDs)</text>
+
+  <!-- 2. Core -> core_db -->
+  <line x1="307" y1="684" x2="307" y2="788" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+  <rect x="242" y="730" width="130" height="22" rx="4" fill="#ECFDF5" stroke="#A7F3D0"/>
+  <text x="307" y="745" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">SQL / TypeORM (TCP)</text>
+
+  <!-- 3. Payments -> payments_db -->
+  <line x1="612" y1="684" x2="612" y2="788" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+  <rect x="547" y="746" width="130" height="22" rx="4" fill="#ECFDF5" stroke="#A7F3D0"/>
+  <text x="612" y="761" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">SQL / TypeORM (TCP)</text>
+
+  <!-- 4. Core -> Redis 7 (Clean bus across y=714 with white halo over x=612) -->
+  <!-- White halo bridge where it crosses x=612 -->
+  <line x1="600" y1="714" x2="624" y2="714" stroke="#FFFFFF" stroke-width="8"/>
+  <path d="M 418 684 L 418 714 L 775 714 L 775 784" fill="none" stroke="#EA580C" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-orange)"/>
+  <!-- Also purple pub/sub return from Redis -> Core -->
+  <line x1="600" y1="726" x2="624" y2="726" stroke="#FFFFFF" stroke-width="7"/>
+  <path d="M 792 786 L 792 726 L 402 726 L 402 691" fill="none" stroke="#7C3AED" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-purple)"/>
+  <!-- Bus Label (positioned cleanly between x=426 and x=596, zero overlap with x=612) -->
+  <rect x="426" y="696" width="168" height="36" rx="5" fill="#FFF7ED" stroke="#FDBA74"/>
+  <text x="510" y="711" text-anchor="middle" font-size="9.2" font-weight="700" fill="#C2410C">Enqueue BullMQ · Cache</text>
+  <text x="510" y="724" text-anchor="middle" font-size="9" font-weight="600" fill="#6D28D9">Throttler · Socket.IO Pub/Sub</text>
+
+  <!-- 5. Redis -> Payments (Consume payment-settlements) -->
+  <line x1="855" y1="788" x2="855" y2="691" stroke="#EA580C" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-orange)"/>
+  <rect x="786" y="740" width="138" height="32" rx="5" fill="#FFF7ED" stroke="#FDBA74"/>
+  <text x="855" y="754" text-anchor="middle" font-size="9.2" font-weight="700" fill="#C2410C">Consume BullMQ:</text>
+  <text x="855" y="766" text-anchor="middle" font-size="8.8" font-weight="600" fill="#9A3412">payment-settlements</text>
+
+  <!-- 6. Redis -> Notifications (Consume notifications) -->
+  <line x1="992" y1="788" x2="992" y2="691" stroke="#EA580C" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-orange)"/>
+  <rect x="936" y="740" width="112" height="32" rx="5" fill="#FFF7ED" stroke="#FDBA74"/>
+  <text x="992" y="754" text-anchor="middle" font-size="9.2" font-weight="700" fill="#C2410C">Consume BullMQ:</text>
+  <text x="992" y="766" text-anchor="middle" font-size="8.8" font-weight="600" fill="#9A3412">notifications</text>
+
+  <!-- 7. Notifications -> Redis (Publish live bell push via Socket.IO emitter) -->
+  <line x1="1072" y1="684" x2="1072" y2="784" stroke="#7C3AED" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-purple)"/>
+  <rect x="1018" y="698" width="108" height="30" rx="5" fill="#F5F3FF" stroke="#DDD6FE"/>
+  <text x="1072" y="711" text-anchor="middle" font-size="9" font-weight="700" fill="#6D28D9">Redis Pub/Sub</text>
+  <text x="1072" y="723" text-anchor="middle" font-size="8.8" fill="#6D28D9">Live Bell Emitter</text>
+
+  <!-- 8. Notifications -> notifications_db -->
+  <line x1="1220" y1="684" x2="1220" y2="788" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+  <rect x="1155" y="746" width="130" height="22" rx="4" fill="#ECFDF5" stroke="#A7F3D0"/>
+  <text x="1220" y="761" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">SQL / TypeORM (TCP)</text>
+
+  <!-- =================================================================== -->
+  <!-- ROW 4: DATA STORES, REDIS & PRIVATE STORAGE                         -->
+  <!-- =================================================================== -->
+
+  <!-- Private Storage Volume -->
+  <g transform="translate(50, 792)" filter="url(#shadow)">
+    <rect width="140" height="174" rx="10" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.8"/>
+    <rect width="140" height="30" rx="10" fill="#6D28D9"/>
+    <rect y="20" width="140" height="10" fill="#6D28D9"/>
+    <text x="70" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">uploads_data</text>
+    <text x="70" y="48" text-anchor="middle" font-size="9.5" font-weight="700" fill="#6D28D9">[Docker Volume]</text>
+    <text x="70" y="70" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1E293B">Provider ID Docs</text>
+    <text x="70" y="88" text-anchor="middle" font-size="9.5" fill="#475569">JPEG/PNG/WebP</text>
+    <text x="70" y="103" text-anchor="middle" font-size="9.5" fill="#475569">Magic-Byte Checked</text>
+    <rect x="10" y="118" width="120" height="44" rx="5" fill="#FFFFFF" stroke="#DDD6FE"/>
+    <text x="70" y="133" text-anchor="middle" font-size="9" font-weight="700" fill="#B91C1C">NEVER in Nginx</text>
+    <text x="70" y="146" text-anchor="middle" font-size="8.8" fill="#475569">Streamed only via</text>
+    <text x="70" y="157" text-anchor="middle" font-size="8.8" fill="#475569">Admin API (no-store)</text>
+  </g>
+
+  <!-- DB 1: core_db (Cylinder) -->
+  <g transform="translate(210, 792)" filter="url(#shadow)">
+    <path d="M 0 18 L 0 156 A 97.5 16 0 0 0 195 156 L 195 18 Z" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+    <ellipse cx="97.5" cy="18" rx="97.5" ry="16" fill="#059669" stroke="#047857" stroke-width="1.5"/>
+    <text x="97.5" y="22" text-anchor="middle" font-size="12.5" font-weight="800" fill="#FFFFFF">core_db</text>
+    <text x="97.5" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">[PostgreSQL 17 · 10 Tables]</text>
+    <text x="97.5" y="70" text-anchor="middle" font-size="9.8" fill="#1E293B">users · provider_profiles</text>
+    <text x="97.5" y="85" text-anchor="middle" font-size="9.8" fill="#1E293B">service_categories · job_posts</text>
+    <text x="97.5" y="100" text-anchor="middle" font-size="9.8" fill="#1E293B">offers · post_cancellations</text>
+    <text x="97.5" y="115" text-anchor="middle" font-size="9.8" fill="#1E293B">reviews · admin_notes</text>
+    <text x="97.5" y="130" text-anchor="middle" font-size="9.8" font-weight="700" fill="#065F46">conversations · messages</text>
+    <text x="97.5" y="152" text-anchor="middle" font-size="9" fill="#047857">Owned exclusively by apps/core</text>
+  </g>
+
+  <!-- DB 2: payments_db (Cylinder) -->
+  <g transform="translate(515, 792)" filter="url(#shadow)">
+    <path d="M 0 18 L 0 156 A 97.5 16 0 0 0 195 156 L 195 18 Z" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+    <ellipse cx="97.5" cy="18" rx="97.5" ry="16" fill="#059669" stroke="#047857" stroke-width="1.5"/>
+    <text x="97.5" y="22" text-anchor="middle" font-size="12.5" font-weight="800" fill="#FFFFFF">payments_db</text>
+    <text x="97.5" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">[PostgreSQL 17 · 1 Table]</text>
+    <text x="97.5" y="73" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">payments</text>
+    <text x="97.5" y="91" text-anchor="middle" font-size="9.5" fill="#334155">Escrow holds, payouts,</text>
+    <text x="97.5" y="106" text-anchor="middle" font-size="9.5" fill="#334155">refunds &amp; platform fees</text>
+    <text x="97.5" y="124" text-anchor="middle" font-size="9.2" font-weight="600" fill="#065F46">Conservation-of-Money CHECK</text>
+    <text x="97.5" y="152" text-anchor="middle" font-size="9" fill="#047857">Zero Cross-DB Foreign Keys</text>
+  </g>
+
+  <!-- Redis 7 Container -->
+  <g transform="translate(740, 792)" filter="url(#shadow)">
+    <rect width="350" height="174" rx="10" fill="#FFF7ED" stroke="#EA580C" stroke-width="2"/>
+    <rect width="350" height="32" rx="10" fill="#C2410C"/>
+    <rect y="22" width="350" height="10" fill="#C2410C"/>
+    <text x="14" y="21" font-size="12.5" font-weight="800" fill="#FFFFFF">Redis 7 (:6379)</text>
+    <text x="336" y="20" text-anchor="end" font-size="9.8" font-weight="600" fill="#FFEDD5">[Persistent AOF · --appendonly yes]</text>
+
+    <!-- 2x2 internal compartments -->
+    <rect x="12" y="42" width="158" height="56" rx="6" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.2"/>
+    <text x="91" y="59" text-anchor="middle" font-size="10.5" font-weight="700" fill="#9A3412">Cache &amp; Throttler</text>
+    <text x="91" y="74" text-anchor="middle" font-size="9.2" fill="#475569">Categories Cache-Aside</text>
+    <text x="91" y="88" text-anchor="middle" font-size="9.2" fill="#475569">Rate Limiting Storage</text>
+
+    <rect x="180" y="42" width="158" height="56" rx="6" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1.2"/>
+    <text x="259" y="59" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6D28D9">Socket.IO Pub/Sub</text>
+    <text x="259" y="74" text-anchor="middle" font-size="9.2" fill="#475569">@socket.io/redis-adapter</text>
+    <text x="259" y="88" text-anchor="middle" font-size="9.2" fill="#475569">@socket.io/redis-emitter</text>
+
+    <rect x="12" y="106" width="158" height="56" rx="6" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.2"/>
+    <text x="91" y="123" text-anchor="middle" font-size="9.2" font-weight="700" fill="#C2410C">Queue: payment-settlements</text>
+    <text x="91" y="138" text-anchor="middle" font-size="9.2" fill="#475569">BullMQ · 3 retries</text>
+    <text x="91" y="152" text-anchor="middle" font-size="9.2" fill="#475569">Exp Backoff (1s→4s) + DLQ</text>
+
+    <rect x="180" y="106" width="158" height="56" rx="6" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.2"/>
+    <text x="259" y="123" text-anchor="middle" font-size="10" font-weight="700" fill="#C2410C">Queue: notifications</text>
+    <text x="259" y="138" text-anchor="middle" font-size="9.2" fill="#475569">BullMQ · 3 retries</text>
+    <text x="259" y="152" text-anchor="middle" font-size="9.2" fill="#475569">Exp Backoff + DLQ</text>
+  </g>
+
+  <!-- DB 3: notifications_db (Cylinder) -->
+  <g transform="translate(1120, 792)" filter="url(#shadow)">
+    <path d="M 0 18 L 0 156 A 100 16 0 0 0 200 156 L 200 18 Z" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+    <ellipse cx="100" cy="18" rx="100" ry="16" fill="#059669" stroke="#047857" stroke-width="1.5"/>
+    <text x="100" y="22" text-anchor="middle" font-size="12.5" font-weight="800" fill="#FFFFFF">notifications_db</text>
+    <text x="100" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">[PostgreSQL 17 · 1 Table]</text>
+    <text x="100" y="73" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">notifications</text>
+    <text x="100" y="91" text-anchor="middle" font-size="9.5" fill="#334155">User bell inbox items</text>
+    <text x="100" y="106" text-anchor="middle" font-size="9.5" fill="#334155">Read/unread state &amp; deep links</text>
+    <text x="100" y="124" text-anchor="middle" font-size="9.2" font-weight="600" fill="#065F46">Idempotent UNIQUE(event_id)</text>
+    <text x="100" y="152" text-anchor="middle" font-size="9" fill="#047857">Zero Cross-DB Foreign Keys</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- SYSTEM BOUNDARY FOOTER: SHARED LIBRARIES & PRE-ROLLOUT MIGRATIONS   -->
+  <!-- =================================================================== -->
+  <rect x="50" y="982" width="1270" height="34" rx="7" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.2"/>
+  <text x="685" y="1003" text-anchor="middle" font-size="10.8" fill="#312E81">
+    <tspan font-weight="800">Shared Monorepo Libs:</tspan>
+    <tspan> @absher/common (Helmet, Compression, ValidationPipe, HttpErrorFilter, TimingInterceptor, Guards, RedisModule)  ·  @absher/contracts (Queues &amp; Event DTOs)  ·  </tspan>
+    <tspan font-weight="800">absher-migrate</tspan>
+    <tspan> (Pre-rollout TypeORM Migrations)</tspan>
+  </text>
+
+  <!-- =================================================================== -->
+  <!-- LEGEND / KEY (C4 REQUIREMENT)                                       -->
+  <!-- =================================================================== -->
+  <rect x="28" y="1048" width="1546" height="92" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#shadow-sm)"/>
+  <text x="46" y="1069" font-size="11.5" font-weight="800" fill="#0F172A" letter-spacing="0.5">LEGEND (C4 NOTATION)</text>
+
+  <!-- Legend Row 1: Element Types -->
+  <rect x="46" y="1080" width="16" height="16" rx="3" fill="#1E3A5F"/>
+  <text x="68" y="1092" font-size="10.8" fill="#334155">Person / Actor</text>
+
+  <rect x="172" y="1080" width="16" height="16" rx="3" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8"/>
+  <text x="194" y="1092" font-size="10.8" fill="#334155">External System</text>
+
+  <rect x="312" y="1080" width="16" height="16" rx="3" fill="#0F766E"/>
+  <text x="334" y="1092" font-size="10.8" fill="#334155">API Gateway (Nginx)</text>
+
+  <rect x="476" y="1080" width="16" height="16" rx="3" fill="#1D4ED8"/>
+  <text x="498" y="1092" font-size="10.8" fill="#334155">NestJS Microservice Container</text>
+
+  <rect x="686" y="1080" width="16" height="16" rx="3" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+  <text x="708" y="1092" font-size="10.8" fill="#334155">Isolated PostgreSQL DB (DB-per-Service)</text>
+
+  <rect x="946" y="1080" width="16" height="16" rx="3" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.8"/>
+  <text x="968" y="1092" font-size="10.8" fill="#334155">Redis (Cache, BullMQ, Pub/Sub)</text>
+
+  <rect x="1172" y="1080" width="16" height="16" rx="3" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.8"/>
+  <text x="1194" y="1092" font-size="10.8" fill="#334155">Private Storage Volume</text>
+
+  <rect x="1352" y="1080" width="16" height="16" rx="3" fill="#FFFFFF" stroke="#64748B" stroke-width="1.6" stroke-dasharray="4,2"/>
+  <text x="1374" y="1092" font-size="10.8" fill="#334155">System Boundary</text>
+
+  <!-- Legend Row 2: Relationship Line Styles -->
+  <line x1="46" y1="1118" x2="88" y2="1118" stroke="#1E293B" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="96" y="1122" font-size="10.8" fill="#334155">Synchronous HTTP / SQL / File I/O</text>
+
+  <line x1="316" y1="1118" x2="364" y2="1118" stroke="#0D9488" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)"/>
+  <text x="372" y="1122" font-size="10.8" fill="#334155">Bidirectional WebSocket (Socket.IO)</text>
+
+  <line x1="598" y1="1118" x2="646" y2="1118" stroke="#EA580C" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-orange)"/>
+  <text x="654" y="1122" font-size="10.8" fill="#334155">Async BullMQ Job (Retries + Backoff + DLQ)</text>
+
+  <line x1="924" y1="1118" x2="972" y2="1118" stroke="#7C3AED" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrow-purple)"/>
+  <text x="980" y="1122" font-size="10.8" fill="#334155">Async Redis Pub/Sub (Realtime Push)</text>
+
+  <line x1="1222" y1="1118" x2="1270" y2="1118" stroke="#64748B" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-grey)"/>
+  <text x="1278" y="1122" font-size="10.8" fill="#334155">External SMTP Email Delivery</text>
+</svg>

@@ -75,10 +75,21 @@ async function seed(): Promise<void> {
   await coreDataSource.initialize();
 
   try {
-    const passwordHash = await bcrypt.hash(
-      process.env.SEED_DEFAULT_PASSWORD ?? 'AbsherDemo123!',
-      10,
-    );
+    const rawPassword = process.env.SEED_DEFAULT_PASSWORD;
+    if (process.env.NODE_ENV === 'production') {
+      if (process.env.ALLOW_PRODUCTION_SEED !== 'true') {
+        throw new Error(
+          'Refusing to run demo seed in production without ALLOW_PRODUCTION_SEED=true',
+        );
+      }
+      if (!rawPassword || rawPassword.length < 12) {
+        throw new Error(
+          'SEED_DEFAULT_PASSWORD (minimum 12 characters) is required when seeding in production',
+        );
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(rawPassword ?? 'AbsherDemo123!', 10);
 
     const uploadDir = process.env.UPLOAD_DIR ?? './uploads/verifications';
     await mkdir(uploadDir, { recursive: true });
@@ -96,44 +107,44 @@ async function seed(): Promise<void> {
           {
             id: SEED_USER_IDS.admin,
             fullName: 'Absher Platform Admin',
-            email: 'admin@absher.sa',
-            phone: '+966500000001',
+            email: 'admin@absher.sy',
+            phone: '+963900000001',
             passwordHash,
             role: 'admin',
-            city: 'Riyadh',
+            city: 'Damascus',
             avatarUrl: null,
             isSuspended: false,
           },
           {
             id: SEED_USER_IDS.client,
             fullName: 'Ahmad Al-Mansour',
-            email: 'client@absher.sa',
-            phone: '+966500000002',
+            email: 'client@absher.sy',
+            phone: '+963900000002',
             passwordHash,
             role: 'client',
-            city: 'Riyadh',
+            city: 'Damascus',
             avatarUrl: null,
             isSuspended: false,
           },
           {
             id: SEED_USER_IDS.verifiedProvider,
             fullName: 'Omar Al-Harbi',
-            email: 'provider.verified@absher.sa',
-            phone: '+966500000003',
+            email: 'provider.verified@absher.sy',
+            phone: '+963900000003',
             passwordHash,
             role: 'provider',
-            city: 'Riyadh',
+            city: 'Damascus',
             avatarUrl: null,
             isSuspended: false,
           },
           {
             id: SEED_USER_IDS.pendingProvider,
             fullName: 'Khalid Al-Otaibi',
-            email: 'provider.pending@absher.sa',
-            phone: '+966500000004',
+            email: 'provider.pending@absher.sy',
+            phone: '+963900000004',
             passwordHash,
             role: 'provider',
-            city: 'Riyadh',
+            city: 'Damascus',
             avatarUrl: null,
             isSuspended: false,
           },

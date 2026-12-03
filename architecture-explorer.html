@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absher Backend — Interactive Architecture &amp; API Explorer</title>
+  <style>
+    :root {
+      --bg: #f7f7f4;
+      --bg-panel: #ffffff;
+      --bg-muted: #f1f2ee;
+      --bg-code: #f5f6f8;
+      --border: #e3e4de;
+      --border-strong: #cdd0c8;
+      --text: #1c2026;
+      --text-2: #434b56;
+      --text-3: #6c7480;
+
+      --blue: #2f54c6;
+      --blue-soft: #eef2ff;
+      --blue-bd: #c7d2fe;
+
+      --green: #157f52;
+      --green-soft: #ecfdf5;
+      --green-bd: #a7f3d0;
+
+      --amber: #9a5b13;
+      --amber-soft: #fffbeb;
+      --amber-bd: #fde68a;
+
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --purple-bd: #ddd6fe;
+
+      --red: #be123c;
+      --red-soft: #fff1f2;
+      --red-bd: #fecdd3;
+
+      --shadow: 0 2px 8px rgba(20, 24, 32, 0.05);
+      --radius: 12px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #15171c;
+      --bg-panel: #1c1f26;
+      --bg-muted: #232730;
+      --bg-code: #13151a;
+      --border: #2c313b;
+      --border-strong: #3d4452;
+      --text: #e1e4eb;
+      --text-2: #b9c0ce;
+      --text-3: #8891a2;
+
+      --blue: #7ea3f2;
+      --blue-soft: rgba(126, 163, 242, 0.13);
+      --blue-bd: rgba(126, 163, 242, 0.34);
+
+      --green: #6bc49c;
+      --green-soft: rgba(107, 196, 156, 0.13);
+      --green-bd: rgba(107, 196, 156, 0.34);
+
+      --amber: #dfb16b;
+      --amber-soft: rgba(223, 177, 107, 0.13);
+      --amber-bd: rgba(223, 177, 107, 0.34);
+
+      --purple: #b99ef2;
+      --purple-soft: rgba(185, 158, 242, 0.13);
+      --purple-bd: rgba(185, 158, 242, 0.34);
+
+      --red: #e58597;
+      --red-soft: rgba(229, 133, 151, 0.13);
+      --red-bd: rgba(229, 133, 151, 0.34);
+
+      --shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    code {
+      background: var(--bg-muted);
+      padding: 0.12rem 0.38rem;
+      border-radius: 5px;
+      font-size: 0.85em;
+      color: var(--text);
+    }
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.85rem 1rem;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      margin: 0.6rem 0;
+      color: var(--text);
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .brand-mark {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-bd);
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.05rem; letter-spacing: -0.015em; }
+    .brand-sub { font-size: 0.78rem; color: var(--text-3); }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      padding: 0.44rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.85rem;
+      width: 240px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+
+    .btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      color: var(--text-2);
+      padding: 0.42rem 0.78rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+    .btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    html[data-theme="dark"] .btn.active { color: #12151c; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Journey Bar */
+    .journey-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .journey-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-3);
+      margin-right: 0.2rem;
+    }
+    .journey-pill {
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-2);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .journey-pill:hover { border-color: var(--blue); color: var(--blue); }
+    .journey-pill.active {
+      background: var(--blue-soft);
+      border-color: var(--blue-bd);
+      color: var(--blue);
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
+      min-height: calc(100vh - 115px);
+    }
+
+    .map-pane {
+      padding: 1.2rem 1.4rem 2rem;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .journey-narration {
+      background: var(--bg-panel);
+      border: 1px solid var(--blue-bd);
+      border-radius: var(--radius);
+      padding: 0.85rem 1.05rem;
+      display: none;
+      box-shadow: var(--shadow);
+    }
+    .journey-narration.visible { display: block; }
+    .jn-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.35rem;
+    }
+    .jn-title { font-weight: 700; font-size: 0.94rem; color: var(--blue); }
+    .jn-body { font-size: 0.88rem; color: var(--text-2); }
+
+    /* Interactive Spatial Map */
+    .map-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.9rem;
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+    .map-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      font-size: 0.78rem;
+      color: var(--text-3);
+      margin-bottom: 0.55rem;
+      padding: 0 0.25rem;
+    }
+    .legend-dots { display: flex; gap: 0.9rem; flex-wrap: wrap; }
+    .legend-dot { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    svg.arch-svg {
+      display: block;
+      width: 100%;
+      min-width: 720px;
+      height: auto;
+      user-select: none;
+    }
+    .zone-box { fill: var(--bg-muted); stroke: var(--border); stroke-width: 1.2; rx: 12; }
+    .zone-title { fill: var(--text-3); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+    .wire {
+      fill: none;
+      stroke: var(--border-strong);
+      stroke-width: 1.6;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.2s ease;
+    }
+    .wire.dashed { stroke-dasharray: 5, 4; }
+    .wire.dim { opacity: 0.22; }
+    .wire.lit { stroke: var(--blue); stroke-width: 2.8; opacity: 1; }
+    .wire.lit-green { stroke: var(--green); stroke-width: 2.8; opacity: 1; }
+    .wire.lit-amber { stroke: var(--amber); stroke-width: 2.8; opacity: 1; }
+
+    .island { cursor: pointer; transition: opacity 0.18s ease; }
+    .island.dim { opacity: 0.34; }
+    .island rect.card-bg {
+      fill: var(--bg-panel);
+      stroke: var(--border-strong);
+      stroke-width: 1.4;
+      transition: stroke 0.15s ease, fill 0.15s ease, stroke-width 0.15s ease;
+    }
+    .island:hover rect.card-bg { stroke: var(--blue); stroke-width: 2; }
+    .island.selected rect.card-bg {
+      stroke: var(--blue);
+      stroke-width: 2.5;
+      fill: var(--blue-soft);
+    }
+    .island.journey-hit rect.card-bg {
+      stroke: var(--green);
+      stroke-width: 2.5;
+      fill: var(--green-soft);
+    }
+    .island text.isl-name { fill: var(--text); font-size: 12px; font-weight: 700; }
+    .island text.isl-sub { fill: var(--text-3); font-size: 10px; }
+    .island text.isl-badge { font-size: 9.2px; font-weight: 700; }
+
+    /* Inspector Pane (Right) */
+    .inspector-pane {
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 115px);
+      position: sticky;
+      top: 115px;
+    }
+    .insp-header {
+      padding: 1.1rem 1.3rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .insp-kicker {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.35rem;
+    }
+    .insp-header h2 { margin: 0; font-size: 1.18rem; letter-spacing: -0.015em; }
+    .insp-header p { margin: 0.3rem 0 0; font-size: 0.88rem; color: var(--text-2); }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.1rem;
+      gap: 0.25rem;
+      background: var(--bg-muted);
+    }
+    .tab {
+      padding: 0.62rem 0.85rem;
+      font-size: 0.83rem;
+      font-weight: 650;
+      color: var(--text-3);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      border-bottom: 2px solid transparent;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    .insp-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.1rem 1.3rem 2rem;
+    }
+
+    /* Badges & Cards inside Inspector */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.16rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-2);
+    }
+    .badge.green { color: var(--green); background: var(--green-soft); border-color: var(--green-bd); }
+    .badge.amber { color: var(--amber); background: var(--amber-soft); border-color: var(--amber-bd); }
+    .badge.blue { color: var(--blue); background: var(--blue-soft); border-color: var(--blue-bd); }
+    .badge.purple { color: var(--purple); background: var(--purple-soft); border-color: var(--purple-bd); }
+    .badge.red { color: var(--red); background: var(--red-soft); border-color: var(--red-bd); }
+
+    .method {
+      display: inline-block;
+      min-width: 52px;
+      text-align: center;
+      padding: 0.14rem 0.45rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+    }
+    .m-GET { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-bd); }
+    .m-POST { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-bd); }
+    .m-PATCH { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-bd); }
+
+    .subcard {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.75rem;
+      background: var(--bg);
+    }
+    .subcard-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.35rem;
+    }
+    .api-path {
+      font-family: ui-monospace, monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-all;
+    }
+    .neighbor-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.28rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-2);
+      font-size: 0.79rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 0.2rem 0.3rem 0.2rem 0;
+    }
+    .neighbor-chip:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+
+    /* API Catalog Full View */
+    .catalog-pane {
+      display: none;
+      padding: 1.4rem 1.8rem 3rem;
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+    .catalog-pane.active { display: block; }
+    .workspace.hidden { display: none; }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      align-items: center;
+    }
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+    .cat-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 0.95rem 1.05rem;
+      cursor: pointer;
+      transition: border-color 0.14s ease;
+    }
+    .cat-card:hover { border-color: var(--blue); }
+
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+      .map-pane { border-right: none; border-bottom: 1px solid var(--border); }
+      .inspector-pane { position: static; max-height: none; }
+      .cat-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <h1>Absher Architecture &amp; API Island Explorer</h1>
+        <div class="brand-sub">Click any island to inspect its role, endpoints, and engineering concepts</div>
+      </div>
+    </div>
+    <div class="top-controls">
+      <input class="search-box" id="globalSearch" type="search" placeholder="Search APIs, files, or concepts..." />
+      <button class="btn active" id="viewMapBtn">Architecture Map</button>
+      <button class="btn" id="viewCatalogBtn">All APIs Catalog (<span id="apiTotalCount">0</span>)</button>
+      <button class="btn" id="themeBtn">Dark Mode</button>
+    </div>
+  </header>
+
+  <div class="journey-bar" id="journeyBar">
+    <span class="journey-label">Trace a Story:</span>
+    <button class="journey-pill active" data-journey="none">Free Explore</button>
+    <button class="journey-pill" data-journey="offer">1. Provider Bids on Post</button>
+    <button class="journey-pill" data-journey="accept">2. Accept Offer + Escrow Hold</button>
+    <button class="journey-pill" data-journey="cancel">3. 2-Tier Cancel &amp; Re-open</button>
+    <button class="journey-pill" data-journey="complete">4. Complete + Rating + Admin Note</button>
+    <button class="journey-pill" data-journey="admin">5. Admin Moderation &amp; Verify</button>
+  </div>
+
+  <!-- VIEW 1: INTERACTIVE ARCHITECTURE MAP + INSPECTOR -->
+  <div class="workspace" id="workspaceView">
+    <div class="map-pane">
+      <div class="journey-narration" id="journeyNarration">
+        <div class="jn-head">
+          <span class="jn-title" id="jnTitle">Step 1</span>
+          <div style="display:flex;gap:0.4rem;">
+            <button class="btn" id="jnPrev">← Prev</button>
+            <button class="btn" id="jnNext">Next →</button>
+            <button class="btn" id="jnExit">Exit Trace</button>
+          </div>
+        </div>
+        <div class="jn-body" id="jnBody"></div>
+      </div>
+
+      <div class="map-card">
+        <div class="map-legend">
+          <span><strong>Click any island</strong> below to inspect its APIs, concepts &amp; files</span>
+          <div class="legend-dots">
+            <span class="legend-dot"><span class="dot" style="background:var(--green)"></span> Built &amp; Tested (BE-3 / Shared)</span>
+            <span class="legend-dot"><span class="dot" style="background:var(--amber)"></span> Stubbed / Upcoming (BE-1 / BE-2)</span>
+            <span class="legend-dot"><span class="dot" style="background:var(--blue)"></span> Infra / Gateway</span>
+          </div>
+        </div>
+
+        <svg class="arch-svg" viewBox="0 0 880 570" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="m-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color:var(--border-strong)"/>
+            </marker>
+          </defs>
+
+          <!-- Zone Backgrounds -->
+          <rect x="10" y="12" width="165" height="546" class="zone-box"/>
+          <text x="22" y="32" class="zone-title">1. Edge &amp; Shared Libs</text>
+
+          <rect x="190" y="12" width="445" height="295" class="zone-box"/>
+          <text x="204" y="32" class="zone-title">2. Service 1: apps/core (:3001)</text>
+
+          <rect x="190" y="320" width="295" height="120" class="zone-box"/>
+          <text x="204" y="340" class="zone-title">3. Service 2: apps/payments (:3002)</text>
+
+          <rect x="190" y="452" width="295" height="106" class="zone-box"/>
+          <text x="204" y="472" class="zone-title">4. Service 3: notifications (:3003)</text>
+
+          <rect x="650" y="12" width="220" height="546" class="zone-box"/>
+          <text x="664" y="32" class="zone-title">5. Queues, Cache &amp; Databases</text>
+
+          <!-- WIRES (highlighted during journeys) -->
+          <path id="w-client-nginx" class="wire" d="M 92 106 L 92 134"/>
+          <path id="w-nginx-common" class="wire" d="M 92 222 L 92 252"/>
+          <path id="w-common-core" class="wire" d="M 162 290 L 204 170"/>
+          <path id="w-nginx-pay" class="wire" d="M 162 190 L 204 388"/>
+          <path id="w-nginx-notif" class="wire dashed" d="M 155 215 L 204 510"/>
+          <path id="w-offers-payhttp" class="wire" d="M 480 205 L 480 352 L 340 352"/>
+          <path id="w-offers-redis" class="wire" d="M 595 162 L 668 100"/>
+          <path id="w-reviews-redis" class="wire" d="M 595 250 L 668 125"/>
+          <path id="w-redis-payworker" class="wire" d="M 700 185 L 472 395"/>
+          <path id="w-redis-notif" class="wire dashed" d="M 730 185 L 472 515"/>
+          <path id="w-core-pg" class="wire" d="M 420 292 L 668 380"/>
+          <path id="w-pay-pg" class="wire" d="M 472 410 L 668 425"/>
+          <path id="w-admin-pg" class="wire dashed" d="M 355 255 L 668 395"/>
+
+          <!-- ISLANDS -->
+          <!-- Client -->
+          <g class="island" data-id="web-client" transform="translate(22,44)">
+            <rect class="card-bg" width="140" height="62" rx="10"/>
+            <text class="isl-name" x="12" y="24">Web Frontend</text>
+            <text class="isl-sub" x="12" y="40">Client · Provider · Admin</text>
+            <text class="isl-badge" x="12" y="54" fill="var(--blue)">HTTPS / Cookie / Bearer</text>
+          </g>
+
+          <!-- Nginx -->
+          <g class="island" data-id="nginx" transform="translate(22,134)">
+            <rect class="card-bg" width="140" height="88" rx="10"/>
+            <text class="isl-name" x="12" y="24">Nginx Gateway</text>
+            <text class="isl-sub" x="12" y="40">:8080 → /v1/* routing</text>
+            <text class="isl-sub" x="12" y="54">Blocks /internal &amp; /uploads</text>
+            <text class="isl-badge" x="12" y="74" fill="var(--green)">BUILT · nginx.conf</text>
+          </g>
+
+          <!-- Common Lib -->
+          <g class="island" data-id="common-security" transform="translate(22,252)">
+            <rect class="card-bg" width="140" height="105" rx="10"/>
+            <text class="isl-name" x="12" y="24">@absher/common</text>
+            <text class="isl-sub" x="12" y="40">Throttle → JWT → Roles</text>
+            <text class="isl-sub" x="12" y="55">ValidationPipe &amp; Filter</text>
+            <text class="isl-sub" x="12" y="70">InternalApiKeyGuard</text>
+            <text class="isl-badge" x="12" y="91" fill="var(--green)">BUILT · 8 spec files</text>
+          </g>
+
+          <!-- Contracts Lib -->
+          <g class="island" data-id="contracts" transform="translate(22,385)">
+            <rect class="card-bg" width="140" height="82" rx="10"/>
+            <text class="isl-name" x="12" y="24">@absher/contracts</text>
+            <text class="isl-sub" x="12" y="40">Queue names &amp; DTO types</text>
+            <text class="isl-sub" x="12" y="55">Zero runtime deps</text>
+            <text class="isl-badge" x="12" y="72" fill="var(--green)">BUILT · Shared Types</text>
+          </g>
+
+          <!-- Core: Identity & Providers -->
+          <g class="island" data-id="core-identity" transform="translate(204,48)">
+            <rect class="card-bg" width="198" height="72" rx="10"/>
+            <text class="isl-name" x="12" y="22">Auth, Users &amp; Providers</text>
+            <text class="isl-sub" x="12" y="38">JwtStrategy ✅ · ID upload · stats</text>
+            <text class="isl-badge" x="12" y="58" fill="var(--amber)">STUBBED (BE-2) · 6 APIs</text>
+          </g>
+
+          <!-- Core: Categories & Posts -->
+          <g class="island" data-id="core-posts" transform="translate(204,132)">
+            <rect class="card-bg" width="198" height="72" rx="10"/>
+            <text class="isl-name" x="12" y="22">Categories &amp; Job Posts</text>
+            <text class="isl-sub" x="12" y="38">Feed, depart, start, phone lock</text>
+            <text class="isl-badge" x="12" y="58" fill="var(--amber)">PARTIAL (BE-1 / BE-2) · 9 APIs</text>
+          </g>
+
+          <!-- Core: Admin -->
+          <g class="island" data-id="core-admin" transform="translate(204,216)">
+            <rect class="card-bg" width="198" height="72" rx="10"/>
+            <text class="isl-name" x="12" y="22">Admin &amp; Moderation</text>
+            <text class="isl-sub" x="12" y="38">KPIs, verify IDs, suspend, notes</text>
+            <text class="isl-badge" x="12" y="58" fill="var(--amber)">SHELL (BE-1) + BE-3 helpers</text>
+          </g>
+
+          <!-- Core: Offers -->
+          <g class="island" data-id="core-offers" transform="translate(418,48)">
+            <rect class="card-bg" width="202" height="114" rx="10"/>
+            <text class="isl-name" x="12" y="24">Offers &amp; Escrow Saga</text>
+            <text class="isl-sub" x="12" y="41">Bid, decline, accept (sync hold),</text>
+            <text class="isl-sub" x="12" y="55">2-tier cancel-and-reopen (Option B)</text>
+            <text class="isl-sub" x="12" y="69">Saga refund_full compensation</text>
+            <text class="isl-badge" x="12" y="98" fill="var(--green)">BUILT (BE-3) · 7 APIs · 30 tests</text>
+          </g>
+
+          <!-- Core: Reviews -->
+          <g class="island" data-id="core-reviews" transform="translate(418,176)">
+            <rect class="card-bg" width="202" height="112" rx="10"/>
+            <text class="isl-name" x="12" y="24">Reviews &amp; Completion</text>
+            <text class="isl-sub" x="12" y="41">POST /posts/:id/complete</text>
+            <text class="isl-sub" x="12" y="55">1-5★ avg, isolated admin_notes</text>
+            <text class="isl-sub" x="12" y="69">Queues release + job.completed</text>
+            <text class="isl-badge" x="12" y="96" fill="var(--green)">BUILT (BE-3) · 1 API · 6 tests</text>
+          </g>
+
+          <!-- Payments HTTP -->
+          <g class="island" data-id="payments-http" transform="translate(204,352)">
+            <rect class="card-bg" width="136" height="74" rx="10"/>
+            <text class="isl-name" x="10" y="22">Payments HTTP</text>
+            <text class="isl-sub" x="10" y="38">/internal/hold · /mine</text>
+            <text class="isl-badge" x="10" y="59" fill="var(--green)">BUILT · 3 APIs</text>
+          </g>
+
+          <!-- Payments Worker -->
+          <g class="island" data-id="payments-worker" transform="translate(352,352)">
+            <rect class="card-bg" width="120" height="74" rx="10"/>
+            <text class="isl-name" x="10" y="22">Settlement Worker</text>
+            <text class="isl-sub" x="10" y="38">Minor-unit math</text>
+            <text class="isl-badge" x="10" y="59" fill="var(--green)">BUILT · BullMQ</text>
+          </g>
+
+          <!-- Notifications -->
+          <g class="island" data-id="notifications" transform="translate(204,482)">
+            <rect class="card-bg" width="268" height="62" rx="10"/>
+            <text class="isl-name" x="12" y="23">Notifications Service (:3003) + Mailpit</text>
+            <text class="isl-sub" x="12" y="39">Health skeleton live; BullMQ email/bell worker pending BE-2</text>
+            <text class="isl-badge" x="12" y="54" fill="var(--amber)">SKELETON (BE-2) · 3 planned APIs</text>
+          </g>
+
+          <!-- Redis -->
+          <g class="island" data-id="redis" transform="translate(668,48)">
+            <rect class="card-bg" width="186" height="138" rx="10"/>
+            <text class="isl-name" x="12" y="24">Redis 7 (:6379 AOF)</text>
+            <text class="isl-sub" x="12" y="44">1. throttle:* rate limits</text>
+            <text class="isl-sub" x="12" y="60">2. Queue: payment-settlements</text>
+            <text class="isl-sub" x="12" y="76">3. Queue: notifications</text>
+            <text class="isl-sub" x="12" y="92">4. Categories cache (BE-1)</text>
+            <text class="isl-badge" x="12" y="122" fill="var(--blue)">INFRA · BullMQ + Throttler</text>
+          </g>
+
+          <!-- Postgres -->
+          <g class="island" data-id="postgres" transform="translate(668,216)">
+            <rect class="card-bg" width="186" height="232" rx="10"/>
+            <text class="isl-name" x="12" y="24">PostgreSQL 17 (:5432)</text>
+            <text class="isl-sub" x="12" y="44" font-weight="700">core_db (8 tables ✅)</text>
+            <text class="isl-sub" x="12" y="59">users, provider_profiles,</text>
+            <text class="isl-sub" x="12" y="73">service_categories, job_posts,</text>
+            <text class="isl-sub" x="12" y="87">offers, post_cancellations,</text>
+            <text class="isl-sub" x="12" y="101">reviews, admin_notes</text>
+            <text class="isl-sub" x="12" y="126" font-weight="700">payments_db (1 table ✅)</text>
+            <text class="isl-sub" x="12" y="141">payments (conservation CHK)</text>
+            <text class="isl-sub" x="12" y="166" font-weight="700">notifications_db (BE-2)</text>
+            <text class="isl-sub" x="12" y="181">Created via init-dbs.sql</text>
+            <text class="isl-badge" x="12" y="216" fill="var(--blue)">DB-per-Service · Zero FKs across DBs</text>
+          </g>
+
+          <!-- Docker & CI -->
+          <g class="island" data-id="docker-ci" transform="translate(668,468)">
+            <rect class="card-bg" width="186" height="76" rx="10"/>
+            <text class="isl-name" x="12" y="23">Docker, Migrate &amp; CI</text>
+            <text class="isl-sub" x="12" y="40">Multi-stage non-root image</text>
+            <text class="isl-badge" x="12" y="61" fill="var(--green)">BUILT · 8 Compose services</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- RIGHT INSPECTOR -->
+    <aside class="inspector-pane">
+      <div class="insp-header">
+        <div class="insp-kicker" id="inspKicker"></div>
+        <h2 id="inspTitle">Select an Island</h2>
+        <p id="inspSummary"></p>
+      </div>
+      <div class="tabs" id="inspTabs">
+        <button class="tab active" data-tab="overview">Overview</button>
+        <button class="tab" data-tab="apis">APIs (<span id="tabApiCount">0</span>)</button>
+        <button class="tab" data-tab="concepts">Concepts (<span id="tabConceptCount">0</span>)</button>
+        <button class="tab" data-tab="files">Files &amp; Data</button>
+      </div>
+      <div class="insp-body" id="inspBody"></div>
+    </aside>
+  </div>
+
+  <!-- VIEW 2: UNIFIED API CATALOG -->
+  <div class="catalog-pane" id="catalogView">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">
+      <div>
+        <h2 style="margin:0 0 0.25rem;">Complete Backend API Catalog (Built + Planned OpenAPI)</h2>
+        <p style="margin:0;color:var(--text-2);font-size:0.9rem;">Click any endpoint to jump straight to its owning Island on the Architecture Map.</p>
+      </div>
+    </div>
+    <div class="filter-row">
+      <button class="btn active" data-role-filter="all">All Roles</button>
+      <button class="btn" data-role-filter="public">Public</button>
+      <button class="btn" data-role-filter="client">Client</button>
+      <button class="btn" data-role-filter="provider">Provider</button>
+      <button class="btn" data-role-filter="admin">Admin</button>
+      <button class="btn" data-role-filter="internal">Internal</button>
+      <span style="width:1px;height:22px;background:var(--border);margin:0 0.25rem;"></span>
+      <button class="btn active" data-status-filter="all">All Status</button>
+      <button class="btn" data-status-filter="built">Built Now</button>
+      <button class="btn" data-status-filter="planned">Planned (BE-1/2)</button>
+    </div>
+    <div class="cat-grid" id="catalogGrid"></div>
+  </div>
+
+  <script>
+    (function () {
+      const ISLANDS = {
+        'web-client': {
+          name: 'Web Frontend (Client · Provider · Admin)',
+          owner: 'Frontend (FE-1/2/3)',
+          status: 'external',
+          statusLabel: 'External Caller',
+          summary: 'The browser app never talks directly to core (:3001), payments (:3002), or notifications (:3003). Every call goes through Nginx on :8080/v1/*.',
+          howItWorks: 'Access tokens (15m JWT) travel in the Authorization: Bearer header. The refresh token (absher_refresh_token) lives in an HttpOnly cookie scoped to Path=/v1/auth so JavaScript cannot steal it via XSS.',
+          neighbors: ['nginx'],
+          concepts: [
+            {
+              title: 'Access Token in Memory + HttpOnly Refresh Cookie',
+              why: 'Prevents XSS scripts from reading long-lived refresh tokens while keeping API calls stateless.',
+              where: 'apps/core/src/main.ts:26-27 · docs/absher-be3-offers-payments-ops-ahmad/openapi.yaml',
+              code: '// Swagger defines both auth mechanisms:\n.addBearerAuth()\n.addCookieAuth(\'absher_refresh_token\')'
+            }
+          ],
+          files: ['External Frontend client consuming http://localhost:8080/v1/*'],
+          apis: []
+        },
+
+        'nginx': {
+          name: 'Nginx API Gateway (:8080 → :80)',
+          owner: 'BE-3',
+          status: 'built',
+          statusLabel: '100% Built & Tested',
+          summary: 'Single external entry point that routes /v1/payments/*, /v1/notifications/*, and /v1/* to the right microservice while blocking internal routes.',
+          howItWorks: 'Nginx acts as a security shield in front of the 3 Node processes: it blocks /internal and /uploads with 404, clears spoofable identity headers (X-User-Id, X-User-Role, X-User-Email), overwrites X-Forwarded-For with $remote_addr, allows 6MB uploads for 5MB ID photos, and uses a 10s read timeout (larger than acceptOffer’s ~4.3s retry budget).',
+          neighbors: ['web-client', 'common-security', 'payments-http', 'notifications'],
+          concepts: [
+            {
+              title: 'Gateway Path Blocking & Header Stripping',
+              why: 'Stops internet callers from reaching internal payment holds, raw ID photos, or spoofing trusted proxy IPs.',
+              where: 'nginx/nginx.conf:51-67 · libs/common/src/nginx-config.spec.ts',
+              code: 'proxy_set_header X-Forwarded-For $remote_addr;\nproxy_set_header X-User-Id "";\nlocation ^~ /internal { return 404; }\nlocation ^~ /uploads  { return 404; }'
+            },
+            {
+              title: 'Timeout Budgeting (10s > 4.3s)',
+              why: 'If Nginx timed out in 3s while acceptOffer retries a 2s payment hold, the client would get a premature 504 even though attempt 2 succeeded.',
+              where: 'nginx/nginx.conf:40-45',
+              code: 'proxy_connect_timeout 3s;\nproxy_send_timeout 10s;\nproxy_read_timeout 10s;'
+            }
+          ],
+          files: [
+            'nginx/nginx.conf (lines 1-99)',
+            'libs/common/src/nginx-config.spec.ts (3 policy tests)'
+          ],
+          apis: [
+            { method: 'GET', path: '/docs & /docs/payments', role: 'public', status: 'built', desc: 'Swagger OpenAPI UIs for Core and Payments (dev convenience).' }
+          ]
+        },
+
+        'common-security': {
+          name: '@absher/common — Shared HTTP Pipeline & Guards',
+          owner: 'Shared / BE-2',
+          status: 'built',
+          statusLabel: '100% Built & Tested',
+          summary: 'Cross-cutting NestJS infrastructure shared by core, payments, and notifications: configureApp(), 3 global guards, ValidationPipe, Correlation IDs, and HttpErrorFilter.',
+          howItWorks: 'Every HTTP request runs through TimingInterceptor → AppThrottlerGuard → JwtAuthGuard → RolesGuard → ValidationPipe → Controller → HttpErrorFilter. Running Throttler BEFORE JWT blocks brute-force floods before burning CPU on token verification.',
+          neighbors: ['nginx', 'core-identity', 'core-posts', 'core-offers', 'core-reviews', 'payments-http', 'redis'],
+          concepts: [
+            {
+              title: 'Global APP_GUARD Execution Order',
+              why: 'Rate-limiting first protects JWT verification CPU; JwtAuthGuard skips @Public() routes; RolesGuard enforces @Roles(...).',
+              where: 'apps/core/src/app.module.ts:43-47 · libs/common/src/trust-proxy-throttler.spec.ts:153',
+              code: 'providers: [\n  { provide: APP_GUARD, useClass: AppThrottlerGuard },\n  { provide: APP_GUARD, useClass: JwtAuthGuard },\n  { provide: APP_GUARD, useClass: RolesGuard },\n]'
+            },
+            {
+              title: 'Fail-Open vs. @ThrottleFailClosed()',
+              why: 'If Redis goes down, public read endpoints still stay up (fail-open), while Payments routes marked @ThrottleFailClosed() return 503 SERVICE_UNAVAILABLE.',
+              where: 'libs/common/src/app-throttler.guard.ts:27-48 · libs/common/src/http-throttler-outage.spec.ts',
+              code: 'if (failClosed) {\n  throw new ServiceUnavailableException({ code: \'SERVICE_UNAVAILABLE\', ... });\n}\nreturn true; // fail open for normal routes'
+            },
+            {
+              title: 'Uniform Error Envelope & PG 23505 → 409',
+              why: 'Translates Postgres unique-index collisions into clean 409 Conflict responses and strips raw stack traces.',
+              where: 'libs/common/src/http-error.filter.ts:19-63',
+              code: 'if (exception instanceof QueryFailedError && driverError?.code === \'23505\') {\n  res.status(409).json({ error: { code: \'ALREADY_EXISTS\', ... } });\n}'
+            }
+          ],
+          files: [
+            'libs/common/src/configure-app.ts (trust proxy, /v1, helmet, cors, pipe, filter)',
+            'libs/common/src/app-throttler.guard.ts & redis-throttler.storage.ts',
+            'libs/common/src/guards/jwt-auth.guard.ts, roles.guard.ts, internal-api-key.guard.ts',
+            'libs/common/src/http-error.filter.ts & timing.interceptor.ts'
+          ],
+          apis: [
+            { method: 'GET', path: '/v1/health/live', role: 'public', status: 'built', desc: 'Process-only liveness probe (Core & Payments).' },
+            { method: 'GET', path: '/v1/health', role: 'public', status: 'built', desc: 'Readiness probe checking PostgreSQL ping + Redis PING.' }
+          ]
+        },
+
+        'contracts': {
+          name: '@absher/contracts — Shared Queues & Types',
+          owner: 'Shared',
+          status: 'built',
+          statusLabel: '100% Built',
+          summary: 'Zero-runtime-dependency TypeScript contracts library defining exact queue names, BullMQ job payloads, payment statuses, and domain enums.',
+          howItWorks: 'Because core, payments, and notifications all import SettlePaymentJob, NotificationJob, PAYMENT_SETTLEMENTS_QUEUE, and NOTIFICATIONS_QUEUE from @absher/contracts, producer and consumer payloads can never silently drift apart.',
+          neighbors: ['core-offers', 'core-reviews', 'payments-worker', 'notifications'],
+          concepts: [
+            {
+              title: 'Compile-Time Cross-Service Contracts',
+              why: 'Avoids duplicating DTO interfaces across 3 apps while keeping zero runtime coupling.',
+              where: 'libs/contracts/src/queues.ts · payment.contracts.ts · notification.contracts.ts',
+              code: 'export const PAYMENT_SETTLEMENTS_QUEUE = \'payment-settlements\';\nexport const NOTIFICATIONS_QUEUE = \'notifications\';'
+            }
+          ],
+          files: [
+            'libs/contracts/src/queues.ts',
+            'libs/contracts/src/domain.contracts.ts',
+            'libs/contracts/src/payment.contracts.ts',
+            'libs/contracts/src/notification.contracts.ts'
+          ],
+          apis: []
+        },
+
+        'core-identity': {
+          name: 'Auth, Users & Providers (apps/core)',
+          owner: 'BE-2',
+          status: 'stub',
+          statusLabel: 'JwtStrategy Built · Services Stubbed (BE-2)',
+          summary: 'Handles registration, login, refresh-token rotation, user profiles, and provider ID verification. JwtStrategy is live; controllers and service methods are frozen TODO(BE-2) stubs.',
+          howItWorks: 'OffersService and ReviewsService already call UsersService.findById() and ProvidersService.isVerified(), findByUserId(), findByUserIds(), updateStats(). Those interfaces are frozen so BE-3 could build & unit-test without waiting on BE-2.',
+          neighbors: ['common-security', 'core-offers', 'core-reviews', 'postgres'],
+          concepts: [
+            {
+              title: 'JWT Token vs. JWT Strategy',
+              why: 'The JWT is the signed Bearer badge; JwtStrategy is the Passport rulebook that extracts it, verifies signature/expiry against JWT_SECRET, and attaches { sub, email, role } to req.user.',
+              where: 'apps/core/src/auth/jwt.strategy.ts:9-28',
+              code: 'super({\n  jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),\n  ignoreExpiration: false,\n  secretOrKey: jwt.secret,\n});\nvalidate(payload: JwtPayload) { return { sub: payload.sub, email: payload.email, role: payload.role }; }'
+            },
+            {
+              title: 'Frozen Cross-Module Service Contracts',
+              why: 'OffersService never touches User or ProviderProfile repositories directly—it calls frozen BE-2 methods.',
+              where: 'apps/core/src/users/users.service.ts:44 · providers/providers.service.ts:34',
+              code: 'async isVerified(userId: string): Promise<boolean> {\n  throw new NotImplementedException(\'TODO(BE-2): ProvidersService.isVerified\');\n}'
+            }
+          ],
+          files: [
+            'apps/core/src/auth/jwt.strategy.ts (BUILT)',
+            'apps/core/src/users/entities/user.entity.ts (BUILT)',
+            'apps/core/src/providers/entities/provider-profile.entity.ts (BUILT)',
+            'apps/core/src/auth/auth.controller.ts & auth.service.ts (BE-2 shell)',
+            'apps/core/src/users/users.service.ts & providers/providers.service.ts (frozen stubs)'
+          ],
+          apis: [
+            { method: 'POST', path: '/v1/auth/register/client', role: 'public', status: 'planned', desc: 'Register a Client (role assigned server-side, never from body).' },
+            { method: 'POST', path: '/v1/auth/register/provider', role: 'public', status: 'planned', desc: 'Register a Provider (creates users + provider_profiles in 1 tx).' },
+            { method: 'POST', path: '/v1/auth/login', role: 'public', status: 'planned', desc: 'Verify bcrypt password, return 15m JWT + HttpOnly refresh cookie.' },
+            { method: 'POST', path: '/v1/auth/refresh', role: 'public', status: 'planned', desc: 'Rotate SHA-256 refresh token cookie.' },
+            { method: 'POST', path: '/v1/auth/logout', role: 'client', status: 'planned', desc: 'Revoke refresh token hash and clear cookie (204).' },
+            { method: 'GET', path: '/v1/users/me', role: 'client', status: 'planned', desc: 'Get authenticated user profile (any signed-in role).' },
+            { method: 'PATCH', path: '/v1/users/me', role: 'client', status: 'planned', desc: 'Update name, city, phone, or avatarUrl.' },
+            { method: 'GET', path: '/v1/providers/me', role: 'provider', status: 'planned', desc: 'Get own provider verification status, rating, bio.' },
+            { method: 'PATCH', path: '/v1/providers/me', role: 'provider', status: 'planned', desc: 'Update provider bio.' },
+            { method: 'POST', path: '/v1/providers/me/verification', role: 'provider', status: 'planned', desc: 'Upload ID image (<=5MB) to private volume; sets status=pending.' },
+            { method: 'GET', path: '/v1/providers/:id', role: 'client', status: 'planned', desc: 'Public provider profile (no phone, no ID doc, no admin notes).' }
+          ]
+        },
+
+        'core-posts': {
+          name: 'Categories & Job Posts (apps/core)',
+          owner: 'BE-1 (Categories) · BE-2 (Posts)',
+          status: 'stub',
+          statusLabel: 'Entities + findActiveById Built · Controllers Stubbed',
+          summary: 'Manages the 5 fixed service categories and the JobPost lifecycle (open, depart → on_the_way, start → in_progress) plus privacy gating for phones & exact map pins.',
+          howItWorks: 'CategoriesService.findActiveById() is already live. PostsService exports frozen methods (findById, markAssigned, reopen, complete, cancelIfOpen, toPostResponseDto) used by OffersService and ReviewsService.',
+          neighbors: ['common-security', 'core-offers', 'core-reviews', 'postgres'],
+          concepts: [
+            {
+              title: 'Two-Way Phone & Exact Map Pin Unlock',
+              why: 'Protects client/provider privacy on the public feed; counterparty phone, exact_address, and lat/lng unlock ONLY while status is assigned, on_the_way, or in_progress.',
+              where: 'apps/core/src/posts/posts.service.ts:9-34, 119-123',
+              code: 'toPostResponseDto(post: JobPost, viewer: JwtPayload, offersCount: number): PostResponseDto'
+            },
+            {
+              title: 'No Cron Needed for ASAP Post Expiry',
+              why: 'Instead of a background cron updating expired rows (which races with offers), open feed queries filter expires_at > NOW() and createOffer/acceptOffer check expiresAt live.',
+              where: 'apps/core/src/offers/offers.service.ts:131-137',
+              code: 'if (post.timingType === \'asap\' && post.expiresAt && post.expiresAt.getTime() <= Date.now()) {\n  throw new ConflictException(\'Post has expired\');\n}'
+            }
+          ],
+          files: [
+            'apps/core/src/categories/categories.service.ts (findActiveById BUILT)',
+            'apps/core/src/posts/entities/job-post.entity.ts (BUILT)',
+            'apps/core/src/posts/posts.service.ts (frozen BE-2 contract)'
+          ],
+          apis: [
+            { method: 'GET', path: '/v1/categories', role: 'public', status: 'planned', desc: 'List active categories (Redis cache-aside, BE-1).' },
+            { method: 'POST', path: '/v1/categories', role: 'admin', status: 'planned', desc: 'Create service category (BE-1).' },
+            { method: 'PATCH', path: '/v1/categories/:id', role: 'admin', status: 'planned', desc: 'Update/toggle service category (BE-1).' },
+            { method: 'POST', path: '/v1/posts', role: 'client', status: 'planned', desc: 'Create open ASAP or scheduled job post (BE-2).' },
+            { method: 'GET', path: '/v1/posts', role: 'provider', status: 'planned', desc: 'Browse & filter non-expired open posts feed (BE-2).' },
+            { method: 'GET', path: '/v1/posts/mine', role: 'client', status: 'planned', desc: 'Client dashboard posts list with offersCount (BE-2).' },
+            { method: 'GET', path: '/v1/posts/:id', role: 'client', status: 'planned', desc: 'Post detail with privacy-gated phone & pin (BE-2).' },
+            { method: 'POST', path: '/v1/posts/:id/depart', role: 'provider', status: 'planned', desc: 'Transition assigned → on_the_way; enables 50% cancel protection (BE-2).' },
+            { method: 'POST', path: '/v1/posts/:id/start', role: 'provider', status: 'planned', desc: 'Transition on_the_way → in_progress; locks client cancel to 409 (BE-2).' }
+          ]
+        },
+
+        'core-offers': {
+          name: 'Offers, Acceptance Saga & 2-Tier Cancel',
+          owner: 'BE-3',
+          status: 'built',
+          statusLabel: '100% Built · 32 Unit Tests Passing',
+          summary: 'The heart of the marketplace: bidding, comparing/declining offers, synchronous escrow holds with Saga refund compensation, permanent open cancel, and 2-tier cancel-and-reopen (including Option B for expired ASAP posts).',
+          howItWorks: 'OffersController uses root @Controller() with explicit subpaths so BE-3 never edits BE-2’s posts.controller.ts. acceptOffer validates local preconditions first, calls /internal/payments/hold (2s timeout, max 2 attempts), then commits core_db—triggering compensateUnacceptedHold() if the local commit fails.',
+          neighbors: ['common-security', 'contracts', 'core-identity', 'core-posts', 'payments-http', 'redis', 'postgres'],
+          concepts: [
+            {
+              title: 'Saga Compensation Pattern (acceptOffer)',
+              why: 'You cannot share a single SQL transaction across core_db and payments_db. If hold succeeds and core_db then fails, catch enqueues refund_full.',
+              where: 'apps/core/src/offers/offers.service.ts:365-421, 706-731',
+              code: 'try {\n  assignedPost = await this.dataSource.transaction(async (manager) => { ... });\n} catch (error) {\n  await this.compensateUnacceptedHold(offer.id, post.id);\n  throw error;\n}'
+            },
+            {
+              title: 'Resilient HTTP Call (Timeout + Retry + Jitter)',
+              why: '2s AbortSignal timeout prevents hung threads; retries 5xx/timeouts once with jittered backoff, never retries 4xx.',
+              where: 'apps/core/src/offers/offers.service.ts:631-704, 733-735',
+              code: 'signal: AbortSignal.timeout(2000) // max 2 attempts\nretryDelayMs(attempt) { return 200 * 2 ** (attempt - 1) + Math.floor(Math.random() * 101); }'
+            },
+            {
+              title: '2-Tier Cancellation + Option B (Expired ASAP)',
+              why: 'assigned → refund_full; on_the_way → split_50_50; in_progress → 409. If an ASAP post expired, providing newExpiresAt reopens it; omitting it closes as cancelled.',
+              where: 'apps/core/src/offers/offers.service.ts:441-563',
+              code: 'const settlementAction = postStatusAtCancel === \'assigned\' ? \'refund_full\' : \'split_50_50\';\nawait this.settlementsQueue.add(settlementAction, { offerId, postId, action: settlementAction }, { jobId: `settle-${offerId}` });'
+            },
+            {
+              title: 'Explicit Subpath @Controller() & @Res({ passthrough: true })',
+              why: 'Mounts /v1/posts/:id/offers without touching posts.controller.ts, and sets the Location header while letting Nest serialize the return DTO.',
+              where: 'apps/core/src/offers/offers.controller.ts:53, 99-108',
+              code: 'res.setHeader(\'Location\', `/v1/posts/${postId}/offers`);\nreturn created;'
+            }
+          ],
+          files: [
+            'apps/core/src/offers/offers.controller.ts (224 lines)',
+            'apps/core/src/offers/offers.service.ts (883 lines)',
+            'apps/core/src/offers/dto/create-offer.dto.ts, offer-query.dto.ts, settlement-offer.dto.ts',
+            'apps/core/src/offers/entities/offer.entity.ts & post-cancellation.entity.ts',
+            'apps/core/src/offers/offers.service.spec.ts (30 tests) & offers.controller.spec.ts (2 tests)'
+          ],
+          apis: [
+            { method: 'POST', path: '/v1/posts/:id/cancel', role: 'client', status: 'built', desc: 'Permanently cancel an open post & reject all pending offers (200).' },
+            { method: 'POST', path: '/v1/posts/:id/offers', role: 'provider', status: 'built', desc: 'Verified, non-suspended provider submits offer <= maxPrice (201 + Location).' },
+            { method: 'GET', path: '/v1/posts/:id/offers', role: 'client', status: 'built', desc: 'List offers on client’s post sorted by price/rating/jobs/newest; no phones (200).' },
+            { method: 'GET', path: '/v1/offers/mine', role: 'provider', status: 'built', desc: 'List provider’s bids & active jobs with batched offersCount (200).' },
+            { method: 'POST', path: '/v1/posts/:id/offers/:offerId/decline', role: 'client', status: 'built', desc: 'Client rejects one pending offer while keeping post open (200).' },
+            { method: 'POST', path: '/v1/posts/:id/offers/:offerId/accept', role: 'client', status: 'built', desc: 'Accept offer, sync escrow hold + Saga compensation, reject siblings, unlock phones (200).' },
+            { method: 'POST', path: '/v1/posts/:id/cancel-and-reopen', role: 'client', status: 'built', desc: '2-tier cancel (assigned=100% refund, on_the_way=50/50, in_progress=409) + Option B.' }
+          ]
+        },
+
+        'core-reviews': {
+          name: 'Reviews, Completion & Private Admin Notes',
+          owner: 'BE-3',
+          status: 'built',
+          statusLabel: '100% Built · 6 Unit Tests Passing',
+          summary: 'Completes the job, saves a 1–5 star public review, recalculates the provider’s rating/jobs count, stores optional private notes in isolated admin_notes, and queues payment release.',
+          howItWorks: 'Inside one Postgres transaction, completePost() transitions the post to completed, saves Review (UNIQUE(post_id) blocks double ratings), computes AVG(rating) & COUNT(*) in SQL, updates ProviderProfile stats, and inserts any non-blank privateNote into admin_notes.',
+          neighbors: ['common-security', 'core-posts', 'core-identity', 'core-admin', 'redis', 'postgres'],
+          concepts: [
+            {
+              title: 'Table-Level Isolation for Private Admin Notes',
+              why: 'Storing privateNote in a separate admin_notes table makes it structurally impossible for a provider-facing Review query to leak private complaints.',
+              where: 'apps/core/src/reviews/reviews.service.ts:113-126 · admin-note.entity.ts',
+              code: 'if (trimmedNote.length > 0) {\n  await noteRepo.save(noteRepo.create({\n    postId, clientId: post.clientId, providerId: currentOffer.providerId,\n    noteText: trimmedNote, adminStatus: \'unread\',\n  }));\n}'
+            },
+            {
+              title: 'Non-Fatal Notification Enqueueing',
+              why: 'If Redis hiccups while queuing job.completed, the error is logged so the client’s job completion and payment release still succeed.',
+              where: 'apps/core/src/reviews/reviews.service.ts:245-265',
+              code: 'try {\n  await this.notificationsQueue.add(\'job.completed\', { eventId, ... }, { jobId: `notify-${eventId}` });\n} catch (error) { this.logger.error(...); }'
+            }
+          ],
+          files: [
+            'apps/core/src/reviews/reviews.controller.ts (57 lines)',
+            'apps/core/src/reviews/reviews.service.ts (289 lines)',
+            'apps/core/src/reviews/dto/complete-post.dto.ts',
+            'apps/core/src/reviews/entities/review.entity.ts & admin-note.entity.ts',
+            'apps/core/src/reviews/reviews.service.spec.ts (5 tests) & reviews.controller.spec.ts (1 test)'
+          ],
+          apis: [
+            { method: 'POST', path: '/v1/posts/:id/complete', role: 'client', status: 'built', desc: 'Complete job (from assigned/on_the_way/in_progress), rate 1-5★, save privateNote, queue release (200).' }
+          ]
+        },
+
+        'core-admin': {
+          name: 'Admin Moderation & Dashboard',
+          owner: 'BE-1 (Routes) · BE-3 (Helpers)',
+          status: 'stub',
+          statusLabel: 'Admin Shell (BE-1) · 6 Moderation Helpers Ready (BE-3)',
+          summary: 'Platform moderation console for KPIs, user suspension, manual provider ID verification, and reviewing private notes + cancellation reasons.',
+          howItWorks: 'AdminController has @Roles("admin") @Controller("admin") and AdminModule already imports OffersModule & ReviewsModule. Because BE-3 owns post_cancellations & admin_notes, BE-1’s AdminService will call BE-3’s 6 exported moderation helpers instead of raw repositories.',
+          neighbors: ['core-offers', 'core-reviews', 'core-identity', 'core-posts', 'postgres'],
+          concepts: [
+            {
+              title: 'Single-Owner Table Encapsulation',
+              why: 'AdminService never injects Offer, PostCancellation, Review, or AdminNote repositories directly—preserving clean module boundaries.',
+              where: 'apps/core/src/offers/offers.service.ts:576-629 · reviews/reviews.service.ts:163-230',
+              code: '// Exported by OffersService & ReviewsService for BE-1 AdminService:\nlistCancellationsForAdmin / updateCancellationModeration / countUnreadCancellations\nlistAdminNotesForAdmin    / updateAdminNoteModeration    / countUnreadAdminNotes'
+            }
+          ],
+          files: [
+            'apps/core/src/admin/admin.module.ts (imports all 5 core modules + NOTIFICATIONS_QUEUE)',
+            'apps/core/src/admin/admin.controller.ts & admin.service.ts (BE-1 shells)',
+            'docs/BE1_CLARIFICATIONS_AND_FORMAT_RESPONSE.md (1000-item type=all window cap)'
+          ],
+          apis: [
+            { method: 'GET', path: '/v1/admin/overview', role: 'admin', status: 'planned', desc: 'Live KPI counts across users, posts, verifications, moderation (BE-1).' },
+            { method: 'GET', path: '/v1/admin/users', role: 'admin', status: 'planned', desc: 'Search & filter clients/providers (BE-1).' },
+            { method: 'GET', path: '/v1/admin/posts', role: 'admin', status: 'planned', desc: 'Browse all posts across all 6 statuses (BE-1).' },
+            { method: 'GET', path: '/v1/admin/moderation', role: 'admin', status: 'planned', desc: 'Unified moderation inbox (admin_notes + post_cancellations; page*limit <= 1000 for type=all).' },
+            { method: 'PATCH', path: '/v1/admin/moderation/:type/:id', role: 'admin', status: 'planned', desc: 'Mark reviewed or action_taken with adminActionLog (BE-1).' },
+            { method: 'PATCH', path: '/v1/admin/users/:id/suspend', role: 'admin', status: 'planned', desc: 'Suspend/unsuspend user & revoke refresh token (blocks self-suspend).' },
+            { method: 'GET', path: '/v1/admin/verifications', role: 'admin', status: 'planned', desc: 'List provider ID verification queue (BE-1).' },
+            { method: 'GET', path: '/v1/admin/verifications/:id/document', role: 'admin', status: 'planned', desc: 'Stream private ID image with Cache-Control: private, no-store (BE-1).' },
+            { method: 'PATCH', path: '/v1/admin/verifications/:id', role: 'admin', status: 'planned', desc: 'Approve (verified) or reject provider ID & queue notification (BE-1).' }
+          ]
+        },
+
+        'payments-http': {
+          name: 'Payments HTTP Service (apps/payments :3002)',
+          owner: 'BE-3',
+          status: 'built',
+          statusLabel: '100% Built & E2E Tested',
+          summary: 'Isolated financial service handling internal escrow holds from Core and external client payment / provider earnings queries via Nginx.',
+          howItWorks: 'InternalPaymentsController excludes /internal/payments/hold from the /v1 prefix and requires x-internal-api-key + Idempotency-Key. PaymentsController serves /v1/payments/mine (Client) and /v1/payments/earnings (Provider) behind @ThrottleFailClosed().',
+          neighbors: ['nginx', 'core-offers', 'payments-worker', 'postgres'],
+          concepts: [
+            {
+              title: 'Idempotency-Key Replay + Concurrent Race Handling',
+              why: 'If Core retries /internal/payments/hold, the same Idempotency-Key returns 200 with the existing hold; mismatched parameters return 409; concurrent twin requests catch PG 23505 and replay cleanly.',
+              where: 'apps/payments/src/payments.service.ts:38-81, 190-216',
+              code: 'if (existing.offerId !== dto.offerId || existingMinor !== incomingMinor) {\n  throw new ConflictException({ code: \'CONFLICT\', message: \'Idempotency-Key already used with different payment parameters\' });\n}\nreturn { payment: existing, created: false };'
+            },
+            {
+              title: 'Constant-Time Internal API Key Verification',
+              why: 'Uses Node crypto.timingSafeEqual so attackers cannot infer key characters from response timings.',
+              where: 'libs/common/src/guards/internal-api-key.guard.ts:24-33',
+              code: 'if (expectedBuf.length !== providedBuf.length || !timingSafeEqual(expectedBuf, providedBuf)) {\n  throw new UnauthorizedException(\'Invalid internal API key\');\n}'
+            }
+          ],
+          files: [
+            'apps/payments/src/main.ts & payments.module.ts',
+            'apps/payments/src/internal-payments.controller.ts (83 lines)',
+            'apps/payments/src/payments.controller.ts (73 lines)',
+            'apps/payments/src/payments.service.ts (217 lines)',
+            'apps/payments/test/app.e2e-spec.ts (531 lines E2E suite)'
+          ],
+          apis: [
+            { method: 'POST', path: '/internal/payments/hold', role: 'internal', status: 'built', desc: 'Create escrow hold (201) or replay by Idempotency-Key (200). Blocked by Nginx.' },
+            { method: 'GET', path: '/v1/payments/mine', role: 'client', status: 'built', desc: 'Paginated client holds, refunds, and releases (@ThrottleFailClosed).' },
+            { method: 'GET', path: '/v1/payments/earnings', role: 'provider', status: 'built', desc: 'SQL-aggregated totalEarned + heldPending + paginated payout history.' }
+          ]
+        },
+
+        'payments-worker': {
+          name: 'Settlements BullMQ Worker (apps/payments)',
+          owner: 'BE-3',
+          status: 'built',
+          statusLabel: '100% Built & Unit/E2E Tested',
+          summary: 'Consumes jobs from the payment-settlements Redis queue (release, refund_full, split_50_50) and settles escrow rows safely with integer cent math.',
+          howItWorks: 'SettlementsProcessor picks up jobs with jobId settle-${offerId} (3 attempts, 1s exponential backoff, removeOnFail: false). PaymentsService.settlePayment acquires a pessimistic_write row lock, skips if already settled, calculates exact integer minor units, and saves under chk_payments_conservation.',
+          neighbors: ['redis', 'payments-http', 'postgres', 'contracts'],
+          concepts: [
+            {
+              title: 'Integer Minor-Unit Money Math',
+              why: 'Avoids floating-point rounding bugs; e.g., 15.01 SYP split_50_50 becomes 7.50 provider + 7.51 client so provider + client + fee = total to the exact piastre.',
+              where: 'apps/payments/src/settlement-math.ts:27-44, 68-84',
+              code: 'const providerMinor = Math.floor(totalMinor / 2);\nreturn { status: \'split_50_50\', providerMinor, clientMinor: totalMinor - providerMinor, feeMinor: 0 };'
+            },
+            {
+              title: 'Pessimistic Write Lock + UnrecoverableError DLQ',
+              why: 'SELECT ... FOR UPDATE prevents double-settlement races; missing rows throw UnrecoverableError straight to the DLQ without pointless retries.',
+              where: 'apps/payments/src/payments.service.ts:148-172 · settlements.processor.ts:30-42',
+              code: 'const payment = await repo.findOne({\n  where: { offerId: jobData.offerId },\n  lock: { mode: \'pessimistic_write\' },\n});\nif (!payment) throw new UnrecoverableError(...);'
+            }
+          ],
+          files: [
+            'apps/payments/src/settlements.processor.ts (43 lines)',
+            'apps/payments/src/settlement-math.ts (85 lines)',
+            'apps/payments/src/settlements.processor.spec.ts (9 tests)'
+          ],
+          apis: []
+        },
+
+        'notifications': {
+          name: 'Notifications Service (:3003) & Mailpit',
+          owner: 'BE-2',
+          status: 'stub',
+          statusLabel: 'Bootstrap Skeleton Live · Worker Pending BE-2',
+          summary: 'Isolated service for sending emails (via Mailpit locally / SMTP in prod) and managing the in-app bell inbox in notifications_db.',
+          howItWorks: 'Core already pushes NotificationJob messages (offer.created, offer.accepted, post.cancelled, job.completed) with unique eventId onto Redis queue "notifications". Currently apps/notifications serves health/live and GET /v1/notifications status; BE-2 will add the BullMQ consumer, notifications_db migration, and mark-read endpoints.',
+          neighbors: ['nginx', 'redis', 'postgres', 'contracts'],
+          concepts: [
+            {
+              title: 'Idempotent Event Delivery (eventId)',
+              why: 'Every queued job carries a UUID eventId (jobId: notify-${eventId}) matching a planned UNIQUE(event_id) column so BullMQ retries never create duplicate bell alerts or emails.',
+              where: 'libs/contracts/src/notification.contracts.ts:9-20 · offers.service.ts:825-830',
+              code: 'export interface NotificationJob {\n  eventId: string; // jobId = `notify-${eventId}` and UNIQUE(event_id)\n  type: NotificationEventType;\n  recipientUserId: string;\n  recipientEmail: string;\n  ...'
+            }
+          ],
+          files: [
+            'apps/notifications/src/main.ts & notifications.module.ts',
+            'apps/notifications/src/notifications.controller.ts (health/live + status)',
+            'apps/notifications/test/app.e2e-spec.ts'
+          ],
+          apis: [
+            { method: 'GET', path: '/v1/notifications/health/live', role: 'public', status: 'built', desc: 'Liveness probe for notifications container.' },
+            { method: 'GET', path: '/v1/notifications', role: 'client', status: 'planned', desc: 'Currently returns { status: "ok", service: "notifications" }; BE-2 will return paginated bell inbox.' },
+            { method: 'PATCH', path: '/v1/notifications/:id/read', role: 'client', status: 'planned', desc: 'Mark single notification read (BE-2).' },
+            { method: 'POST', path: '/v1/notifications/read-all', role: 'client', status: 'planned', desc: 'Mark all user notifications read (BE-2).' }
+          ]
+        },
+
+        'redis': {
+          name: 'Redis 7 (:6379, --appendonly yes)',
+          owner: 'BE-3 (Infra)',
+          status: 'built',
+          statusLabel: 'Active Infrastructure',
+          summary: 'In-memory store with AOF disk persistence powering distributed rate limiting (throttle:*), two BullMQ job queues, and future category caching.',
+          howItWorks: 'RedisModule creates a global ioredis client with enableOfflineQueue: false (so requests fail fast instead of hanging if Redis drops), while BullMQ uses parsed host/port/TLS credentials.',
+          neighbors: ['common-security', 'core-offers', 'core-reviews', 'payments-worker', 'notifications'],
+          concepts: [
+            {
+              title: 'enableOfflineQueue: false + Graceful Quit',
+              why: 'If Redis is down, rate limiting fails fast in milliseconds instead of queueing requests in memory and timing out.',
+              where: 'libs/common/src/redis.module.ts:21-24, 38-50',
+              code: 'const client = new Redis(url, {\n  enableOfflineQueue: false,\n  maxRetriesPerRequest: 1,\n});'
+            }
+          ],
+          files: [
+            'docker-compose.yml:29-44 (redis:7-alpine --appendonly yes)',
+            'libs/common/src/redis.module.ts & config-helpers.ts (parseRedisUrl)'
+          ],
+          apis: []
+        },
+
+        'postgres': {
+          name: 'PostgreSQL 17 (:5432 — 3 Isolated DBs)',
+          owner: 'Shared / BE-2 / BE-3',
+          status: 'built',
+          statusLabel: 'core_db & payments_db Migrated',
+          summary: 'Single Postgres server hosting 3 separate service databases (core_db, payments_db, notifications_db) + 3 test databases (core_test, payments_test, notifications_test).',
+          howItWorks: 'docker/postgres/init-dbs.sql creates all DBs on first boot. TypeORM runs synchronize: false everywhere; schema changes happen strictly via versioned migrations executed by the one-shot absher-migrate container.',
+          neighbors: ['core-identity', 'core-posts', 'core-offers', 'core-reviews', 'payments-http', 'payments-worker', 'notifications'],
+          concepts: [
+            {
+              title: 'Partial Unique Indexes (Database Concurrency Lock)',
+              why: 'Guarantees at the Postgres engine level that a post can have at most 1 accepted offer and a provider can have at most 1 active offer per post.',
+              where: 'apps/core/src/database/migrations/1764200000000-InitCore.ts:144-151',
+              code: 'CREATE UNIQUE INDEX uq_one_accepted_offer_per_post ON offers (post_id) WHERE status = \'accepted\';\nCREATE UNIQUE INDEX uq_one_active_offer_per_provider_post ON offers (post_id, provider_id) WHERE status IN (\'pending\', \'accepted\');'
+            },
+            {
+              title: 'Conservation of Money CHECK Constraint',
+              why: 'Postgres physically rejects any UPDATE on payments where provider_payout + client_refund + platform_fee !== total_amount.',
+              where: 'apps/payments/src/database/migrations/1764300000000-InitPayments.ts:25-34',
+              code: 'CONSTRAINT chk_payments_conservation CHECK (\n  status = \'held\' OR provider_payout_amount + client_refund_amount + platform_fee_amount = total_amount\n)'
+            }
+          ],
+          files: [
+            'docker/postgres/init-dbs.sql',
+            'apps/core/src/database/migrations/1764200000000-InitCore.ts (8 tables)',
+            'apps/core/src/database/seed.ts (5 categories + 4 demo accounts)',
+            'apps/payments/src/database/migrations/1764300000000-InitPayments.ts (payments)'
+          ],
+          apis: []
+        },
+
+        'docker-ci': {
+          name: 'Docker Multi-Stage, Migrate & GitHub Actions CI',
+          owner: 'BE-3',
+          status: 'built',
+          statusLabel: '100% Built',
+          summary: 'Builds all 3 apps into one slim non-root Node 24 Alpine image, runs migrations in absher-migrate before app boot, and enforces formatting/lint/typecheck/build/unit/E2E/Docker smoke tests in CI.',
+          howItWorks: 'Dockerfile copies package.json ("type": "module"), dist/, dist-cli/, and pruned node_modules into a non-root USER node runtime. CI runs 3 jobs: checks -> integration (real Postgres + Redis) & docker smoke test.',
+          neighbors: ['nginx', 'postgres', 'redis'],
+          concepts: [
+            {
+              title: 'Why package.json Is Copied into Runtime Stage',
+              why: 'With "type": "module", Node 24 ESM crashes if package.json is missing at runtime. CI explicitly tests this and asserts process.getuid() !== 0.',
+              where: 'Dockerfile:17-32 · .github/workflows/ci.yml:151-179',
+              code: 'COPY --from=build /app/package.json ./\nUSER node\nCMD ["node", "dist/apps/core/main.js"]'
+            }
+          ],
+          files: [
+            'Dockerfile & .dockerignore',
+            'docker-compose.yml (postgres, redis, mailpit, migrate, core, payments, notifications, nginx)',
+            '.github/workflows/ci.yml'
+          ],
+          apis: []
+        }
+      };
+
+      const JOURNEYS = {
+        offer: {
+          title: 'Story 1: Verified Provider Submits an Offer',
+          steps: [
+            {
+              islands: ['web-client', 'nginx'],
+              wires: ['w-client-nginx'],
+              text: '<strong>Step 1 — Edge Entry:</strong> Provider submits <code>POST /v1/posts/:id/offers</code> with <code>{ offeredPrice: 65 }</code>. Nginx (:8080) routes <code>/v1/*</code> to Core and attaches <code>X-Correlation-Id</code>.'
+            },
+            {
+              islands: ['common-security'],
+              wires: ['w-nginx-common'],
+              text: '<strong>Step 2 — Guards &amp; DTO Pipe:</strong> <code>AppThrottlerGuard</code> checks Redis, <code>JwtAuthGuard</code> runs <code>JwtStrategy</code>, <code>RolesGuard</code> verifies <code>role === "provider"</code>, and <code>ValidationPipe</code> rejects scientific notation or &gt;2 decimals.'
+            },
+            {
+              islands: ['core-offers', 'core-identity', 'core-posts'],
+              wires: ['w-common-core'],
+              text: '<strong>Step 3 — Business Gates:</strong> <code>OffersService.createOffer</code> checks provider is active &amp; verified (<code>403</code>), post is open &amp; unexpired (<code>409</code>), <code>0 &lt; offeredMinor &lt;= maxMinor</code> (<code>400</code>), and no prior cancellation on this post (<code>409</code>).'
+            },
+            {
+              islands: ['core-offers', 'postgres', 'redis', 'notifications'],
+              wires: ['w-core-pg', 'w-offers-redis', 'w-redis-notif'],
+              text: '<strong>Step 4 — Save &amp; Notify:</strong> Saves to <code>offers</code> in <code>core_db</code> (partial unique index prevents duplicate bids via <code>23505 → 409</code>), queues <code>offer.created</code> to Redis, and returns <code>201 Created</code> + <code>Location</code> header.'
+            }
+          ]
+        },
+        accept: {
+          title: 'Story 2: Client Accepts Offer + Sync Escrow Hold Saga',
+          steps: [
+            {
+              islands: ['web-client', 'nginx', 'common-security'],
+              wires: ['w-client-nginx', 'w-nginx-common'],
+              text: '<strong>Step 1 — Auth &amp; Routing:</strong> Client calls <code>POST /v1/posts/:id/offers/:offerId/accept</code>. Nginx routes to Core; guards enforce <code>role === "client"</code>.'
+            },
+            {
+              islands: ['core-offers', 'core-posts', 'core-identity'],
+              wires: ['w-common-core'],
+              text: '<strong>Step 2 — Prechecks First:</strong> Before touching money, <code>OffersService.acceptOffer</code> verifies post ownership (<code>404</code>), <code>open</code> &amp; unexpired (<code>409</code>), offer <code>pending</code>, and provider still active &amp; verified.'
+            },
+            {
+              islands: ['core-offers', 'payments-http', 'postgres'],
+              wires: ['w-offers-payhttp', 'w-pay-pg'],
+              text: '<strong>Step 3 — Sync Escrow Hold:</strong> Core calls <code>POST http://payments:3002/internal/payments/hold</code> with <code>x-internal-api-key</code>, <code>Idempotency-Key: hold-{offerId}</code>, and a 2s timeout (max 2 attempts). Payments inserts <code>status="held"</code> in <code>payments_db</code> (<code>201</code>, or <code>200</code> on replay).'
+            },
+            {
+              islands: ['core-offers', 'postgres', 'redis', 'payments-worker'],
+              wires: ['w-core-pg', 'w-offers-redis', 'w-redis-payworker'],
+              text: '<strong>Step 4 — Local Commit (or Saga Refund!):</strong> Core runs a <code>core_db</code> transaction: offer → <code>accepted</code>, siblings → <code>rejected</code>, post → <code>assigned</code> (phones &amp; pin unlock). If this DB commit fails, <code>catch</code> queues <code>refund_full</code> onto <code>payment-settlements</code>!'
+            }
+          ]
+        },
+        cancel: {
+          title: 'Story 3: 2-Tier Client Cancel & Re-open (+ Option B)',
+          steps: [
+            {
+              islands: ['web-client', 'nginx', 'common-security'],
+              wires: ['w-client-nginx', 'w-nginx-common'],
+              text: '<strong>Step 1 — Mandatory Reason:</strong> Client calls <code>POST /v1/posts/:id/cancel-and-reopen</code> with <code>reason</code> (&ge; 5 chars) and optional <code>newExpiresAt</code>.'
+            },
+            {
+              islands: ['core-offers', 'postgres'],
+              wires: ['w-common-core', 'w-core-pg'],
+              text: '<strong>Step 2 — Tier Check &amp; Atomic Reopen:</strong> <code>in_progress</code> throws <code>409</code>. For <code>assigned</code> or <code>on_the_way</code>, Core logs <code>post_cancellations</code>, marks offer <code>cancelled</code>, and calls <code>PostsService.reopen</code> (Option B: expired ASAP without <code>newExpiresAt</code> closes as <code>cancelled</code>).'
+            },
+            {
+              islands: ['core-offers', 'redis', 'payments-worker', 'postgres'],
+              wires: ['w-offers-redis', 'w-redis-payworker', 'w-pay-pg'],
+              text: '<strong>Step 3 — Async Settlement:</strong> Core queues <code>refund_full</code> (if <code>assigned</code>) or <code>split_50_50</code> (if <code>on_the_way</code>) with <code>jobId: settle-{offerId}</code>. <code>SettlementsProcessor</code> locks the row in <code>payments_db</code> and settles exact minor units.'
+            }
+          ]
+        },
+        complete: {
+          title: 'Story 4: Job Completion, Star Rating & Private Admin Note',
+          steps: [
+            {
+              islands: ['web-client', 'nginx', 'common-security'],
+              wires: ['w-client-nginx', 'w-nginx-common'],
+              text: '<strong>Step 1 — Client Submits Completion:</strong> Calls <code>POST /v1/posts/:id/complete</code> with <code>rating</code> (1–5) and optional <code>privateNote</code>.'
+            },
+            {
+              islands: ['core-reviews', 'core-posts', 'core-identity', 'postgres'],
+              wires: ['w-common-core', 'w-core-pg'],
+              text: '<strong>Step 2 — Atomic Core Commit:</strong> Inside 1 tx: post → <code>completed</code> (phones re-hide), insert <code>reviews</code>, recalculate <code>AVG(rating)</code> &amp; <code>COUNT(*)</code> on <code>provider_profiles</code>, and save any non-blank note into isolated <code>admin_notes</code>.'
+            },
+            {
+              islands: ['core-reviews', 'redis', 'payments-worker', 'notifications', 'postgres'],
+              wires: ['w-reviews-redis', 'w-redis-payworker', 'w-redis-notif', 'w-pay-pg'],
+              text: '<strong>Step 3 — Release Payout &amp; Notify:</strong> Queues <code>release</code> (minus <code>PLATFORM_FEE_PERCENT</code>) to <code>SettlementsProcessor</code> and <code>job.completed</code> to <code>notifications</code>.'
+            }
+          ]
+        },
+        admin: {
+          title: 'Story 5: Admin Moderation & Verification Flow',
+          steps: [
+            {
+              islands: ['web-client', 'nginx', 'common-security'],
+              wires: ['w-client-nginx', 'w-nginx-common'],
+              text: '<strong>Step 1 — Admin Guard:</strong> Admin routes require a valid JWT with <code>role === "admin"</code> enforced by <code>@Roles("admin")</code> in <code>AdminController</code>.'
+            },
+            {
+              islands: ['core-admin', 'core-offers', 'core-reviews', 'postgres'],
+              wires: ['w-common-core', 'w-admin-pg'],
+              text: '<strong>Step 2 — Moderation Inbox:</strong> BE-1’s <code>AdminService</code> aggregates BE-3’s <code>listAdminNotesForAdmin</code> + <code>listCancellationsForAdmin</code> (with a 1,000-item window cap on <code>type=all</code>) and updates status to <code>reviewed</code> or <code>action_taken</code>.'
+            },
+            {
+              islands: ['core-admin', 'core-identity', 'redis', 'notifications'],
+              wires: ['w-offers-redis', 'w-redis-notif'],
+              text: '<strong>Step 3 — Verify or Suspend:</strong> Admin streams private ID docs (<code>Cache-Control: private, no-store</code>), approves/rejects verification (queuing <code>provider.verification_updated</code>), or suspends bad providers.'
+            }
+          ]
+        }
+      };
+
+      // State
+      let selectedIsland = 'core-offers';
+      let activeTab = 'overview';
+      let activeJourney = 'none';
+      let journeyStepIdx = 0;
+      let roleFilter = 'all';
+      let statusFilter = 'all';
+
+      const htmlEl = document.documentElement;
+      const themeBtn = document.getElementById('themeBtn');
+      const savedTheme = localStorage.getItem('absher_explorer_theme') || 'light';
+      htmlEl.setAttribute('data-theme', savedTheme);
+      themeBtn.textContent = savedTheme === 'dark' ? 'Light Mode' : 'Dark Mode';
+      themeBtn.addEventListener('click', () => {
+        const next = htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        htmlEl.setAttribute('data-theme', next);
+        localStorage.setItem('absher_explorer_theme', next);
+        themeBtn.textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+      });
+
+      // Build flat API list
+      const allApis = [];
+      Object.entries(ISLANDS).forEach(([islandId, isl]) => {
+        isl.apis.forEach((api) => {
+          allApis.push({ ...api, islandId, islandName: isl.name });
+        });
+      });
+      document.getElementById('apiTotalCount').textContent = String(allApis.length);
+
+      function statusBadgeHtml(status, label) {
+        if (status === 'built') return `<span class="badge green">${label}</span>`;
+        if (status === 'stub') return `<span class="badge amber">${label}</span>`;
+        return `<span class="badge blue">${label}</span>`;
+      }
+
+      function renderInspector() {
+        const isl = ISLANDS[selectedIsland];
+        document.querySelectorAll('.island').forEach((el) => {
+          el.classList.toggle('selected', el.getAttribute('data-id') === selectedIsland);
+        });
+
+        document.getElementById('inspKicker').innerHTML = `
+          ${statusBadgeHtml(isl.status, isl.statusLabel)}
+          <span class="badge purple">Owner: ${isl.owner}</span>
+        `;
+        document.getElementById('inspTitle').textContent = isl.name;
+        document.getElementById('inspSummary').textContent = isl.summary;
+        document.getElementById('tabApiCount').textContent = String(isl.apis.length);
+        document.getElementById('tabConceptCount').textContent = String(isl.concepts.length);
+
+        const body = document.getElementById('inspBody');
+        if (activeTab === 'overview') {
+          const chips = isl.neighbors.map((nid) =>
+            `<button class="neighbor-chip" data-jump="${nid}">→ ${ISLANDS[nid].name.split('(')[0].trim()}</button>`
+          ).join('');
+          body.innerHTML = `
+            <div class="subcard">
+              <div style="font-weight:700;margin-bottom:0.3rem;">How This Island Works</div>
+              <div style="color:var(--text-2);font-size:0.9rem;">${isl.howItWorks}</div>
+            </div>
+            <div class="subcard">
+              <div style="font-weight:700;margin-bottom:0.4rem;">Connected Islands (Click to Jump)</div>
+              <div>${chips || '<span style="color:var(--text-3)">No direct connections</span>'}</div>
+            </div>
+            <div class="subcard">
+              <div style="font-weight:700;margin-bottom:0.3rem;">Quick Snapshot</div>
+              <div style="font-size:0.86rem;color:var(--text-2);">
+                <strong>${isl.apis.length}</strong> endpoints (${isl.apis.filter(a => a.status === 'built').length} built, ${isl.apis.filter(a => a.status !== 'built').length} planned) ·
+                <strong>${isl.concepts.length}</strong> key architectural concepts ·
+                <strong>${isl.files.length}</strong> file groups
+              </div>
+            </div>
+          `;
+          body.querySelectorAll('[data-jump]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              selectedIsland = btn.getAttribute('data-jump');
+              renderInspector();
+            });
+          });
+        } else if (activeTab === 'apis') {
+          if (!isl.apis.length) {
+            body.innerHTML = `<div class="subcard" style="color:var(--text-3);">This island has no HTTP endpoints of its own (it is a library, worker, or backing store). Check the <strong>Concepts</strong> or <strong>Files &amp; Data</strong> tabs!</div>`;
+            return;
+          }
+          body.innerHTML = isl.apis.map((a) => `
+            <div class="subcard">
+              <div class="subcard-head">
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                  <span class="method m-${a.method}">${a.method}</span>
+                  <span class="api-path">${a.path}</span>
+                </div>
+                <span class="badge ${a.status === 'built' ? 'green' : 'amber'}">${a.status === 'built' ? 'BUILT' : 'PLANNED'}</span>
+              </div>
+              <div style="font-size:0.85rem;color:var(--text-2);margin-bottom:0.35rem;">${a.desc}</div>
+              <span class="badge blue">Role: ${a.role}</span>
+            </div>
+          `).join('');
+        } else if (activeTab === 'concepts') {
+          body.innerHTML = isl.concepts.map((c) => `
+            <div class="subcard">
+              <div style="font-weight:700;font-size:0.95rem;margin-bottom:0.25rem;">${c.title}</div>
+              <div style="font-size:0.86rem;color:var(--text-2);margin-bottom:0.45rem;"><strong>Why it matters:</strong> ${c.why}</div>
+              <div style="font-size:0.78rem;color:var(--text-3);margin-bottom:0.35rem;"><code>${c.where}</code></div>
+              <pre>${c.code.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+            </div>
+          `).join('');
+        } else {
+          body.innerHTML = `
+            <div class="subcard">
+              <div style="font-weight:700;margin-bottom:0.45rem;">Repository Files &amp; Artifacts</div>
+              <ul style="margin:0;padding-left:1.2rem;font-size:0.86rem;color:var(--text-2);">
+                ${isl.files.map((f) => `<li style="margin-bottom:0.35rem;"><code>${f}</code></li>`).join('')}
+              </ul>
+            </div>
+          `;
+        }
+      }
+
+      // Island click handlers
+      document.querySelectorAll('.island').forEach((el) => {
+        el.addEventListener('click', () => {
+          selectedIsland = el.getAttribute('data-id');
+          renderInspector();
+        });
+      });
+
+      // Inspector tabs
+      document.querySelectorAll('#inspTabs .tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('#inspTabs .tab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          activeTab = tab.getAttribute('data-tab');
+          renderInspector();
+        });
+      });
+
+      // Journey Tracer
+      function renderJourney() {
+        const box = document.getElementById('journeyNarration');
+        const allWires = document.querySelectorAll('.wire');
+        const allIslands = document.querySelectorAll('.island');
+
+        if (activeJourney === 'none') {
+          box.classList.remove('visible');
+          allWires.forEach((w) => w.classList.remove('lit', 'lit-green', 'lit-amber', 'dim'));
+          allIslands.forEach((i) => i.classList.remove('dim', 'journey-hit'));
+          return;
+        }
+
+        const j = JOURNEYS[activeJourney];
+        const step = j.steps[journeyStepIdx];
+        box.classList.add('visible');
+        document.getElementById('jnTitle').textContent = `${j.title} (${journeyStepIdx + 1}/${j.steps.length})`;
+        document.getElementById('jnBody').innerHTML = step.text;
+        document.getElementById('jnPrev').disabled = journeyStepIdx === 0;
+        document.getElementById('jnNext').disabled = journeyStepIdx === j.steps.length - 1;
+
+        allIslands.forEach((el) => {
+          const hit = step.islands.includes(el.getAttribute('data-id'));
+          el.classList.toggle('journey-hit', hit);
+          el.classList.toggle('dim', !hit);
+        });
+        allWires.forEach((w) => {
+          const hit = step.wires.includes(w.id);
+          w.classList.toggle('lit', hit);
+          w.classList.toggle('dim', !hit);
+        });
+
+        // Auto-focus primary island of step
+        if (step.islands.length) {
+          selectedIsland = step.islands[0];
+          renderInspector();
+        }
+      }
+
+      document.querySelectorAll('.journey-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.journey-pill').forEach((p) => p.classList.remove('active'));
+          pill.classList.add('active');
+          activeJourney = pill.getAttribute('data-journey');
+          journeyStepIdx = 0;
+          switchView('map');
+          renderJourney();
+        });
+      });
+      document.getElementById('jnPrev').addEventListener('click', () => {
+        if (journeyStepIdx > 0) { journeyStepIdx--; renderJourney(); }
+      });
+      document.getElementById('jnNext').addEventListener('click', () => {
+        if (activeJourney !== 'none' && journeyStepIdx < JOURNEYS[activeJourney].steps.length - 1) {
+          journeyStepIdx++;
+          renderJourney();
+        }
+      });
+      document.getElementById('jnExit').addEventListener('click', () => {
+        activeJourney = 'none';
+        document.querySelectorAll('.journey-pill').forEach((p) => p.classList.toggle('active', p.getAttribute('data-journey') === 'none'));
+        renderJourney();
+      });
+
+      // Catalog View & Search
+      const searchInput = document.getElementById('globalSearch');
+      function renderCatalog() {
+        const q = searchInput.value.trim().toLowerCase();
+        const filtered = allApis.filter((a) => {
+          if (roleFilter !== 'all' && a.role !== roleFilter) return false;
+          if (statusFilter !== 'all' && a.status !== statusFilter) return false;
+          if (q && !(a.path + ' ' + a.desc + ' ' + a.islandName + ' ' + a.role).toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const grid = document.getElementById('catalogGrid');
+        if (!filtered.length) {
+          grid.innerHTML = `<div class="subcard" style="grid-column:1/-1;color:var(--text-3);">No endpoints match your current filters.</div>`;
+          return;
+        }
+        grid.innerHTML = filtered.map((a) => `
+          <div class="cat-card" data-jump-island="${a.islandId}">
+            <div class="subcard-head">
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <span class="method m-${a.method}">${a.method}</span>
+                <span class="api-path">${a.path}</span>
+              </div>
+              <span class="badge ${a.status === 'built' ? 'green' : 'amber'}">${a.status === 'built' ? 'BUILT' : 'PLANNED'}</span>
+            </div>
+            <div style="font-size:0.85rem;color:var(--text-2);margin:0.35rem 0 0.5rem;">${a.desc}</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <span class="badge blue">Role: ${a.role}</span>
+              <span class="badge">${a.islandName}</span>
+            </div>
+          </div>
+        `).join('');
+
+        grid.querySelectorAll('[data-jump-island]').forEach((card) => {
+          card.addEventListener('click', () => {
+            selectedIsland = card.getAttribute('data-jump-island');
+            activeTab = 'apis';
+            document.querySelectorAll('#inspTabs .tab').forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === 'apis'));
+            switchView('map');
+            renderInspector();
+          });
+        });
+      }
+
+      function applyMapSearchHighlight() {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q || activeJourney !== 'none') {
+          if (activeJourney === 'none') {
+            document.querySelectorAll('.island').forEach((el) => el.classList.remove('dim'));
+          }
+          return;
+        }
+        document.querySelectorAll('.island').forEach((el) => {
+          const isl = ISLANDS[el.getAttribute('data-id')];
+          const blob = JSON.stringify(isl).toLowerCase();
+          el.classList.toggle('dim', !blob.includes(q));
+        });
+      }
+
+      searchInput.addEventListener('input', () => {
+        renderCatalog();
+        applyMapSearchHighlight();
+      });
+
+      document.querySelectorAll('[data-role-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-role-filter]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          roleFilter = btn.getAttribute('data-role-filter');
+          renderCatalog();
+        });
+      });
+      document.querySelectorAll('[data-status-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-status-filter]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          statusFilter = btn.getAttribute('data-status-filter');
+          renderCatalog();
+        });
+      });
+
+      function switchView(mode) {
+        const isMap = mode === 'map';
+        document.getElementById('workspaceView').classList.toggle('hidden', !isMap);
+        document.getElementById('catalogView').classList.toggle('active', !isMap);
+        document.getElementById('viewMapBtn').classList.toggle('active', isMap);
+        document.getElementById('viewCatalogBtn').classList.toggle('active', !isMap);
+      }
+      document.getElementById('viewMapBtn').addEventListener('click', () => switchView('map'));
+      document.getElementById('viewCatalogBtn').addEventListener('click', () => switchView('catalog'));
+
+      renderInspector();
+      renderCatalog();
+    })();
+  </script>
+</body>
+</html>

@@ -1,17 +1,20 @@
 import { registerAs } from '@nestjs/config';
+import { nonEmptyEnv, parseRedisUrl } from '@absher/common';
 
-export const redisConfig = registerAs('redis', () => {
-  const url = process.env.REDIS_URL ?? 'redis://localhost:6379';
-  const parsed = new URL(url);
-  const dbSegment = parsed.pathname.replace('/', '');
-  const db = dbSegment ? Number(dbSegment) : 0;
+export const redisConfig = registerAs('redis', () =>
+  parseRedisUrl(
+    nonEmptyEnv(process.env.REDIS_CACHE_URL) ?? process.env.REDIS_URL,
+  ),
+);
 
-  return {
-    url,
-    host: parsed.hostname,
-    port: parsed.port ? Number(parsed.port) : 6379,
-    username: parsed.username || undefined,
-    password: parsed.password || undefined,
-    db: Number.isNaN(db) ? 0 : db,
-  };
-});
+export const redisQueueConfig = registerAs('redisQueue', () =>
+  parseRedisUrl(
+    nonEmptyEnv(process.env.REDIS_QUEUE_URL) ?? process.env.REDIS_URL,
+  ),
+);
+
+export const redisPubsubConfig = registerAs('redisPubsub', () =>
+  parseRedisUrl(
+    nonEmptyEnv(process.env.REDIS_PUBSUB_URL) ?? process.env.REDIS_URL,
+  ),
+);

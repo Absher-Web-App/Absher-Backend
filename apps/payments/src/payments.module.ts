@@ -3,10 +3,11 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { PassportModule } from '@nestjs/passport';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { Redis } from 'ioredis';
 import {
+  AppThrottlerGuard,
   JwtAuthGuard,
   REDIS,
   RedisModule,
@@ -19,7 +20,7 @@ import { databaseConfig } from './config/database.config.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { jwtConfig } from './config/jwt.config.js';
 import { paymentsConfig } from './config/payments.config.js';
-import { redisConfig } from './config/redis.config.js';
+import { redisConfig, redisQueueConfig } from './config/redis.config.js';
 import { Payment } from './entities/payment.entity.js';
 import { HealthModule } from './health/health.module.js';
 import { InternalPaymentsController } from './internal-payments.controller.js';
@@ -32,7 +33,13 @@ import { SettlementsProcessor } from './settlements.processor.js';
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: envValidationSchema,
-      load: [databaseConfig, redisConfig, jwtConfig, paymentsConfig],
+      load: [
+        databaseConfig,
+        redisConfig,
+        redisQueueConfig,
+        jwtConfig,
+        paymentsConfig,
+      ],
     }),
     RedisModule,
     ThrottlerModule.forRootAsync({
@@ -51,19 +58,25 @@ import { SettlementsProcessor } from './settlements.processor.js';
         synchronize: false,
         migrationsRun: false,
         maxQueryExecutionTime: 200,
-        ssl: db.ssl ? { rejectUnauthorized: false } : false,
+        ssl: db.ssl
+          ? {
+              rejectUnauthorized: db.rejectUnauthorized,
+              ...(db.ca ? { ca: db.ca } : {}),
+            }
+          : false,
       }),
     }),
     TypeOrmModule.forFeature([Payment]),
     BullModule.forRootAsync({
-      inject: [redisConfig.KEY],
-      useFactory: (redis: ConfigType<typeof redisConfig>) => ({
+      inject: [redisQueueConfig.KEY],
+      useFactory: (redis: ConfigType<typeof redisQueueConfig>) => ({
         connection: {
           host: redis.host,
           port: redis.port,
           username: redis.username,
           password: redis.password,
           db: redis.db,
+          ...(redis.tls ? { tls: redis.tls } : {}),
         },
         defaultJobOptions: {
           attempts: 3,
@@ -81,9 +94,9 @@ import { SettlementsProcessor } from './settlements.processor.js';
     PaymentsService,
     SettlementsProcessor,
     JwtStrategy,
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class PaymentsModule {}
