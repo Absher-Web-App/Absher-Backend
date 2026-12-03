@@ -24,9 +24,13 @@ import { CurrentUser, Public, type JwtPayload } from '@absher/common';
 import {
   AccessTokenResponse,
   AuthResponse,
+  ForgotPasswordRequest,
   LoginRequest,
   RegisterClientRequest,
   RegisterProviderRequest,
+  ResetPasswordRequest,
+  VerifyResetCodeRequest,
+  VerifyResetCodeResponse,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
 import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.js';
@@ -114,6 +118,35 @@ export class AuthController {
   ): Promise<void> {
     await this.auth.logout(user.sub);
     response.clearCookie(REFRESH_COOKIE, this.cookieOptions());
+  }
+
+  @Public()
+  @Post('password/forgot')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'forgotPassword' })
+  @ApiNoContentResponse()
+  async forgotPassword(@Body() dto: ForgotPasswordRequest): Promise<void> {
+    await this.auth.forgotPassword(dto);
+  }
+
+  @Public()
+  @Post('password/verify')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'verifyResetCode' })
+  @ApiOkResponse({ type: VerifyResetCodeResponse })
+  async verifyResetCode(
+    @Body() dto: VerifyResetCodeRequest,
+  ): Promise<VerifyResetCodeResponse> {
+    return this.auth.verifyResetCode(dto);
+  }
+
+  @Public()
+  @Post('password/reset')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'resetPassword' })
+  @ApiNoContentResponse()
+  async resetPassword(@Body() dto: ResetPasswordRequest): Promise<void> {
+    await this.auth.resetPassword(dto);
   }
 
   private cookieOptions(): CookieOptions {

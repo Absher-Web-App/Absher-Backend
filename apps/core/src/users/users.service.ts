@@ -79,6 +79,21 @@ export class UsersService {
     await this.usersRepo.update(userId, session);
   }
 
+  async updatePasswordAndRevokeSession(
+    userId: string,
+    passwordHash: string,
+  ): Promise<boolean> {
+    const result = await this.usersRepo.update(
+      { id: userId },
+      {
+        passwordHash,
+        refreshTokenHash: null,
+        refreshTokenExpiresAt: null,
+      },
+    );
+    return Boolean(result.affected);
+  }
+
   async rotateRefreshSession(
     userId: string,
     oldHash: string,

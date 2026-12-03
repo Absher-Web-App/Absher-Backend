@@ -43,6 +43,14 @@ function messageFor(job: NotificationJob): Message {
             ? 'Your provider verification was approved.'
             : `Your provider verification was rejected.${job.rejectionReason ? ` Reason: ${job.rejectionReason}` : ''}`,
       };
+    case 'auth.password_reset':
+      if (!job.resetCode || !/^\d{6}$/.test(job.resetCode)) {
+        throw new UnrecoverableError('Invalid password reset code');
+      }
+      return {
+        title: 'Absher password reset code',
+        body: `Hello ${job.recipientName || 'there'},\n\nYour Absher password reset verification code is: ${job.resetCode}\n\nThis code expires in ${job.expiresInMinutes ?? 10} minutes. If you did not request a password reset, you can safely ignore this email.`,
+      };
     default:
       throw new UnrecoverableError('Unknown notification event');
   }
@@ -62,7 +70,10 @@ export class NotificationsProcessor extends WorkerHost {
 
   async process(job: Job<NotificationJob>): Promise<void> {
     const message = messageFor(job.data);
-    await this.notifications.record(job.data, message);
+    // OTP codes are ephemeral and must not be stored in the bell notification inbox.
+    if (job.data.type !== 'auth.password_reset') {
+      await this.notifications.record(job.data, message);
+    }
     if (
       typeof job.data.recipientEmail !== 'string' ||
       !isEmail(job.data.recipientEmail)

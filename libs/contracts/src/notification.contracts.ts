@@ -4,7 +4,8 @@ export type NotificationEventType =
   | 'provider.departed'
   | 'post.cancelled'
   | 'job.completed'
-  | 'provider.verification_updated';
+  | 'provider.verification_updated'
+  | 'auth.password_reset';
 
 export interface NotificationJob {
   eventId: string; // jobId = `notify-${eventId}` and UNIQUE(event_id) in notifications_db
@@ -17,4 +18,6 @@ export interface NotificationJob {
   amount?: number;
   verificationStatus?: 'verified' | 'rejected';
   rejectionReason?: string;
+  resetCode?: string;
+  expiresInMinutes?: number;
 }

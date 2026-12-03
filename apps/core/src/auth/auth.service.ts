@@ -1,9 +1,25 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
+import { InjectQueue } from '@nestjs/bullmq';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcrypt';
+import type { Queue } from 'bullmq';
+import type { Redis } from 'ioredis';
 import { DataSource } from 'typeorm';
+import { REDIS } from '@absher/common';
+import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
 import { jwtConfig } from '../config/jwt.config.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -11,23 +27,45 @@ import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.
 import {
   type AccessTokenResponse,
   type AuthResponse,
+  type ForgotPasswordRequest,
   type LoginRequest,
   type RegisterClientRequest,
   type RegisterProviderRequest,
+  type ResetPasswordRequest,
   UserResponse,
+  type VerifyResetCodeRequest,
+  type VerifyResetCodeResponse,
 } from './auth.dto.js';
 
 // Match the bcrypt work for unknown accounts.
 const DUMMY_HASH =
   '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 const DAY_MS = 86_400_000;
+const PASSWORD_RESET_TTL_SECONDS = 600;
+const PASSWORD_RESET_MAX_ATTEMPTS = 5;
+
+interface StoredResetOtp {
+  hash: string;
+  userId: string;
+  attempts: number;
+}
 
 function digest(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function resetOtpKey(email: string): string {
+  return `auth:pwd_reset:otp:${digest(email)}`;
+}
+
+function resetTokenKey(token: string): string {
+  return `auth:pwd_reset:token:${digest(token)}`;
+}
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly db: DataSource,
     private readonly jwt: JwtService,
@@ -35,6 +73,9 @@ export class AuthService {
     private readonly providers: ProvidersService,
     @Inject(jwtConfig.KEY)
     private readonly config: ConfigType<typeof jwtConfig>,
+    @Inject(REDIS) private readonly redis: Redis,
+    @InjectQueue(NOTIFICATIONS_QUEUE)
+    private readonly notificationsQueue: Queue<NotificationJob>,
   ) {}
 
   get refreshMaxAge(): number {
@@ -125,6 +166,119 @@ export class AuthService {
       refreshTokenHash: null,
       refreshTokenExpiresAt: null,
     });
+  }
+
+  /**
+   * Generates a 6-digit single-use OTP in Redis and emails it via BullMQ.
+   * Always returns without error for unknown/suspended emails to prevent enumeration.
+   */
+  async forgotPassword(dto: ForgotPasswordRequest): Promise<void> {
+    const user = await this.users.findByEmail(dto.email);
+    if (!user || user.isSuspended) return;
+
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const payload: StoredResetOtp = {
+      hash: digest(code),
+      userId: user.id,
+      attempts: 0,
+    };
+    await this.redis.set(
+      resetOtpKey(user.email),
+      JSON.stringify(payload),
+      'EX',
+      PASSWORD_RESET_TTL_SECONDS,
+    );
+
+    const eventId = randomUUID();
+    const job: NotificationJob = {
+      eventId,
+      type: 'auth.password_reset',
+      recipientUserId: user.id,
+      recipientEmail: user.email,
+      recipientName: user.fullName,
+      resetCode: code,
+      expiresInMinutes: PASSWORD_RESET_TTL_SECONDS / 60,
+    };
+    try {
+      await this.notificationsQueue.add(job.type, job, {
+        jobId: `notify-${eventId}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 1000 },
+        removeOnFail: false,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to enqueue ${job.type} notification (eventId=${eventId})`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  /** Verifies a 6-digit OTP and exchanges it for a short-lived single-use reset token. */
+  async verifyResetCode(
+    dto: VerifyResetCodeRequest,
+  ): Promise<VerifyResetCodeResponse> {
+    const invalid = () =>
+      new UnauthorizedException('Invalid or expired verification code');
+    const key = resetOtpKey(dto.email);
+    const raw = await this.redis.get(key);
+    if (!raw) throw invalid();
+
+    let stored: StoredResetOtp;
+    try {
+      stored = JSON.parse(raw) as StoredResetOtp;
+    } catch {
+      await this.redis.del(key);
+      throw invalid();
+    }
+
+    const expected = Buffer.from(stored.hash, 'hex');
+    const actual = Buffer.from(digest(dto.code), 'hex');
+    const matches =
+      expected.length === actual.length && timingSafeEqual(expected, actual);
+
+    if (!matches) {
+      const nextAttempts = stored.attempts + 1;
+      if (nextAttempts >= PASSWORD_RESET_MAX_ATTEMPTS) {
+        await this.redis.del(key);
+      } else {
+        await this.redis.set(
+          key,
+          JSON.stringify({ ...stored, attempts: nextAttempts }),
+          'KEEPTTL',
+        );
+      }
+      throw invalid();
+    }
+
+    const consumed = await this.redis.del(key);
+    if (!consumed) throw invalid();
+
+    const resetToken = randomBytes(32).toString('base64url');
+    await this.redis.set(
+      resetTokenKey(resetToken),
+      stored.userId,
+      'EX',
+      PASSWORD_RESET_TTL_SECONDS,
+    );
+    return { resetToken };
+  }
+
+  /** Atomically consumes a reset token, updates the password, and revokes all refresh sessions. */
+  async resetPassword(dto: ResetPasswordRequest): Promise<void> {
+    const userId = await this.redis.getdel(resetTokenKey(dto.resetToken));
+    if (!userId) {
+      throw new UnauthorizedException('Invalid or expired reset token');
+    }
+
+    const passwordHash = await hash(dto.password, 10);
+    const updated = await this.users.updatePasswordAndRevokeSession(
+      userId,
+      passwordHash,
+    );
+    if (!updated) {
+      throw new UnauthorizedException('Invalid or expired reset token');
+    }
   }
 
   private createSession() {

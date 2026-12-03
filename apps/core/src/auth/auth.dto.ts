@@ -5,12 +5,16 @@ import {
   IsOptional,
   IsString,
   Length,
+  Matches,
   MaxLength,
   Validate,
   ValidatorConstraint,
 } from 'class-validator';
 import { NoNulCharacters, type UserRole } from '@absher/common';
 import type { User } from '../users/entities/user.entity.js';
+
+const normalizeEmail = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 @ValidatorConstraint({ name: 'bcryptPasswordLength' })
 class BcryptPasswordLength {
@@ -27,9 +31,7 @@ export class RegisterClientRequest {
   fullName: string;
 
   @ApiProperty({ format: 'email' })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
+  @Transform(normalizeEmail)
   @IsEmail()
   email: string;
 
@@ -75,14 +77,57 @@ export class RegisterProviderRequest extends RegisterClientRequest {
 
 export class LoginRequest {
   @ApiProperty({ format: 'email' })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
+  @Transform(normalizeEmail)
   @IsEmail()
   email: string;
 
   @ApiProperty({ format: 'password' })
   @IsString()
+  password: string;
+}
+
+export class ForgotPasswordRequest {
+  @ApiProperty({ format: 'email' })
+  @Transform(normalizeEmail)
+  @IsEmail()
+  email: string;
+}
+
+export class VerifyResetCodeRequest {
+  @ApiProperty({ format: 'email' })
+  @Transform(normalizeEmail)
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ example: '123456', minLength: 6, maxLength: 6 })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'code must be a 6-digit number' })
+  code: string;
+}
+
+export class VerifyResetCodeResponse {
+  @ApiProperty()
+  resetToken: string;
+}
+
+export class ResetPasswordRequest {
+  @ApiProperty()
+  @IsString()
+  @Length(16, 256)
+  @NoNulCharacters()
+  resetToken: string;
+
+  @ApiProperty({
+    format: 'password',
+    minLength: 8,
+    maxLength: 72,
+    description: 'At most 72 UTF-8 bytes.',
+  })
+  @IsString()
+  @Length(8, 72)
+  @Validate(BcryptPasswordLength, {
+    message: 'password must not exceed 72 UTF-8 bytes',
+  })
   password: string;
 }
 

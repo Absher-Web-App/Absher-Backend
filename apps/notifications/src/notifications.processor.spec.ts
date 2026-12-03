@@ -74,4 +74,40 @@ describe('NotificationsProcessor', () => {
     expect(record).toHaveBeenCalledOnce();
     expect(send).not.toHaveBeenCalled();
   });
+
+  it('emails password reset OTPs without persisting them to the bell inbox', async () => {
+    await processor.process(
+      job({
+        eventId: 'pwd-reset-1',
+        type: 'auth.password_reset',
+        recipientUserId: 'test-user',
+        recipientEmail: 'person@example.com',
+        recipientName: 'Test Person',
+        resetCode: '482910',
+        expiresInMinutes: 10,
+      }),
+    );
+    expect(record).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith(
+      'person@example.com',
+      'Absher password reset code',
+      expect.stringContaining('482910'),
+    );
+  });
+
+  it('rejects password reset jobs missing a valid 6-digit code', async () => {
+    await expect(
+      processor.process(
+        job({
+          eventId: 'pwd-reset-bad',
+          type: 'auth.password_reset',
+          recipientUserId: 'test-user',
+          recipientEmail: 'person@example.com',
+          recipientName: 'Test Person',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(record).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
 });

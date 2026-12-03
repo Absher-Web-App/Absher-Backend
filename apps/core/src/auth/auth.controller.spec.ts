@@ -11,14 +11,31 @@ import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.
 describe('AuthController refresh cookie ordering', () => {
   let app: INestApplication;
   let refresh: ReturnType<typeof vi.fn>;
+  let forgotPassword: ReturnType<typeof vi.fn>;
+  let verifyResetCode: ReturnType<typeof vi.fn>;
+  let resetPassword: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
     refresh = vi.fn();
+    forgotPassword = vi.fn().mockResolvedValue(undefined);
+    verifyResetCode = vi
+      .fn()
+      .mockResolvedValue({ resetToken: 'reset-tok-1234567890' });
+    resetPassword = vi.fn().mockResolvedValue(undefined);
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
-        { provide: AuthService, useValue: { refresh, refreshMaxAge: 60_000 } },
+        {
+          provide: AuthService,
+          useValue: {
+            refresh,
+            refreshMaxAge: 60_000,
+            forgotPassword,
+            verifyResetCode,
+            resetPassword,
+          },
+        },
         { provide: jwtConfig.KEY, useValue: { isProduction: false } },
       ],
     }).compile();
@@ -80,5 +97,35 @@ describe('AuthController refresh cookie ordering', () => {
       .post('/v1/auth/refresh')
       .expect(401);
     expect(response.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('normalizes email and validates DTOs on password reset routes', async () => {
+    await request(app.getHttpServer())
+      .post('/v1/auth/password/forgot')
+      .send({ email: '  User@Example.COM  ' })
+      .expect(204);
+    expect(forgotPassword).toHaveBeenCalledWith({
+      email: 'user@example.com',
+    });
+
+    await request(app.getHttpServer())
+      .post('/v1/auth/password/verify')
+      .send({ email: 'User@Example.COM', code: '12345' })
+      .expect(400);
+
+    const verifyRes = await request(app.getHttpServer())
+      .post('/v1/auth/password/verify')
+      .send({ email: 'User@Example.COM', code: '123456' })
+      .expect(200);
+    expect(verifyRes.body).toEqual({ resetToken: 'reset-tok-1234567890' });
+
+    await request(app.getHttpServer())
+      .post('/v1/auth/password/reset')
+      .send({ resetToken: 'reset-tok-1234567890', password: 'NewPassword123!' })
+      .expect(204);
+    expect(resetPassword).toHaveBeenCalledWith({
+      resetToken: 'reset-tok-1234567890',
+      password: 'NewPassword123!',
+    });
   });
 });
