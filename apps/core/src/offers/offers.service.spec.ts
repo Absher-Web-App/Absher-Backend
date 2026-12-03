@@ -16,6 +16,7 @@ import {
   PAYMENT_SETTLEMENTS_QUEUE,
 } from '@absher/contracts';
 import type { JobPost } from '../posts/entities/job-post.entity.js';
+import { ChatService } from '../chat/chat.service.js';
 import { PostsService } from '../posts/posts.service.js';
 import type { ProviderProfile } from '../providers/entities/provider-profile.entity.js';
 import { ProvidersService } from '../providers/providers.service.js';
@@ -240,6 +241,30 @@ describe('OffersService', () => {
     add: vi.fn(),
   };
 
+  const mockChatService = {
+    openForOffer: vi.fn().mockResolvedValue({
+      id: '77777777-7777-4777-8777-777777777777',
+      offerId,
+      postId,
+      clientId: clientViewer.sub,
+      providerId: providerViewer.sub,
+      status: 'active',
+      createdAt: new Date('2026-11-29T10:05:00.000Z'),
+    }),
+    notifyConversationOpened: vi.fn(),
+    closeForOffer: vi.fn().mockResolvedValue({
+      id: '77777777-7777-4777-8777-777777777777',
+      offerId,
+      postId,
+      clientId: clientViewer.sub,
+      providerId: providerViewer.sub,
+      status: 'closed',
+      closedReason: 'cancelled',
+      closedAt: new Date('2026-11-29T11:00:00.000Z'),
+    }),
+    notifyConversationClosed: vi.fn(),
+  };
+
   const fetchMock = vi.fn();
 
   beforeEach(async () => {
@@ -265,6 +290,7 @@ describe('OffersService', () => {
         { provide: PostsService, useValue: mockPostsService },
         { provide: UsersService, useValue: mockUsersService },
         { provide: ProvidersService, useValue: mockProvidersService },
+        { provide: ChatService, useValue: mockChatService },
         {
           provide: getQueueToken(PAYMENT_SETTLEMENTS_QUEUE),
           useValue: mockSettlementsQueue,
@@ -600,6 +626,13 @@ describe('OffersService', () => {
         postId,
         providerViewer.sub,
       );
+      expect(mockChatService.openForOffer).toHaveBeenCalledWith(mockManager, {
+        offerId,
+        postId,
+        clientId: clientViewer.sub,
+        providerId: providerViewer.sub,
+      });
+      expect(mockChatService.notifyConversationOpened).toHaveBeenCalledOnce();
       expect(mockSettlementsQueue.add).not.toHaveBeenCalled();
       expect(mockNotificationsQueue.add).toHaveBeenCalledWith(
         'offer.accepted',
@@ -782,6 +815,12 @@ describe('OffersService', () => {
         { offerId, postId, action: 'refund_full' },
         { jobId: `settle-${offerId}` },
       );
+      expect(mockChatService.closeForOffer).toHaveBeenCalledWith(
+        mockManager,
+        offerId,
+        'cancelled',
+      );
+      expect(mockChatService.notifyConversationClosed).toHaveBeenCalledOnce();
       expect(mockNotificationsQueue.add).toHaveBeenCalledWith(
         'post.cancelled',
         expect.objectContaining({
@@ -875,6 +914,12 @@ describe('OffersService', () => {
         { offerId, postId, action: 'refund_full' },
         { jobId: `settle-${offerId}` },
       );
+      expect(mockChatService.closeForOffer).toHaveBeenCalledWith(
+        mockManager,
+        offerId,
+        'cancelled',
+      );
+      expect(mockChatService.notifyConversationClosed).toHaveBeenCalledOnce();
       expect(result).toEqual({
         post: { id: postId, status: 'cancelled' },
         postStatusAtCancel: 'assigned',

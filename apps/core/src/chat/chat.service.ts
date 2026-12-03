@@ -169,10 +169,12 @@ export class ChatService {
     viewer: JwtPayload,
     query: ListConversationsQueryDto,
   ): Promise<PaginatedConversationsDto> {
-    const qb = this.buildConversationQuery()
-      .where('(c.client_id = :viewerId OR c.provider_id = :viewerId)', {
+    const qb = this.buildConversationQuery().where(
+      '(c.client_id = :viewerId OR c.provider_id = :viewerId)',
+      {
         viewerId: viewer.sub,
-      });
+      },
+    );
 
     if (query.status) {
       qb.andWhere('c.status = :status', { status: query.status });
@@ -270,7 +272,7 @@ export class ChatService {
   ): Promise<CursorMessagesDto> {
     const conversation = await this.conversationsRepo.findOne({
       where: { id: conversationId },
-      select: ['id', 'clientId', 'providerId'],
+      select: { id: true, clientId: true, providerId: true },
     });
 
     if (
@@ -408,11 +410,13 @@ export class ChatService {
         );
 
         if (insertedRows.length === 0) {
-          const existing = await manager.getRepository(Message).findOneByOrFail({
-            conversationId: conversation.id,
-            senderId: viewer.sub,
-            clientMessageId: dto.clientMessageId,
-          });
+          const existing = await manager
+            .getRepository(Message)
+            .findOneByOrFail({
+              conversationId: conversation.id,
+              senderId: viewer.sub,
+              clientMessageId: dto.clientMessageId,
+            });
           message = existing;
           deduplicated = true;
         } else {
@@ -487,7 +491,7 @@ export class ChatService {
   ): Promise<MarkReadResponseDto> {
     const conversation = await this.conversationsRepo.findOne({
       where: { id: conversationId },
-      select: ['id', 'clientId', 'providerId'],
+      select: { id: true, clientId: true, providerId: true },
     });
 
     if (

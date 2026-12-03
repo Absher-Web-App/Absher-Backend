@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CategoriesModule } from '../categories/categories.module.js';
+import { ChatModule } from '../chat/chat.module.js';
 import { OffersModule } from '../offers/offers.module.js';
 import { PostsModule } from '../posts/posts.module.js';
 import { ProvidersModule } from '../providers/providers.module.js';
@@ -14,6 +15,7 @@ import { AdminService } from './admin.service.js';
     UsersModule,
     ProvidersModule,
     PostsModule,
+    ChatModule,
     OffersModule,
     ReviewsModule,
   ],

@@ -17,7 +17,8 @@ export const REDIS = Symbol('REDIS');
       provide: REDIS,
       inject: [ConfigService],
       useFactory: (config: ConfigService): Redis => {
-        const url = config.getOrThrow<string>('REDIS_URL');
+        const cacheUrl = config.get<string>('REDIS_CACHE_URL')?.trim();
+        const url = cacheUrl || config.getOrThrow<string>('REDIS_URL');
         const client = new Redis(url, {
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,

@@ -27,6 +27,7 @@ import {
   type PostStatusAtCancel,
   type SettlePaymentJob,
 } from '@absher/contracts';
+import { ChatService } from '../chat/chat.service.js';
 import { type PostResponseDto, PostsService } from '../posts/posts.service.js';
 import type { ProviderProfile } from '../providers/entities/provider-profile.entity.js';
 import { ProvidersService } from '../providers/providers.service.js';
@@ -69,6 +70,7 @@ export class OffersService {
     private readonly postsService: PostsService,
     private readonly usersService: UsersService,
     private readonly providersService: ProvidersService,
+    private readonly chatService: ChatService,
     @InjectQueue(PAYMENT_SETTLEMENTS_QUEUE)
     private readonly settlementsQueue: Queue<SettlePaymentJob>,
     @InjectQueue(NOTIFICATIONS_QUEUE)
@@ -373,9 +375,12 @@ export class OffersService {
       correlationId,
     );
 
-    let assignedPost;
+    let acceptTxResult: {
+      assignedPost: Awaited<ReturnType<PostsService['markAssigned']>>;
+      conversation: Awaited<ReturnType<ChatService['openForOffer']>>;
+    };
     try {
-      assignedPost = await this.dataSource.transaction(async (manager) => {
+      acceptTxResult = await this.dataSource.transaction(async (manager) => {
         const freshPost = await this.postsService.findById(postId, manager);
         if (!freshPost || freshPost.clientId !== viewer.sub) {
           throw new NotFoundException('Post not found');
@@ -417,12 +422,22 @@ export class OffersService {
           .andWhere('status = :status', { status: 'pending' })
           .execute();
 
-        return assigned;
+        const conversation = await this.chatService.openForOffer(manager, {
+          offerId: offer.id,
+          postId: post.id,
+          clientId: post.clientId,
+          providerId: offer.providerId,
+        });
+
+        return { assignedPost: assigned, conversation };
       });
     } catch (error) {
       await this.compensateUnacceptedHold(offer.id, post.id);
       throw error;
     }
+
+    const { assignedPost, conversation } = acceptTxResult;
+    this.chatService.notifyConversationOpened(conversation);
 
     await this.enqueueNotificationSafe({
       type: 'offer.accepted',
@@ -467,69 +482,82 @@ export class OffersService {
       }
     }
 
-    const { reopenedPost, acceptedOffer, postStatusAtCancel } =
-      await this.dataSource.transaction(async (manager) => {
-        const post = await this.postsService.findById(postId, manager);
-        if (!post || post.clientId !== viewer.sub) {
-          throw new NotFoundException('Post not found');
-        }
-        if (post.status === 'in_progress') {
-          throw new ConflictException(
-            'Cannot cancel post once work is in progress',
-          );
-        }
-        if (post.status !== 'assigned' && post.status !== 'on_the_way') {
-          throw new ConflictException(
-            'Only assigned or on_the_way posts can be cancelled and reopened',
-          );
-        }
+    const {
+      reopenedPost,
+      acceptedOffer,
+      postStatusAtCancel,
+      closedConversation,
+    } = await this.dataSource.transaction(async (manager) => {
+      const post = await this.postsService.findById(postId, manager);
+      if (!post || post.clientId !== viewer.sub) {
+        throw new NotFoundException('Post not found');
+      }
+      if (post.status === 'in_progress') {
+        throw new ConflictException(
+          'Cannot cancel post once work is in progress',
+        );
+      }
+      if (post.status !== 'assigned' && post.status !== 'on_the_way') {
+        throw new ConflictException(
+          'Only assigned or on_the_way posts can be cancelled and reopened',
+        );
+      }
 
-        if (newExpiresAtDate && post.timingType !== 'asap') {
-          throw new BadRequestException(
-            'newExpiresAt is only valid for ASAP posts',
-          );
-        }
+      if (newExpiresAtDate && post.timingType !== 'asap') {
+        throw new BadRequestException(
+          'newExpiresAt is only valid for ASAP posts',
+        );
+      }
 
-        const currentOffer = await this.findAcceptedOfferByPostId(
+      const currentOffer = await this.findAcceptedOfferByPostId(
+        postId,
+        manager,
+      );
+      if (!currentOffer) {
+        throw new ConflictException(
+          'No accepted offer found for this active post',
+        );
+      }
+
+      const statusAtCancel: PostStatusAtCancel = post.status;
+      const cancelRepo = manager.getRepository(PostCancellation);
+      await cancelRepo.save(
+        cancelRepo.create({
           postId,
-          manager,
-        );
-        if (!currentOffer) {
-          throw new ConflictException(
-            'No accepted offer found for this active post',
-          );
-        }
-
-        const statusAtCancel: PostStatusAtCancel = post.status;
-        const cancelRepo = manager.getRepository(PostCancellation);
-        await cancelRepo.save(
-          cancelRepo.create({
-            postId,
-            offerId: currentOffer.id,
-            clientId: post.clientId,
-            providerId: currentOffer.providerId,
-            postStatusAtCancel: statusAtCancel,
-            reason: trimmedReason,
-            adminStatus: 'unread',
-          }),
-        );
-
-        await manager
-          .getRepository(Offer)
-          .update({ id: currentOffer.id }, { status: 'cancelled' });
-
-        const reopened = await this.postsService.reopen(
-          manager,
-          postId,
-          newExpiresAtDate,
-        );
-
-        return {
-          reopenedPost: reopened,
-          acceptedOffer: currentOffer,
+          offerId: currentOffer.id,
+          clientId: post.clientId,
+          providerId: currentOffer.providerId,
           postStatusAtCancel: statusAtCancel,
-        };
-      });
+          reason: trimmedReason,
+          adminStatus: 'unread',
+        }),
+      );
+
+      await manager
+        .getRepository(Offer)
+        .update({ id: currentOffer.id }, { status: 'cancelled' });
+
+      const reopened = await this.postsService.reopen(
+        manager,
+        postId,
+        newExpiresAtDate,
+      );
+
+      const closed = await this.chatService.closeForOffer(
+        manager,
+        currentOffer.id,
+        'cancelled',
+      );
+
+      return {
+        reopenedPost: reopened,
+        acceptedOffer: currentOffer,
+        postStatusAtCancel: statusAtCancel,
+        closedConversation: closed,
+      };
+    });
+
+    this.chatService.notifyConversationClosed(closedConversation);
 
     const settlementAction: 'refund_full' | 'split_50_50' =
       postStatusAtCancel === 'assigned' ? 'refund_full' : 'split_50_50';

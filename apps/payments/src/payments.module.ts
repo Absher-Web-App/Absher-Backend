@@ -20,7 +20,7 @@ import { databaseConfig } from './config/database.config.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { jwtConfig } from './config/jwt.config.js';
 import { paymentsConfig } from './config/payments.config.js';
-import { redisConfig } from './config/redis.config.js';
+import { redisConfig, redisQueueConfig } from './config/redis.config.js';
 import { Payment } from './entities/payment.entity.js';
 import { HealthModule } from './health/health.module.js';
 import { InternalPaymentsController } from './internal-payments.controller.js';
@@ -33,7 +33,13 @@ import { SettlementsProcessor } from './settlements.processor.js';
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: envValidationSchema,
-      load: [databaseConfig, redisConfig, jwtConfig, paymentsConfig],
+      load: [
+        databaseConfig,
+        redisConfig,
+        redisQueueConfig,
+        jwtConfig,
+        paymentsConfig,
+      ],
     }),
     RedisModule,
     ThrottlerModule.forRootAsync({
@@ -62,8 +68,8 @@ import { SettlementsProcessor } from './settlements.processor.js';
     }),
     TypeOrmModule.forFeature([Payment]),
     BullModule.forRootAsync({
-      inject: [redisConfig.KEY],
-      useFactory: (redis: ConfigType<typeof redisConfig>) => ({
+      inject: [redisQueueConfig.KEY],
+      useFactory: (redis: ConfigType<typeof redisQueueConfig>) => ({
         connection: {
           host: redis.host,
           port: redis.port,

@@ -18,12 +18,19 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import type { JwtPayload } from '@absher/common';
 import type {
   ModerationItemResponse,
   ModerationItemType,
 } from '@absher/contracts';
 import { CategoriesService } from '../categories/categories.service.js';
 import type { CategoryResponseDto } from '../categories/categories.service.js';
+import type {
+  AdminConversationListDto,
+  CursorMessagesDto,
+  ListMessagesQueryDto,
+} from '../chat/chat.dto.js';
+import { ChatService } from '../chat/chat.service.js';
 import { uploadConfig } from '../config/upload.config.js';
 import { OffersService } from '../offers/offers.service.js';
 import { PostsService } from '../posts/posts.service.js';
@@ -139,6 +146,7 @@ export class AdminService {
     private readonly providers: ProvidersService,
     private readonly offers: OffersService,
     private readonly reviews: ReviewsService,
+    private readonly chat: ChatService,
     @Inject(uploadConfig.KEY)
     private readonly uploadCfg: ConfigType<typeof uploadConfig>,
   ) {}
@@ -239,6 +247,9 @@ export class AdminService {
       throw new ForbiddenException('Admins cannot suspend themselves');
     }
     const user = await this.users.setSuspension(targetUserId, dto.isSuspended);
+    if (dto.isSuspended) {
+      await this.chat.disconnectUser(targetUserId);
+    }
     this.logger.log({
       event: 'admin.user_suspension',
       adminId,
@@ -441,5 +452,25 @@ export class AdminService {
             dto.adminActionLog ?? undefined,
           );
     return toModerationItem(result);
+  }
+
+  async listPostConversations(
+    postId: string,
+  ): Promise<AdminConversationListDto> {
+    const post = await this.posts.findById(postId);
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
+    return {
+      data: await this.chat.listConversationsForAdmin(postId),
+    };
+  }
+
+  async listConversationMessages(
+    conversationId: string,
+    admin: JwtPayload,
+    query: ListMessagesQueryDto,
+  ): Promise<CursorMessagesDto> {
+    return this.chat.listMessages(conversationId, admin, query);
   }
 }

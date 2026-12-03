@@ -8,6 +8,11 @@ export interface ParsedRedisConfig {
   tls: Record<string, never> | undefined;
 }
 
+export function nonEmptyEnv(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 export function parseRedisUrl(
   url = process.env.REDIS_URL ?? 'redis://localhost:6379',
 ): ParsedRedisConfig {

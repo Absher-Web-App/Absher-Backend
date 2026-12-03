@@ -9,6 +9,7 @@ import {
   PAYMENT_SETTLEMENTS_QUEUE,
 } from '@absher/contracts';
 import type { Offer } from '../offers/entities/offer.entity.js';
+import { ChatService } from '../chat/chat.service.js';
 import { OffersService } from '../offers/offers.service.js';
 import type { JobPost } from '../posts/entities/job-post.entity.js';
 import { PostsService } from '../posts/posts.service.js';
@@ -144,6 +145,20 @@ describe('ReviewsService', () => {
     add: vi.fn(),
   };
 
+  const mockChatService = {
+    closeForOffer: vi.fn().mockResolvedValue({
+      id: '77777777-7777-4777-8777-777777777777',
+      offerId,
+      postId,
+      clientId: clientViewer.sub,
+      providerId,
+      status: 'closed',
+      closedReason: 'completed',
+      closedAt: new Date('2026-11-29T12:00:00.000Z'),
+    }),
+    notifyConversationClosed: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     mockReviewsRepo.createQueryBuilder.mockReturnValue(mockReviewsQb);
@@ -164,6 +179,7 @@ describe('ReviewsService', () => {
         { provide: PostsService, useValue: mockPostsService },
         { provide: ProvidersService, useValue: mockProvidersService },
         { provide: OffersService, useValue: mockOffersService },
+        { provide: ChatService, useValue: mockChatService },
         {
           provide: getQueueToken(PAYMENT_SETTLEMENTS_QUEUE),
           useValue: mockSettlementsQueue,
@@ -222,6 +238,12 @@ describe('ReviewsService', () => {
         { offerId, postId, action: 'release' },
         { jobId: `settle-${offerId}` },
       );
+      expect(mockChatService.closeForOffer).toHaveBeenCalledWith(
+        mockManager,
+        offerId,
+        'completed',
+      );
+      expect(mockChatService.notifyConversationClosed).toHaveBeenCalledOnce();
       expect(mockNotificationsQueue.add).toHaveBeenCalledWith(
         'job.completed',
         expect.objectContaining({

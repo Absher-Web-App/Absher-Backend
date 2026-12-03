@@ -14,6 +14,7 @@ import type { ModerationItemResponse } from '@absher/contracts';
 import { AppModule } from '../app.module.js';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ServiceCategory } from '../categories/entities/service-category.entity.js';
+import { ChatService } from '../chat/chat.service.js';
 import { uploadConfig } from '../config/upload.config.js';
 import { OffersService } from '../offers/offers.service.js';
 import { PostsService } from '../posts/posts.service.js';
@@ -68,6 +69,11 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
     listAdminNotesForAdmin: vi.fn(),
     updateAdminNoteModeration: vi.fn(),
   };
+  const chat = {
+    disconnectUser: vi.fn(),
+    listConversationsForAdmin: vi.fn(),
+    listMessages: vi.fn(),
+  };
   const adminId = '22222222-2222-4222-8222-222222222201';
   const targetId = '22222222-2222-4222-8222-222222222202';
   let app: INestApplication<Server>;
@@ -111,6 +117,8 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       .useValue(offers)
       .overrideProvider(ReviewsService)
       .useValue(reviews)
+      .overrideProvider(ChatService)
+      .useValue(chat)
       .overrideProvider(uploadConfig.KEY)
       .useValue({
         verificationDir: uploadDir,

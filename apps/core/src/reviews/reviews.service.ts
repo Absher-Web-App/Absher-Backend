@@ -18,6 +18,7 @@ import {
   PAYMENT_SETTLEMENTS_QUEUE,
   type SettlePaymentJob,
 } from '@absher/contracts';
+import { ChatService } from '../chat/chat.service.js';
 import { OffersService } from '../offers/offers.service.js';
 import { PostsService } from '../posts/posts.service.js';
 import { ProvidersService } from '../providers/providers.service.js';
@@ -43,6 +44,7 @@ export class ReviewsService {
     private readonly postsService: PostsService,
     private readonly providersService: ProvidersService,
     private readonly offersService: OffersService,
+    private readonly chatService: ChatService,
     @InjectQueue(PAYMENT_SETTLEMENTS_QUEUE)
     private readonly settlementsQueue: Queue<SettlePaymentJob>,
     @InjectQueue(NOTIFICATIONS_QUEUE)
@@ -54,8 +56,8 @@ export class ReviewsService {
     viewer: JwtPayload,
     dto: CompletePostDto,
   ): Promise<CompletePostResponseDto> {
-    const { completedPost, acceptedOffer } = await this.dataSource.transaction(
-      async (manager) => {
+    const { completedPost, acceptedOffer, closedConversation } =
+      await this.dataSource.transaction(async (manager) => {
         const post = await this.postsService.findById(postId, manager);
         if (!post || post.clientId !== viewer.sub) {
           throw new NotFoundException('Post not found');
@@ -125,12 +127,20 @@ export class ReviewsService {
           );
         }
 
+        const closed = await this.chatService.closeForOffer(
+          manager,
+          currentOffer.id,
+          'completed',
+        );
+
         return {
           completedPost: updatedPost,
           acceptedOffer: currentOffer,
+          closedConversation: closed,
         };
-      },
-    );
+      });
+
+    this.chatService.notifyConversationClosed(closedConversation);
 
     await this.settlementsQueue.add(
       'release',

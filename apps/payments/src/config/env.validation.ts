@@ -14,6 +14,18 @@ export const envValidationSchema = Joi.object({
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })
     .required(),
+  REDIS_CACHE_URL: Joi.string()
+    .uri({ scheme: ['redis', 'rediss'] })
+    .allow('')
+    .optional(),
+  REDIS_QUEUE_URL: Joi.string()
+    .uri({ scheme: ['redis', 'rediss'] })
+    .allow('')
+    .optional(),
+  REDIS_PUBSUB_URL: Joi.string()
+    .uri({ scheme: ['redis', 'rediss'] })
+    .allow('')
+    .optional(),
   JWT_SECRET: Joi.string().min(16).required(),
   CORS_ORIGINS: Joi.string().default(
     'http://localhost:5173,http://localhost:3000',

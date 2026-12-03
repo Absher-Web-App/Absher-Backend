@@ -1,6 +1,6 @@
 import { databaseConfig } from './database.config.js';
 import { envValidationSchema } from './env.validation.js';
-import { redisConfig } from './redis.config.js';
+import { redisConfig, redisQueueConfig } from './redis.config.js';
 
 describe('Payments config', () => {
   const savedEnv = { ...process.env };
@@ -65,5 +65,23 @@ describe('Payments config', () => {
     expect(value.DATABASE_SSL).toBe(true);
     expect(value.DATABASE_SSL_REJECT_UNAUTHORIZED).toBe(true);
     expect(value.DATABASE_SSL_CA).toBe('pem');
+  });
+
+  it('supports REDIS_QUEUE_URL and REDIS_CACHE_URL overrides with REDIS_URL fallback', () => {
+    process.env.REDIS_URL = 'redis://shared:6379/0';
+    delete process.env.REDIS_CACHE_URL;
+    delete process.env.REDIS_QUEUE_URL;
+
+    expect(redisConfig().host).toBe('shared');
+    expect(redisQueueConfig().host).toBe('shared');
+
+    process.env.REDIS_CACHE_URL = 'redis://cache-only:6380/0';
+    process.env.REDIS_QUEUE_URL = 'redis://queue-only:6381/0';
+
+    expect(redisConfig()).toMatchObject({ host: 'cache-only', port: 6380 });
+    expect(redisQueueConfig()).toMatchObject({
+      host: 'queue-only',
+      port: 6381,
+    });
   });
 });

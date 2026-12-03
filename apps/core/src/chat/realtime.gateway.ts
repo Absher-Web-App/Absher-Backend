@@ -132,7 +132,7 @@ export class RealtimeGateway
 
     const conversation = await this.conversationsRepo.findOne({
       where: { id: payload.conversationId },
-      select: ['id', 'clientId', 'providerId', 'status'],
+      select: { id: true, clientId: true, providerId: true, status: true },
     });
     if (
       !conversation ||

@@ -6,6 +6,7 @@ import {
   NOTIFICATIONS_QUEUE,
   PAYMENT_SETTLEMENTS_QUEUE,
 } from '@absher/contracts';
+import { ChatModule } from '../chat/chat.module.js';
 import { PostsModule } from '../posts/posts.module.js';
 import { ProvidersModule } from '../providers/providers.module.js';
 import { UsersModule } from '../users/users.module.js';
@@ -22,6 +23,7 @@ import { OffersService } from './offers.service.js';
     PostsModule,
     UsersModule,
     ProvidersModule,
+    ChatModule,
     BullModule.registerQueue(
       { name: PAYMENT_SETTLEMENTS_QUEUE },
       { name: NOTIFICATIONS_QUEUE },

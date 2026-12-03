@@ -1,4 +1,5 @@
 import {
+  type ExecutionContext,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -13,6 +14,13 @@ import { THROTTLE_FAIL_CLOSED_KEY } from './guards/throttle-fail-closed.decorato
 @Injectable()
 export class AppThrottlerGuard extends ThrottlerGuard {
   private readonly appLogger = new Logger(AppThrottlerGuard.name);
+
+  override canActivate(context: ExecutionContext): Promise<boolean> {
+    if (context.getType?.() === 'ws') {
+      return Promise.resolve(true);
+    }
+    return super.canActivate(context);
+  }
 
   protected override async handleRequest(
     requestProps: ThrottlerRequest,
