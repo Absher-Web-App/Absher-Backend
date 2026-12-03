@@ -59,6 +59,11 @@
       "key": "moderationId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "resetToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -230,6 +235,59 @@
             "header": [],
             "url": "{{baseUrl}}/auth/logout"
           }
+        },
+        {
+          "name": "Forgot Password (Request 6-Digit OTP)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/password/forgot",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"client@absher.sa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify Password Reset Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.resetToken) pm.collectionVariables.set('resetToken', data.resetToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/password/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"client@absher.sa\",\n  \"code\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/password/reset",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resetToken\": \"{{resetToken}}\",\n  \"password\": \"NewStrongPass123!\"\n}"
+            }
+          }
         }
       ]
     },
@@ -349,6 +407,15 @@
           "name": "Create Post (Client)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('futureExpiresAt', new Date(Date.now() + 3600000).toISOString());"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -367,7 +434,7 @@
             "url": "{{baseUrl}}/posts",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"description\": \"Need exterior and interior car wash in front of my house.\",\n  \"city\": \"Riyadh\",\n  \"area\": \"Al-Olaya\",\n  \"exactAddress\": \"Building 14, Street 5\",\n  \"latitude\": 24.7136,\n  \"longitude\": 46.6753,\n  \"maxPrice\": 80,\n  \"timingType\": \"asap\"\n}"
+              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"description\": \"Need exterior and interior car wash in front of my house.\",\n  \"city\": \"Riyadh\",\n  \"area\": \"Al-Olaya\",\n  \"exactAddress\": \"Building 14, Street 5\",\n  \"latitude\": 24.7136,\n  \"longitude\": 46.6753,\n  \"maxPrice\": 80,\n  \"timingType\": \"asap\",\n  \"expiresAt\": \"{{futureExpiresAt}}\"\n}"
             }
           }
         },

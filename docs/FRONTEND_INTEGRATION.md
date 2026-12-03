@@ -171,6 +171,9 @@ Every error from all 3 services follows **one exact JSON shape**:
 | `POST` | `/v1/auth/login` | Public | `{ email, password }` | `200` `{ accessToken, expiresIn, user }` + refresh cookie |
 | `POST` | `/v1/auth/refresh` | Cookie (`absher_refresh_token`) | Empty body; requires `credentials: 'include'` | `200` `{ accessToken, expiresIn }` + rotated cookie |
 | `POST` | `/v1/auth/logout` | Bearer + Cookie | Empty body | `204 No Content` (clears cookie) |
+| `POST` | `/v1/auth/password/forgot` | Public | `{ email }` (emails 6-digit OTP; always `204`) | `204 No Content` |
+| `POST` | `/v1/auth/password/verify` | Public | `{ email, code }` (6 digits, 10m TTL, max 5 attempts) | `200` `{ resetToken }` |
+| `POST` | `/v1/auth/password/reset` | Public | `{ resetToken, password }` (single-use; revokes refresh sessions) | `204 No Content` |
 
 Password rules: `8–72` chars (max 72 UTF-8 bytes). Phone: `8–20` chars.
 
@@ -197,7 +200,7 @@ Password rules: `8–72` chars (max 72 UTF-8 bytes). Phone: `8–20` chars.
 
 | Method | Path | Role | Query / Body | Response |
 | --- | --- | --- | --- | --- |
-| `POST` | `/v1/posts` | `client` | `{ categoryId, description (10–1000), city, area, maxPrice (>0, <=2 decimals), timingType ("asap"\|"scheduled"), exactAddress?, latitude?, longitude?, scheduledAt? (ISO8601), expiresAt? (ISO8601) }` | `201` `PostResponse` |
+| `POST` | `/v1/posts` | `client` | `{ categoryId, description (10–1000), city, area, maxPrice (>0, <=2 decimals), timingType ("asap"\|"scheduled"), expiresAt (required future ISO8601 when "asap"), scheduledAt (required future ISO8601 when "scheduled"), exactAddress?, latitude?, longitude? }` | `201` `PostResponse` |
 | `GET` | `/v1/posts` | `provider` | Query: `categoryId?`, `city?`, `timingType?`, `minPrice?`, `maxPrice?`, `sort?` (`newest`\|`maxPriceDesc`\|`maxPriceAsc`), `limit?` (1–50), `cursor?` | `200` `{ data: PostResponse[], nextCursor }` |
 | `GET` | `/v1/posts/mine` | `client` | Query: `status?`, `limit?` (1–50), `cursor?` | `200` `{ data: PostResponse[], nextCursor }` |
 | `GET` | `/v1/posts/:id` | Any | Post details (`exactAddress`, `latitude`, `longitude`, `counterpartyPhone` are `null` when hidden by privacy rules) | `200` `PostResponse` |
