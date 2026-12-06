@@ -264,7 +264,7 @@ describe('ReviewsService', () => {
 
     it('skips AdminNote insert when privateNote is absent or blank', async () => {
       mockPostsService.findById.mockResolvedValue(
-        makePost({ status: 'assigned' }),
+        makePost({ status: 'in_progress' }),
       );
       mockOffersService.findAcceptedOfferByPostId.mockResolvedValue(
         makeOffer(),
@@ -295,12 +295,20 @@ describe('ReviewsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws 409 when post is still open or already completed', async () => {
-      mockPostsService.findById.mockResolvedValue(makePost({ status: 'open' }));
+    it('throws 409 when post is still open, assigned, on_the_way, or already completed', async () => {
+      for (const status of [
+        'open',
+        'assigned',
+        'on_the_way',
+        'completed',
+      ] as const) {
+        mockPostsService.findById.mockResolvedValueOnce(makePost({ status }));
 
-      await expect(
-        service.completePost(postId, clientViewer, { rating: 5 }),
-      ).rejects.toThrow(ConflictException);
+        await expect(
+          service.completePost(postId, clientViewer, { rating: 5 }),
+        ).rejects.toThrow(ConflictException);
+      }
+      expect(mockPostsService.complete).not.toHaveBeenCalled();
     });
   });
 

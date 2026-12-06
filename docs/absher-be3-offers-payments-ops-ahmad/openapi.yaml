@@ -906,7 +906,8 @@ paths:
   /posts/{id}/complete:
     post:
       tags: [Reviews]
-      summary: Complete job, submit 1-5 star public rating + optional Admin-only private note, and queue payment release
+      summary: Complete in-progress job, submit 1-5 star public rating + optional Admin-only private note, and queue payment release
+      description: Only allowed when post status is `in_progress`; returns `409 Conflict` for `assigned`, `on_the_way`, or non-active statuses.
       operationId: completePost
       parameters:
         - $ref: '#/components/parameters/ResourceId'
