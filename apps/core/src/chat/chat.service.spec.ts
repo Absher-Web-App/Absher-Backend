@@ -9,7 +9,12 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { type JwtPayload, REDIS } from '@absher/common';
-import { NOTIFICATIONS_QUEUE, REALTIME_EVENTS } from '@absher/contracts';
+import {
+  CHAT_UNREAD_NOTIFICATIONS_QUEUE,
+  NOTIFICATIONS_QUEUE,
+  REALTIME_EVENTS,
+} from '@absher/contracts';
+import { chatConfig } from '../config/chat.config.js';
 import { ChatService } from './chat.service.js';
 import { Conversation } from './entities/conversation.entity.js';
 import { Message } from './entities/message.entity.js';
@@ -117,6 +122,7 @@ describe('ChatService', () => {
   };
 
   const mockDataSource = {
+    query: vi.fn(),
     transaction: vi.fn(
       async <T>(cb: (manager: typeof mockManager) => Promise<T>) =>
         cb(mockManager),
@@ -132,9 +138,14 @@ describe('ChatService', () => {
   const mockRedis = {
     status: 'ready',
     set: vi.fn(),
+    del: vi.fn(),
   };
 
   const mockNotificationsQueue = {
+    add: vi.fn(),
+  };
+
+  const mockUnreadNotificationsQueue = {
     add: vi.fn(),
   };
 
@@ -158,6 +169,14 @@ describe('ChatService', () => {
         {
           provide: getQueueToken(NOTIFICATIONS_QUEUE),
           useValue: mockNotificationsQueue,
+        },
+        {
+          provide: getQueueToken(CHAT_UNREAD_NOTIFICATIONS_QUEUE),
+          useValue: mockUnreadNotificationsQueue,
+        },
+        {
+          provide: chatConfig.KEY,
+          useValue: { unreadNotifyDelayMs: 5000, cooldownSeconds: 300 },
         },
       ],
     }).compile();
@@ -387,5 +406,154 @@ describe('ChatService', () => {
     });
     expect(res.data[0].counterparty).not.toHaveProperty('phone');
     expect(res.data[0].counterparty).not.toHaveProperty('email');
+  });
+
+  it('schedules a delayed unread check instead of immediate notification when recipient has an active socket', async () => {
+    const createdAt = new Date('2026-12-03T09:10:00.000Z');
+    const savedMsg = {
+      id: '99999999-9999-4999-8999-999999999999',
+      conversationId,
+      senderId: clientId,
+      body: 'Are you still on the way?',
+      clientMessageId: null,
+      createdAt,
+    };
+
+    mockConvQb.getOne.mockResolvedValueOnce(makeConversation());
+    mockManager.query
+      .mockResolvedValueOnce([
+        { status: 'assigned', category_name_en: 'Car Wash' },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: clientId,
+          full_name: 'Ali Client',
+          email: 'client@example.test',
+          is_suspended: false,
+        },
+        {
+          id: providerId,
+          full_name: 'Sara Provider',
+          email: 'provider@example.test',
+          is_suspended: false,
+        },
+      ]);
+    mockMsgRepo.save.mockResolvedValueOnce(savedMsg);
+    mockGateway.hasActiveSocket.mockResolvedValueOnce(true);
+
+    await service.sendMessage(conversationId, clientViewer, {
+      body: 'Are you still on the way?',
+    });
+
+    expect(mockNotificationsQueue.add).not.toHaveBeenCalled();
+    expect(mockRedis.set).not.toHaveBeenCalled();
+    expect(mockUnreadNotificationsQueue.add).toHaveBeenCalledWith(
+      'check-unread',
+      {
+        conversationId,
+        messageId: savedMsg.id,
+        recipientId: providerId,
+      },
+      {
+        jobId: `chat-unread-${savedMsg.id}`,
+        delay: 5000,
+      },
+    );
+  });
+
+  it('enqueues chat.message_received in notifyIfUnread only when the message is still unread and respects cooldown', async () => {
+    const messageId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+    // Already read -> skips notification without touching cooldown or queue
+    mockDataSource.query.mockResolvedValueOnce([
+      {
+        message_id: messageId,
+        post_id: postId,
+        category_name_en: 'Car Wash',
+        sender_name: 'Ali Client',
+        sender_suspended: false,
+        recipient_id: providerId,
+        recipient_name: 'Sara Provider',
+        recipient_email: 'provider@example.test',
+        recipient_suspended: false,
+        is_unread: false,
+      },
+    ]);
+    await service.notifyIfUnread({
+      conversationId,
+      messageId,
+      recipientId: providerId,
+    });
+    expect(mockRedis.set).not.toHaveBeenCalled();
+    expect(mockNotificationsQueue.add).not.toHaveBeenCalled();
+
+    // Still unread -> acquires cooldown and enqueues bell notification
+    mockDataSource.query.mockResolvedValueOnce([
+      {
+        message_id: messageId,
+        post_id: postId,
+        category_name_en: 'Car Wash',
+        sender_name: 'Ali Client',
+        sender_suspended: false,
+        recipient_id: providerId,
+        recipient_name: 'Sara Provider',
+        recipient_email: 'provider@example.test',
+        recipient_suspended: false,
+        is_unread: true,
+      },
+    ]);
+    mockRedis.set.mockResolvedValueOnce('OK');
+
+    await service.notifyIfUnread({
+      conversationId,
+      messageId,
+      recipientId: providerId,
+    });
+
+    expect(mockRedis.set).toHaveBeenCalledWith(
+      `chat:notify:${conversationId}:${providerId}`,
+      '1',
+      'EX',
+      300,
+      'NX',
+    );
+    expect(mockNotificationsQueue.add).toHaveBeenCalledWith(
+      'chat.message_received',
+      expect.objectContaining({
+        eventId: `chat-msg-${messageId}`,
+        type: 'chat.message_received',
+        recipientUserId: providerId,
+        postId,
+        conversationId,
+        senderName: 'Ali Client',
+        categoryName: 'Car Wash',
+      }),
+      { jobId: `notify-chat-msg-${messageId}` },
+    );
+  });
+
+  it('clears the per-conversation notification cooldown when marking a conversation as read', async () => {
+    mockConvRepo.findOne.mockResolvedValueOnce(makeConversation());
+    mockConvRepo.update.mockResolvedValueOnce({ affected: 1 });
+    mockRedis.del.mockResolvedValueOnce(1);
+
+    const res = await service.markAsRead(conversationId, providerViewer);
+
+    expect(res.conversationId).toBe(conversationId);
+    expect(mockConvRepo.update).toHaveBeenCalledWith(
+      { id: conversationId },
+      { providerLastReadAt: expect.any(Date) },
+    );
+    expect(mockRedis.del).toHaveBeenCalledWith(
+      `chat:notify:${conversationId}:${providerId}`,
+    );
+    expect(mockGateway.emitToUsers).toHaveBeenCalledWith(
+      [clientId],
+      REALTIME_EVENTS.CHAT_CONVERSATION_READ,
+      expect.objectContaining({
+        conversationId,
+        readerId: providerId,
+      }),
+    );
   });
 });

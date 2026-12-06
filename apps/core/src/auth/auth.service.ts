@@ -23,6 +23,7 @@ import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
 import { jwtConfig } from '../config/jwt.config.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { UsersService } from '../users/users.service.js';
+import { AuthRateLimitService } from './auth-rate-limit.service.js';
 import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.js';
 import {
   type AccessTokenResponse,
@@ -76,6 +77,7 @@ export class AuthService {
     @Inject(REDIS) private readonly redis: Redis,
     @InjectQueue(NOTIFICATIONS_QUEUE)
     private readonly notificationsQueue: Queue<NotificationJob>,
+    private readonly rateLimit: AuthRateLimitService,
   ) {}
 
   get refreshMaxAge(): number {
@@ -120,15 +122,20 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginRequest) {
+  async login(dto: LoginRequest, clientIp?: string) {
+    await this.rateLimit.assertLoginAllowed(clientIp, dto.email);
+
     const user = await this.users.findByEmail(dto.email);
     const matches = await compare(
       dto.password,
       user?.passwordHash ?? DUMMY_HASH,
     );
     if (!user || !matches || Buffer.byteLength(dto.password, 'utf8') > 72) {
+      await this.rateLimit.recordLoginFailure(clientIp, dto.email);
       throw new UnauthorizedException('Invalid email or password');
     }
+
+    await this.rateLimit.clearLoginSuccess(clientIp, dto.email);
     const session = this.createSession();
     await this.users.updateRefreshSession(user.id, session.fields);
     return this.authResponse(user, session.token);
@@ -141,6 +148,7 @@ export class AuthService {
       new UnauthorizedException('Invalid or expired refresh token');
     if (!token) throw invalid();
     const refreshTokenHash = digest(token);
+    await this.rateLimit.consumeRefreshTokenReplay(refreshTokenHash);
     const user = await this.users.findByRefreshTokenHash(refreshTokenHash);
     if (!user) throw invalid();
 

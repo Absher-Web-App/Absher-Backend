@@ -5,6 +5,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { ThrottlerException, type ThrottlerStorage } from '@nestjs/throttler';
 import { AppThrottlerGuard } from './app-throttler.guard.js';
+import { RateLimitExceededException } from './exceptions/rate-limit-exceeded.exception.js';
 import { THROTTLE_FAIL_CLOSED_KEY } from './guards/throttle-fail-closed.decorator.js';
 
 function createContext(): ExecutionContext {
@@ -78,8 +79,45 @@ describe('AppThrottlerGuard', () => {
     );
     await guard.onModuleInit();
 
-    await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
+    const ctx = createContext();
+    await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(
+      RateLimitExceededException,
+    );
+    await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(
       ThrottlerException,
     );
+    const res = ctx.switchToHttp().getResponse() as {
+      header: ReturnType<typeof vi.fn>;
+    };
+    expect(res.header).toHaveBeenCalledWith('Retry-After', '30');
+  });
+
+  it('sets canonical Retry-After header even for non-default named throttlers', async () => {
+    const storage: ThrottlerStorage = {
+      increment: vi.fn().mockResolvedValue({
+        totalHits: 6,
+        timeToExpire: 12,
+        isBlocked: true,
+        timeToBlockExpire: 12,
+      }),
+    };
+    const reflector = new Reflector();
+    vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(undefined);
+
+    const guard = new AppThrottlerGuard(
+      { throttlers: [{ name: 'strict', ttl: 60_000, limit: 5 }] },
+      storage,
+      reflector,
+    );
+    await guard.onModuleInit();
+
+    const ctx = createContext();
+    await expect(guard.canActivate(ctx)).rejects.toMatchObject({
+      retryAfterSeconds: 12,
+    });
+    const res = ctx.switchToHttp().getResponse() as {
+      header: ReturnType<typeof vi.fn>;
+    };
+    expect(res.header).toHaveBeenCalledWith('Retry-After', '12');
   });
 });

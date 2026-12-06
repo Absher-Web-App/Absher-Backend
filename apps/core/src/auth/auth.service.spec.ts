@@ -9,6 +9,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { jwtConfig } from '../config/jwt.config.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { UsersService } from '../users/users.service.js';
+import { AuthRateLimitService } from './auth-rate-limit.service.js';
 import { AuthService } from './auth.service.js';
 import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.js';
 
@@ -58,6 +59,12 @@ function mocks() {
     notificationsQueue: {
       add: vi.fn().mockResolvedValue({ id: 'job-1' }),
     },
+    rateLimit: {
+      assertLoginAllowed: vi.fn().mockResolvedValue(undefined),
+      recordLoginFailure: vi.fn().mockResolvedValue(undefined),
+      clearLoginSuccess: vi.fn().mockResolvedValue(undefined),
+      consumeRefreshTokenReplay: vi.fn().mockResolvedValue(undefined),
+    },
   };
 }
 
@@ -82,6 +89,7 @@ describe('AuthService', () => {
           provide: getQueueToken(NOTIFICATIONS_QUEUE),
           useValue: deps.notificationsQueue,
         },
+        { provide: AuthRateLimitService, useValue: deps.rateLimit },
       ],
     }).compile();
     service = moduleRef.get(AuthService);
@@ -316,5 +324,56 @@ describe('AuthService', () => {
         code: realCode,
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('checks login abuse limits before lookup, records failures, and clears on valid login', async () => {
+    const { hash } = await import('bcrypt');
+    const passwordHash = await hash('CorrectPass123!', 4);
+    const createdAt = new Date();
+    deps.users.findByEmail.mockResolvedValue({
+      id: 'user-1',
+      fullName: 'Person Name',
+      email: 'person@example.test',
+      phone: '+963900000001',
+      city: 'Damascus',
+      role: 'client',
+      avatarUrl: null,
+      isSuspended: false,
+      createdAt,
+      passwordHash,
+    });
+
+    await expect(
+      service.login(
+        { email: 'person@example.test', password: 'WrongPassword!' },
+        '203.0.113.10',
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(deps.rateLimit.assertLoginAllowed).toHaveBeenCalledWith(
+      '203.0.113.10',
+      'person@example.test',
+    );
+    expect(deps.rateLimit.recordLoginFailure).toHaveBeenCalledWith(
+      '203.0.113.10',
+      'person@example.test',
+    );
+    expect(deps.rateLimit.clearLoginSuccess).not.toHaveBeenCalled();
+
+    const valid = await service.login(
+      { email: 'person@example.test', password: 'CorrectPass123!' },
+      '203.0.113.10',
+    );
+    expect(valid.body.user.email).toBe('person@example.test');
+    expect(deps.rateLimit.clearLoginSuccess).toHaveBeenCalledWith(
+      '203.0.113.10',
+      'person@example.test',
+    );
+  });
+
+  it('skips refresh replay limiter when no cookie token is presented', async () => {
+    await expect(service.refresh(undefined)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(deps.rateLimit.consumeRefreshTokenReplay).not.toHaveBeenCalled();
   });
 });

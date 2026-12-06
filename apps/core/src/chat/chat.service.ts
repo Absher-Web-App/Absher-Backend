@@ -7,7 +7,9 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
 import { isUUID } from 'class-validator';
@@ -15,12 +17,19 @@ import type { Redis } from 'ioredis';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { type JwtPayload, REDIS } from '@absher/common';
 import {
+  CHAT_UNREAD_NOTIFICATIONS_QUEUE,
+  type ChatUnreadCheckJob,
   type ConversationClosedReason,
   NOTIFICATIONS_QUEUE,
   type NotificationJob,
   type PostStatus,
   REALTIME_EVENTS,
 } from '@absher/contracts';
+import {
+  CHAT_NOTIFY_COOLDOWN_SECONDS,
+  chatConfig,
+  DEFAULT_CHAT_UNREAD_NOTIFY_DELAY_MS,
+} from '../config/chat.config.js';
 import type { User } from '../users/entities/user.entity.js';
 import type {
   ConversationSummaryDto,
@@ -42,7 +51,6 @@ const ACTIVE_CHAT_POST_STATUSES = new Set<PostStatus>([
   'in_progress',
 ]);
 
-const OFFLINE_NOTIFY_COOLDOWN_SECONDS = 300;
 const PREVIEW_MAX_LENGTH = 120;
 
 export interface OpenConversationInput {
@@ -73,9 +81,33 @@ interface RawUserStateRow {
   is_suspended: boolean;
 }
 
+interface RawUnreadCheckRow {
+  message_id: string;
+  post_id: string;
+  category_name_en: string | null;
+  sender_name: string;
+  sender_suspended: boolean;
+  recipient_id: string;
+  recipient_name: string;
+  recipient_email: string;
+  recipient_suspended: boolean;
+  is_unread: boolean;
+}
+
+interface ChatNotificationInput {
+  conversationId: string;
+  messageId: string;
+  postId: string;
+  categoryName?: string;
+  senderName: string;
+  recipient: RawUserStateRow;
+}
+
 @Injectable()
 export class ChatService {
   private readonly logger = new Logger(ChatService.name);
+  private readonly unreadNotifyDelayMs: number;
+  private readonly cooldownSeconds: number;
 
   constructor(
     @InjectRepository(Conversation)
@@ -88,7 +120,16 @@ export class ChatService {
     private readonly redis: Redis,
     @InjectQueue(NOTIFICATIONS_QUEUE)
     private readonly notificationsQueue: Queue<NotificationJob>,
-  ) {}
+    @InjectQueue(CHAT_UNREAD_NOTIFICATIONS_QUEUE)
+    private readonly unreadNotificationsQueue: Queue<ChatUnreadCheckJob>,
+    @Optional()
+    @Inject(chatConfig.KEY)
+    cfg?: ConfigType<typeof chatConfig>,
+  ) {
+    this.unreadNotifyDelayMs =
+      cfg?.unreadNotifyDelayMs ?? DEFAULT_CHAT_UNREAD_NOTIFY_DELAY_MS;
+    this.cooldownSeconds = cfg?.cooldownSeconds ?? CHAT_NOTIFY_COOLDOWN_SECONDS;
+  }
 
   async openForOffer(
     manager: EntityManager,
@@ -472,7 +513,7 @@ export class ChatService {
         response,
       );
 
-      await this.maybeNotifyOfflineRecipient({
+      await this.maybeNotifyUnreadRecipient({
         conversationId,
         messageId: result.message.id,
         postId: result.postId,
@@ -508,6 +549,18 @@ export class ChatService {
       { id: conversation.id },
       isClient ? { clientLastReadAt: readAt } : { providerLastReadAt: readAt },
     );
+
+    if (this.redis.status === 'ready') {
+      try {
+        await this.redis.del(
+          this.notifyCooldownKey(conversation.id, viewer.sub),
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Failed to clear chat notification cooldown for conversation ${conversation.id}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
 
     const readAtIso = readAt.toISOString();
     const counterpartyId = isClient
@@ -591,55 +644,142 @@ export class ChatService {
     );
   }
 
-  private async maybeNotifyOfflineRecipient(input: {
-    conversationId: string;
-    messageId: string;
-    postId: string;
-    categoryName?: string;
-    senderName: string;
-    recipient: RawUserStateRow;
-  }): Promise<void> {
+  /**
+   * Called by the delayed unread-message worker to notify an online recipient
+   * if they still have not read the message after the grace period.
+   */
+  async notifyIfUnread(input: ChatUnreadCheckJob): Promise<void> {
+    const rows = await this.dataSource.query<RawUnreadCheckRow[]>(
+      `SELECT
+         m.id AS message_id,
+         c.post_id,
+         sc.name_en AS category_name_en,
+         sender.full_name AS sender_name,
+         sender.is_suspended AS sender_suspended,
+         recipient.id AS recipient_id,
+         recipient.full_name AS recipient_name,
+         recipient.email AS recipient_email,
+         recipient.is_suspended AS recipient_suspended,
+         (m.created_at > COALESCE(
+           CASE
+             WHEN c.client_id = $3 THEN c.client_last_read_at
+             ELSE c.provider_last_read_at
+           END,
+           '-infinity'::timestamptz
+         )) AS is_unread
+       FROM messages m
+       INNER JOIN conversations c ON c.id = m.conversation_id
+       INNER JOIN users sender ON sender.id = m.sender_id
+       INNER JOIN users recipient ON recipient.id = $3
+       LEFT JOIN job_posts jp ON jp.id = c.post_id
+       LEFT JOIN service_categories sc ON sc.id = jp.category_id
+       WHERE m.id = $1
+         AND c.id = $2
+         AND m.sender_id <> $3
+         AND ($3 = c.client_id OR $3 = c.provider_id)`,
+      [input.messageId, input.conversationId, input.recipientId],
+    );
+
+    const row = rows[0];
+    if (
+      !row ||
+      row.sender_suspended ||
+      row.recipient_suspended ||
+      !row.is_unread
+    ) {
+      return;
+    }
+
+    await this.enqueueChatNotification({
+      conversationId: input.conversationId,
+      messageId: row.message_id,
+      postId: row.post_id,
+      categoryName: row.category_name_en ?? undefined,
+      senderName: row.sender_name,
+      recipient: {
+        id: row.recipient_id,
+        full_name: row.recipient_name,
+        email: row.recipient_email,
+        is_suspended: row.recipient_suspended,
+      },
+    });
+  }
+
+  private async maybeNotifyUnreadRecipient(
+    input: ChatNotificationInput,
+  ): Promise<void> {
     try {
       const online = await this.gateway.hasActiveSocket(input.recipient.id);
-      if (online) {
+      if (!online) {
+        await this.enqueueChatNotification(input);
         return;
       }
 
-      if (this.redis.status === 'ready') {
-        const cooldownKey = `chat:notify:${input.conversationId}:${input.recipient.id}`;
-        const acquired = await this.redis.set(
-          cooldownKey,
-          '1',
-          'EX',
-          OFFLINE_NOTIFY_COOLDOWN_SECONDS,
-          'NX',
-        );
-        if (acquired !== 'OK') {
-          return;
-        }
-      }
-
-      const eventId = `chat-msg-${input.messageId}`;
-      await this.notificationsQueue.add(
-        'chat.message_received',
+      // Online recipients may be on another page or have the tab hidden.
+      // Schedule a short delayed check so active readers auto-marking read
+      // are not spammed, while unread messages still trigger a bell alert.
+      await this.unreadNotificationsQueue.add(
+        'check-unread',
         {
-          eventId,
-          type: 'chat.message_received',
-          recipientUserId: input.recipient.id,
-          recipientEmail: input.recipient.email,
-          recipientName: input.recipient.full_name,
-          postId: input.postId,
           conversationId: input.conversationId,
-          senderName: input.senderName,
-          categoryName: input.categoryName,
+          messageId: input.messageId,
+          recipientId: input.recipient.id,
         },
-        { jobId: `notify-${eventId}` },
+        {
+          jobId: `chat-unread-${input.messageId}`,
+          delay: this.unreadNotifyDelayMs,
+        },
       );
     } catch (error) {
       this.logger.warn(
-        `Failed to enqueue offline chat notification for conversation ${input.conversationId}: ${error instanceof Error ? error.message : String(error)}`,
+        `Failed to schedule chat notification for conversation ${input.conversationId}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  private async enqueueChatNotification(
+    input: ChatNotificationInput,
+  ): Promise<void> {
+    if (this.redis.status === 'ready') {
+      const cooldownKey = this.notifyCooldownKey(
+        input.conversationId,
+        input.recipient.id,
+      );
+      const acquired = await this.redis.set(
+        cooldownKey,
+        '1',
+        'EX',
+        this.cooldownSeconds,
+        'NX',
+      );
+      if (acquired !== 'OK') {
+        return;
+      }
+    }
+
+    const eventId = `chat-msg-${input.messageId}`;
+    await this.notificationsQueue.add(
+      'chat.message_received',
+      {
+        eventId,
+        type: 'chat.message_received',
+        recipientUserId: input.recipient.id,
+        recipientEmail: input.recipient.email,
+        recipientName: input.recipient.full_name,
+        postId: input.postId,
+        conversationId: input.conversationId,
+        senderName: input.senderName,
+        categoryName: input.categoryName,
+      },
+      { jobId: `notify-${eventId}` },
+    );
+  }
+
+  private notifyCooldownKey(
+    conversationId: string,
+    recipientId: string,
+  ): string {
+    return `chat:notify:${conversationId}:${recipientId}`;
   }
 
   private parseMessageCursor(cursor: string): {

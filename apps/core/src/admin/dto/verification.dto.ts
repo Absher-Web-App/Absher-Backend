@@ -3,10 +3,12 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
 import type { VerificationStatus } from '@absher/contracts';
+import type { VerificationSort } from '../../providers/providers.service.js';
 import { AdminPaginationQueryDto } from './admin-query.dto.js';
 
 const VERIFICATION_STATUSES = [
@@ -17,14 +19,39 @@ const VERIFICATION_STATUSES = [
   'unverified',
 ] as const;
 
+const VERIFICATION_SORTS = ['oldest', 'newest'] as const;
+
 export class ListVerificationsQueryDto extends AdminPaginationQueryDto {
   @ApiPropertyOptional({ enum: VERIFICATION_STATUSES, default: 'pending' })
   @IsOptional()
   @IsIn(VERIFICATION_STATUSES)
   status: (typeof VERIFICATION_STATUSES)[number] = 'pending';
+
+  @ApiPropertyOptional({ enum: VERIFICATION_SORTS, default: 'oldest' })
+  @IsOptional()
+  @IsIn(VERIFICATION_SORTS)
+  sort: VerificationSort = 'oldest';
+}
+
+export class GetVerificationDocumentQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Expected immutable submission version; returns 409 if the provider uploaded a newer document.',
+  })
+  @IsOptional()
+  @IsUUID()
+  submissionId?: string;
 }
 
 export class ReviewVerificationDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Immutable submission version shown to the Admin.',
+  })
+  @IsUUID()
+  submissionId: string;
+
   @ApiProperty({ enum: ['verified', 'rejected'] })
   @IsIn(['verified', 'rejected'])
   status: 'verified' | 'rejected';
@@ -48,6 +75,10 @@ export class ProviderVerificationItemDto {
   @ApiProperty({ enum: ['unverified', 'pending', 'verified', 'rejected'] })
   verificationStatus: VerificationStatus;
   @ApiProperty() hasIdDocument: boolean;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  submissionId: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  submittedAt: string | null;
   @ApiProperty({ type: String, nullable: true, required: false })
   verificationRejectionReason: string | null;
   @ApiProperty({ format: 'date-time' }) updatedAt: string;

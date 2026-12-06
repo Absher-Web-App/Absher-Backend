@@ -270,14 +270,23 @@ describe('Core App (e2e)', () => {
       expect(previousKey).toEqual(expect.any(String));
       const pending = await providers.listVerifications({
         status: 'pending',
+        sort: 'oldest',
         page: 1,
         limit: 50,
       });
       expect(pending.data).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ userId, verificationStatus: 'pending' }),
+          expect.objectContaining({
+            userId,
+            verificationStatus: 'pending',
+            submissionId: expect.any(String),
+            submittedAt: expect.any(String),
+          }),
         ]),
       );
+      const firstSubmissionId = pending.data.find(
+        (entry) => entry.userId === userId,
+      )!.submissionId!;
       expect(
         await providers.countPendingVerifications(),
       ).toBeGreaterThanOrEqual(1);
@@ -286,10 +295,12 @@ describe('Core App (e2e)', () => {
           userId,
           'rejected',
           'Retake the photo',
+          firstSubmissionId,
         ),
       ).toMatchObject({
         verificationStatus: 'rejected',
         verificationRejectionReason: 'Retake the photo',
+        submissionId: firstSubmissionId,
       });
       expect(
         await takeNotifications(
@@ -313,6 +324,15 @@ describe('Core App (e2e)', () => {
       });
       const replacementKey = await providers.getVerificationDocumentKey(userId);
       expect(replacementKey).not.toBe(previousKey);
+      const pendingAfterResubmit = await providers.listVerifications({
+        status: 'pending',
+        page: 1,
+        limit: 50,
+      });
+      const secondSubmissionId = pendingAfterResubmit.data.find(
+        (entry) => entry.userId === userId,
+      )!.submissionId!;
+      expect(secondSubmissionId).not.toBe(firstSubmissionId);
       await expect(access(join(uploadDir, previousKey!))).rejects.toMatchObject(
         { code: 'ENOENT' },
       );
@@ -326,15 +346,23 @@ describe('Core App (e2e)', () => {
       for (const key of [
         'idDocumentUrl',
         'hasIdDocument',
+        'submissionId',
+        'submittedAt',
         'verificationRejectionReason',
         'phone',
       ])
         expect(publicProfile.body).not.toHaveProperty(key);
       expect(
-        await providers.setVerificationResult(userId, 'verified'),
+        await providers.setVerificationResult(
+          userId,
+          'verified',
+          undefined,
+          secondSubmissionId,
+        ),
       ).toMatchObject({
         verificationStatus: 'verified',
         verificationRejectionReason: null,
+        submissionId: secondSubmissionId,
       });
       expect(
         await takeNotifications(
@@ -351,6 +379,252 @@ describe('Core App (e2e)', () => {
         await db.getRepository(User).delete(user.id);
       }
     }
+  });
+
+  it('enforces BE-01 immutable submission versioning, stale guards, concurrent review protection, queue ordering, and bidding unblock', async () => {
+    const http = request(app.getHttpServer());
+    const db = app.get(DataSource);
+    const jwt = app.get(JwtService);
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBXsAAAAASUVORK5CYII=',
+      'base64',
+    );
+
+    const admin = await db.getRepository(User).save({
+      fullName: 'Audit Admin',
+      email: `${randomUUID()}@example.com`,
+      phone: randomUUID().slice(0, 18),
+      passwordHash: 'unused-hash',
+      role: 'admin',
+      city: 'Damascus',
+    });
+    const adminToken = jwt.sign({
+      sub: admin.id,
+      email: admin.email,
+      role: 'admin',
+    });
+
+    const registerProvider = async (name: string) => {
+      const reg = await http
+        .post('/v1/auth/register/provider')
+        .send({
+          fullName: name,
+          email: `${randomUUID()}@example.com`,
+          phone: randomUUID().slice(0, 18),
+          city: 'Damascus',
+          password: 'StrongTestPass123!',
+          bio: `${name} bio`,
+        })
+        .expect(201);
+      return {
+        id: reg.body.user.id as string,
+        token: reg.body.accessToken as string,
+      };
+    };
+
+    const provider1 = await registerProvider('First Provider');
+    const provider2 = await registerProvider('Second Provider');
+
+    await http
+      .post('/v1/providers/me/verification')
+      .set('Authorization', `Bearer ${provider1.token}`)
+      .attach('file', png, 'id-a.png')
+      .expect(200);
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    await http
+      .post('/v1/providers/me/verification')
+      .set('Authorization', `Bearer ${provider2.token}`)
+      .attach('file', png, 'id-p2.png')
+      .expect(200);
+
+    // Unrelated bio update must NOT shift queue order (ordered by submittedAt, not updatedAt).
+    await http
+      .patch('/v1/providers/me')
+      .set('Authorization', `Bearer ${provider1.token}`)
+      .send({ bio: 'Updated bio after upload' })
+      .expect(200);
+
+    const oldestQueue = await http
+      .get('/v1/admin/verifications?status=pending&sort=oldest')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(
+      oldestQueue.body.data.map((i: { userId: string }) => i.userId),
+    ).toEqual([provider1.id, provider2.id]);
+    const itemA = oldestQueue.body.data[0] as {
+      submissionId: string;
+      submittedAt: string;
+    };
+    expect(itemA.submissionId).toEqual(expect.any(String));
+    expect(itemA.submittedAt).toEqual(expect.any(String));
+
+    const newestQueue = await http
+      .get('/v1/admin/verifications?status=pending&sort=newest')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(
+      newestQueue.body.data.map((i: { userId: string }) => i.userId),
+    ).toEqual([provider2.id, provider1.id]);
+
+    // Preview version A succeeds.
+    await http
+      .get(
+        `/v1/admin/verifications/${provider1.id}/document?submissionId=${itemA.submissionId}`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    // Provider 1 replaces document A with B before Admin decides.
+    await http
+      .post('/v1/providers/me/verification')
+      .set('Authorization', `Bearer ${provider1.token}`)
+      .attach('file', png, 'id-b.png')
+      .expect(200);
+
+    const refreshedQueue = await http
+      .get('/v1/admin/verifications?status=pending&sort=oldest')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const itemB = refreshedQueue.body.data.find(
+      (i: { userId: string }) => i.userId === provider1.id,
+    ) as { submissionId: string; submittedAt: string };
+    expect(itemB.submissionId).not.toBe(itemA.submissionId);
+
+    // Stale preview and stale decision for A must both fail with 409 without mutating state or queuing notifications.
+    const stalePreview = await http
+      .get(
+        `/v1/admin/verifications/${provider1.id}/document?submissionId=${itemA.submissionId}`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+    expect(stalePreview.body.error.code).toBe('VERIFICATION_DOCUMENT_STALE');
+
+    const staleDecision = await http
+      .patch(`/v1/admin/verifications/${provider1.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ submissionId: itemA.submissionId, status: 'verified' })
+      .expect(409);
+    expect(staleDecision.body.error.code).toBe('VERIFICATION_DOCUMENT_STALE');
+    expect(
+      await takeNotifications(
+        (job) =>
+          job.recipientUserId === provider1.id &&
+          job.type === 'provider.verification_updated',
+      ),
+    ).toEqual([]);
+
+    // Reject B, verify repeat review on B returns 409 VERIFICATION_NOT_PENDING.
+    const rejected = await http
+      .patch(`/v1/admin/verifications/${provider1.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        submissionId: itemB.submissionId,
+        status: 'rejected',
+        reason: 'Blurry ID photo',
+      })
+      .expect(200);
+    expect(rejected.body).toMatchObject({
+      submissionId: itemB.submissionId,
+      verificationStatus: 'rejected',
+      verificationRejectionReason: 'Blurry ID photo',
+    });
+    expect(
+      await takeNotifications(
+        (job) =>
+          job.recipientUserId === provider1.id &&
+          job.type === 'provider.verification_updated',
+      ),
+    ).toHaveLength(1);
+
+    const repeatDecision = await http
+      .patch(`/v1/admin/verifications/${provider1.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ submissionId: itemB.submissionId, status: 'verified' })
+      .expect(409);
+    expect(repeatDecision.body.error.code).toBe('VERIFICATION_NOT_PENDING');
+
+    // Provider 1 re-uploads C; two Admins race to approve C -> exactly one 200 and one 409.
+    await http
+      .post('/v1/providers/me/verification')
+      .set('Authorization', `Bearer ${provider1.token}`)
+      .attach('file', png, 'id-c.png')
+      .expect(200);
+
+    const queueC = await http
+      .get('/v1/admin/verifications?status=pending&sort=newest')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const itemC = queueC.body.data.find(
+      (i: { userId: string }) => i.userId === provider1.id,
+    ) as { submissionId: string };
+    expect(itemC.submissionId).not.toBe(itemB.submissionId);
+
+    const [race1, race2] = await Promise.all([
+      http
+        .patch(`/v1/admin/verifications/${provider1.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ submissionId: itemC.submissionId, status: 'verified' }),
+      http
+        .patch(`/v1/admin/verifications/${provider1.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ submissionId: itemC.submissionId, status: 'verified' }),
+    ]);
+    expect([race1.status, race2.status].sort((a, b) => a - b)).toEqual([
+      200, 409,
+    ]);
+    expect(
+      await takeNotifications(
+        (job) =>
+          job.recipientUserId === provider1.id &&
+          job.type === 'provider.verification_updated',
+      ),
+    ).toHaveLength(1);
+
+    // Newly verified provider can now bid on an open job post.
+    const category = await db.getRepository(ServiceCategory).save({
+      nameAr: 'توصيل',
+      nameEn: 'Delivery',
+      slug: `delivery-${randomUUID().slice(0, 8)}`,
+      iconName: 'package',
+      isActive: true,
+    });
+    const clientReg = await http
+      .post('/v1/auth/register/client')
+      .send({
+        fullName: 'Audit Client',
+        email: `${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        password: 'StrongTestPass123!',
+      })
+      .expect(201);
+    const postRes = await http
+      .post('/v1/posts')
+      .set('Authorization', `Bearer ${clientReg.body.accessToken}`)
+      .send({
+        categoryId: category.id,
+        description: 'Deliver package across Damascus safely',
+        city: 'Damascus',
+        area: 'Mazzeh',
+        maxPrice: 100,
+        timingType: 'asap',
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      })
+      .expect(201);
+
+    // Unverified/pending provider 2 is still blocked from bidding (403); verified provider 1 succeeds (201).
+    await http
+      .post(`/v1/posts/${postRes.body.id}/offers`)
+      .set('Authorization', `Bearer ${provider2.token}`)
+      .send({ offeredPrice: 80 })
+      .expect(403);
+    await http
+      .post(`/v1/posts/${postRes.body.id}/offers`)
+      .set('Authorization', `Bearer ${provider1.token}`)
+      .send({ offeredPrice: 80 })
+      .expect(201);
   });
 
   it('rejects a supplied role and passwords over 72 UTF-8 bytes', async () => {
@@ -671,6 +945,207 @@ describe('Core App (e2e)', () => {
       }
       await db.getRepository(ServiceCategory).delete(category.id);
     }
+  });
+
+  it('handles idempotent POST /v1/posts replay, concurrent retries, payload conflicts, and client scoping', async () => {
+    const db = app.get(DataSource);
+    const http = request(app.getHttpServer());
+    const users = db.getRepository(User);
+    const posts = db.getRepository(JobPost);
+    const categories = db.getRepository(ServiceCategory);
+
+    const passwordHash = 'unused-test-hash';
+    const [clientA, clientB, provider] = await Promise.all([
+      users.save({
+        fullName: 'Client A',
+        email: `client-a-${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        role: 'client',
+        passwordHash,
+      }),
+      users.save({
+        fullName: 'Client B',
+        email: `client-b-${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        role: 'client',
+        passwordHash,
+      }),
+      users.save({
+        fullName: 'Provider Viewer',
+        email: `provider-v-${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        role: 'provider',
+        passwordHash,
+      }),
+    ]);
+
+    const category = await categories.save({
+      nameAr: 'اختبار',
+      nameEn: 'Idempotency Test',
+      slug: `idempotency-${randomUUID().slice(0, 8)}`,
+      iconName: 'wrench',
+    });
+
+    const jwt = new JwtService({ secret: process.env.JWT_SECRET });
+    const bearerFor = (u: User) =>
+      `Bearer ${jwt.sign({ sub: u.id, email: u.email, role: u.role })}`;
+    const bearerA = bearerFor(clientA);
+    const bearerB = bearerFor(clientB);
+    const bearerProvider = bearerFor(provider);
+
+    const sharedKey = randomUUID();
+    const basePayload = {
+      categoryId: category.id,
+      description: `Synthetic publish marker ${randomUUID()}`,
+      city: `City-${randomUUID().slice(0, 8)}`,
+      area: 'Mazzeh',
+      maxPrice: 150,
+      timingType: 'asap' as const,
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    };
+
+    // 1. CORS preflight allows Idempotency-Key header
+    const preflight = await http
+      .options('/v1/posts')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+      .set(
+        'Access-Control-Request-Headers',
+        'authorization,content-type,idempotency-key',
+      )
+      .expect(204);
+    expect(
+      String(preflight.headers['access-control-allow-headers']).toLowerCase(),
+    ).toContain('idempotency-key');
+
+    // 2. Invalid Idempotency-Key header fails with 400 VALIDATION_FAILED
+    for (const invalidKey of ['', '   ', 'x'.repeat(256)]) {
+      const invalidRes = await http
+        .post('/v1/posts')
+        .set('Authorization', bearerA)
+        .set('Idempotency-Key', invalidKey)
+        .send(basePayload)
+        .expect(400);
+      expect(invalidRes.body.error.code).toBe('VALIDATION_FAILED');
+    }
+
+    // 3. Lost-response retry resolves to the exact same post (201 then 200)
+    const first = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', sharedKey)
+      .send(basePayload)
+      .expect(201);
+    expect(first.headers.location).toBe(`/v1/posts/${first.body.id}`);
+
+    const replay = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', sharedKey)
+      .send(basePayload)
+      .expect(200);
+    expect(replay.headers.location).toBe(`/v1/posts/${first.body.id}`);
+    expect(replay.body.id).toBe(first.body.id);
+
+    expect(
+      await posts.count({ where: { description: basePayload.description } }),
+    ).toBe(1);
+
+    const feed = await http
+      .get('/v1/posts')
+      .set('Authorization', bearerProvider)
+      .query({ city: basePayload.city })
+      .expect(200);
+    expect(feed.body.data).toHaveLength(1);
+    expect(feed.body.data[0].id).toBe(first.body.id);
+
+    // 4. Payload mismatch with reused key fails with 409 Conflict
+    const conflict = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', sharedKey)
+      .send({ ...basePayload, maxPrice: 200 })
+      .expect(409);
+    expect(conflict.body.error.code).toBe('CONFLICT');
+    expect(
+      await posts.count({ where: { description: basePayload.description } }),
+    ).toBe(1);
+
+    // 5. Same key scoped to a different client creates a distinct post
+    const otherClientPost = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerB)
+      .set('Idempotency-Key', sharedKey)
+      .send(basePayload)
+      .expect(201);
+    expect(otherClientPost.body.id).not.toBe(first.body.id);
+
+    // 6. Intentional second publication by same client with a new key creates a second post
+    const intentionalSecond = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', randomUUID())
+      .send(basePayload)
+      .expect(201);
+    expect(intentionalSecond.body.id).not.toBe(first.body.id);
+
+    // 7. Concurrent retries converge to exactly 1 row and 1 post ID
+    const concurrentKey = randomUUID();
+    const concurrentPayload = {
+      ...basePayload,
+      description: `Concurrent marker ${randomUUID()}`,
+    };
+    const concurrentResponses = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        http
+          .post('/v1/posts')
+          .set('Authorization', bearerA)
+          .set('Idempotency-Key', concurrentKey)
+          .send(concurrentPayload),
+      ),
+    );
+    const statuses = concurrentResponses.map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 200, 200, 200, 201]);
+    const concurrentIds = new Set(
+      concurrentResponses.map((r) => r.body.id as string),
+    );
+    expect(concurrentIds.size).toBe(1);
+    expect(
+      await posts.count({
+        where: { description: concurrentPayload.description },
+      }),
+    ).toBe(1);
+
+    // 8. Slow retry after expiry & category deactivation still replays 200
+    const slowKey = randomUUID();
+    const shortPayload = {
+      ...basePayload,
+      description: `Short expiry marker ${randomUUID()}`,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    const shortCreated = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', slowKey)
+      .send(shortPayload)
+      .expect(201);
+
+    await posts.update(shortCreated.body.id, {
+      expiresAt: new Date(Date.now() - 1000),
+    });
+    await categories.update(category.id, { isActive: false });
+
+    const slowReplay = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', slowKey)
+      .send(shortPayload)
+      .expect(200);
+    expect(slowReplay.body.id).toBe(shortCreated.body.id);
+    expect(slowReplay.body.isExpired).toBe(true);
   });
 
   describe('review regressions', () => {
@@ -1250,6 +1725,13 @@ describe('Core App (e2e)', () => {
     const document = SwaggerModule.createDocument(app, config);
     expect(document.paths['/v1/posts']?.post).toMatchObject({
       operationId: 'createPost',
+      parameters: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Idempotency-Key',
+          in: 'header',
+          required: false,
+        }),
+      ]),
       requestBody: {
         content: {
           'application/json': {
@@ -1258,6 +1740,13 @@ describe('Core App (e2e)', () => {
         },
       },
       responses: {
+        '200': {
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/PostResponse' },
+            },
+          },
+        },
         '201': {
           content: {
             'application/json': {

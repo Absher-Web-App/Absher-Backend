@@ -7,8 +7,10 @@ import {
 import {
   ThrottlerException,
   ThrottlerGuard,
+  type ThrottlerLimitDetail,
   type ThrottlerRequest,
 } from '@nestjs/throttler';
+import { RateLimitExceededException } from './exceptions/rate-limit-exceeded.exception.js';
 import { THROTTLE_FAIL_CLOSED_KEY } from './guards/throttle-fail-closed.decorator.js';
 
 @Injectable()
@@ -20,6 +22,23 @@ export class AppThrottlerGuard extends ThrottlerGuard {
       return Promise.resolve(true);
     }
     return super.canActivate(context);
+  }
+
+  protected override async throwThrottlingException(
+    context: ExecutionContext,
+    throttlerLimitDetail: ThrottlerLimitDetail,
+  ): Promise<void> {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil(
+        throttlerLimitDetail.timeToBlockExpire ||
+          throttlerLimitDetail.timeToExpire ||
+          1,
+      ),
+    );
+    const { res } = this.getRequestResponse(context);
+    this.setResponseHeader(res, 'Retry-After', String(retryAfterSeconds));
+    throw new RateLimitExceededException(retryAfterSeconds);
   }
 
   protected override async handleRequest(

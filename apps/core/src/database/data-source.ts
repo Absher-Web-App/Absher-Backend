@@ -15,6 +15,8 @@ import { User } from '../users/entities/user.entity.js';
 import { InitCore1764200000000 } from './migrations/1764200000000-InitCore.js';
 import { EnforceCoordinatePair1764200000003 } from './migrations/1764200000003-EnforceCoordinatePair.js';
 import { AddChatTables1764200000004 } from './migrations/1764200000004-AddChatTables.js';
+import { AddJobPostIdempotency1764200000005 } from './migrations/1764200000005-AddJobPostIdempotency.js';
+import { AddVerificationSubmissionVersion1764200000006 } from './migrations/1764200000006-AddVerificationSubmissionVersion.js';
 
 if (existsSync('.env')) {
   process.loadEnvFile('.env');
@@ -42,6 +44,8 @@ export const coreDataSource = new DataSource({
     InitCore1764200000000,
     EnforceCoordinatePair1764200000003,
     AddChatTables1764200000004,
+    AddJobPostIdempotency1764200000005,
+    AddVerificationSubmissionVersion1764200000006,
   ],
   synchronize: false,
   migrationsRun: false,

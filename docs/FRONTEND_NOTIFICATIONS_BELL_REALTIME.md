@@ -10,7 +10,7 @@
 ## 1. Architecture & Single-Socket Rule
 
 ```
-Domain action (offer / job / verification / offline chat message)
+Domain action (offer / job / verification / unread chat message)
   → BullMQ notifications queue
   → apps/notifications persists row in notifications_db (ON CONFLICT DO NOTHING)
   → RealtimeEmitterService (@socket.io/redis-emitter) publishes to Redis Pub/Sub
@@ -64,9 +64,9 @@ Domain action (offer / job / verification / offline chat message)
 | `'post.cancelled'` | `provider` | Yes | `/provider/offers` (or `/provider/jobs/${postId}`) | `providerActiveJobs(userId)` & `providerOffers(userId)` |
 | `'job.completed'` | `provider` | Yes | `/provider/earnings` (or `/provider/jobs/${postId}`) | `providerActiveJobs(userId)` & `providerEarnings(userId)` |
 | `'provider.verification_updated'` | `provider` | Yes | `/provider/profile` | Provider profile / auth session refresh |
-| `'chat.message_received'` *(new)* | `client` or `provider` | **No** (bell-only, sent when recipient has no active `/realtime` socket, 300s cooldown per conversation) | Client: `/client/posts/${postId}` (or `/client/messages`) · Provider: `/provider/jobs/${postId}` (or `/provider/messages`) | `chatConversations(userId)` |
+| `'chat.message_received'` *(new)* | `client` or `provider` | **No** (bell-only: immediate when offline, or after 5s if online and still unread; 300s cooldown per conversation, reset on read) | Client: `/client/posts/${postId}` (or `/client/messages`) · Provider: `/provider/jobs/${postId}` (or `/provider/messages`) | `chatConversations(userId)` |
 
-*(Note: `chat.message_received` is normally created when the recipient is offline, so they will usually see it via `GET /v1/notifications` when they return — however, if they reconnect right as the BullMQ worker processes it, it can also arrive live over `notification:new`.)*
+*(Note: When the recipient is online on another page and doesn't read the message within 5s, `chat.message_received` arrives live over `notification:new`; when offline, it is persisted in `notifications_db` and fetched via `GET /v1/notifications` on reconnect.)*
 
 ---
 

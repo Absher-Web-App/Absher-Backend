@@ -58,6 +58,7 @@ import {
   UpdateModerationStatusDto,
 } from './dto/moderation.dto.js';
 import {
+  GetVerificationDocumentQueryDto,
   ListVerificationsQueryDto,
   PaginatedProviderVerificationsDto,
   ProviderVerificationItemDto,
@@ -186,6 +187,12 @@ export class AdminController {
     enum: ['all', 'pending', 'verified', 'rejected', 'unverified'],
   })
   @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: ['oldest', 'newest'],
+    default: 'oldest',
+  })
+  @ApiQuery({
     name: 'page',
     required: false,
     type: Number,
@@ -211,6 +218,12 @@ export class AdminController {
   @Get('verifications/:id/document')
   @ApiOperation({ operationId: 'getProviderVerificationDocument' })
   @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiQuery({
+    name: 'submissionId',
+    required: false,
+    type: String,
+    format: 'uuid',
+  })
   @ApiProduces('image/jpeg', 'image/png', 'image/webp')
   @ApiOkResponse({
     description: 'Private provider ID image; Cache-Control: private, no-store',
@@ -220,13 +233,20 @@ export class AdminController {
       'image/webp': { schema: { type: 'string', format: 'binary' } },
     },
   })
-  @ApiBadRequestResponse({ description: 'Invalid provider ID' })
+  @ApiBadRequestResponse({ description: 'Invalid provider or submission ID' })
   @ApiNotFoundResponse({ description: 'Verification document not found' })
+  @ApiConflictResponse({
+    description: 'Verification document version is stale',
+  })
   async getVerificationDocument(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: GetVerificationDocumentQueryDto,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    const { file, contentType } = await this.admin.getVerificationDocument(id);
+    const { file, contentType } = await this.admin.getVerificationDocument(
+      id,
+      query.submissionId,
+    );
     response.setHeader('Content-Type', contentType);
     response.setHeader('Cache-Control', 'private, no-store');
     return file;
@@ -236,16 +256,20 @@ export class AdminController {
   @ApiOperation({ operationId: 'reviewProviderVerification' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ type: ProviderVerificationItemDto })
-  @ApiBadRequestResponse({ description: 'Invalid status or rejection reason' })
+  @ApiBadRequestResponse({
+    description: 'Invalid submissionId, status, or rejection reason',
+  })
   @ApiNotFoundResponse({ description: 'Provider not found' })
   @ApiConflictResponse({
-    description: 'Approval requires an uploaded ID document',
+    description:
+      'Verification is not pending, document is missing, or submissionId is stale',
   })
   reviewVerification(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
     @Body() dto: ReviewVerificationDto,
   ): Promise<ProviderVerificationItemDto> {
-    return this.admin.reviewVerification(id, dto);
+    return this.admin.reviewVerification(id, dto, user.sub);
   }
 
   @Get('moderation')
