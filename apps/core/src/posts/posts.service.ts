@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
@@ -20,7 +20,7 @@ import type {
   PostSort,
 } from './post-requests.dto.js';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import { type EntityManager, QueryFailedError, type Repository } from 'typeorm';
 import type { JwtPayload } from '@absher/common';
 import type { PostStatus, TimingType } from '@absher/contracts';
 import type { CategoryResponseDto } from '../categories/categories.service.js';
@@ -30,6 +30,41 @@ import type { PostResponse } from './post-responses.dto.js';
 
 // Retain the frozen helper's exported type name for sibling-module callers.
 export type PostResponseDto = PostResponse;
+
+export interface CreatePostResult {
+  post: PostResponseDto;
+  created: boolean;
+}
+
+function normalizeCoordinate(value: number | null | undefined): string | null {
+  if (value == null) return null;
+  const normalized = value === 0 ? 0 : value;
+  return normalized.toFixed(6);
+}
+
+function hashCreatePostPayload(
+  dto: CreatePostRequest,
+  scheduledAt: Date | null,
+  expiresAt: Date | null,
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        categoryId: dto.categoryId.toLowerCase(),
+        description: dto.description,
+        city: dto.city,
+        area: dto.area,
+        exactAddress: dto.exactAddress ?? null,
+        latitude: normalizeCoordinate(dto.latitude),
+        longitude: normalizeCoordinate(dto.longitude),
+        maxPrice: dto.maxPrice.toFixed(2),
+        timingType: dto.timingType,
+        scheduledAt: scheduledAt ? scheduledAt.toISOString() : null,
+        expiresAt: expiresAt ? expiresAt.toISOString() : null,
+      }),
+    )
+    .digest('hex');
+}
 
 export interface AdminPostItemResponse {
   id: string;
@@ -79,15 +114,37 @@ export class PostsService {
   async create(
     viewer: JwtPayload,
     dto: CreatePostRequest,
-  ): Promise<PostResponseDto> {
+    idempotencyKey?: string,
+  ): Promise<CreatePostResult> {
+    const normalizedKey =
+      idempotencyKey === undefined ? undefined : idempotencyKey.trim();
+    if (normalizedKey !== undefined && !normalizedKey) {
+      throw new BadRequestException({
+        code: 'VALIDATION_FAILED',
+        message: 'Idempotency-Key header must be a non-empty string',
+        details: [
+          {
+            field: 'Idempotency-Key',
+            message: 'Idempotency-Key header must be a non-empty string',
+          },
+        ],
+      });
+    }
+
     const scheduledAt = dto.scheduledAt ? new Date(dto.scheduledAt) : null;
     const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
-    const future = (date: Date | null) =>
-      date !== null && date.getTime() > Date.now();
+    if (
+      (scheduledAt !== null && Number.isNaN(scheduledAt.getTime())) ||
+      (expiresAt !== null && Number.isNaN(expiresAt.getTime()))
+    ) {
+      throw new BadRequestException(
+        'Supply a valid scheduledAt or expiresAt timestamp',
+      );
+    }
     if (
       dto.timingType === 'asap'
-        ? !future(expiresAt) || scheduledAt !== null
-        : !future(scheduledAt) || expiresAt !== null
+        ? expiresAt === null || scheduledAt !== null
+        : scheduledAt === null || expiresAt !== null
     ) {
       throw new BadRequestException(
         'Supply a future expiresAt for ASAP or a future scheduledAt for a scheduled post',
@@ -100,23 +157,106 @@ export class PostsService {
     const client = await this.users.getMe(viewer.sub);
     if (client.isSuspended)
       throw new ForbiddenException('Account is suspended');
+
+    const payloadHash = normalizedKey
+      ? hashCreatePostPayload(dto, scheduledAt, expiresAt)
+      : null;
+
+    // Check replay before time-sensitive future checks or active-category checks
+    // so slow retries of an already-committed post still succeed.
+    if (normalizedKey && payloadHash) {
+      const replayed = await this.findAndValidateReplay(
+        client.id,
+        normalizedKey,
+        payloadHash,
+        viewer,
+      );
+      if (replayed) {
+        return replayed;
+      }
+    }
+
+    const future = (date: Date | null) =>
+      date !== null && date.getTime() > Date.now();
+    if (dto.timingType === 'asap' ? !future(expiresAt) : !future(scheduledAt)) {
+      throw new BadRequestException(
+        'Supply a future expiresAt for ASAP or a future scheduledAt for a scheduled post',
+      );
+    }
+
     const category = await this.categories.findActiveById(dto.categoryId);
     if (!category) throw new NotFoundException('Active category not found');
-    const post = await this.postsRepo.save(
-      this.postsRepo.create({
-        ...dto,
-        clientId: client.id,
-        maxPrice: dto.maxPrice.toFixed(2),
-        latitude: dto.latitude?.toFixed(6) ?? null,
-        longitude: dto.longitude?.toFixed(6) ?? null,
-        exactAddress: dto.exactAddress ?? null,
-        scheduledAt,
-        expiresAt,
-        status: 'open',
-      }),
-    );
-    post.category = category;
-    return this.toPostResponseDto(post, viewer, 0);
+
+    const entity = this.postsRepo.create({
+      ...dto,
+      clientId: client.id,
+      maxPrice: dto.maxPrice.toFixed(2),
+      latitude: normalizeCoordinate(dto.latitude),
+      longitude: normalizeCoordinate(dto.longitude),
+      exactAddress: dto.exactAddress ?? null,
+      scheduledAt,
+      expiresAt,
+      status: 'open',
+      idempotencyKey: normalizedKey ?? null,
+      idempotencyPayloadHash: payloadHash,
+    });
+
+    try {
+      const post = await this.postsRepo.save(entity);
+      post.category = category;
+      return {
+        post: this.toPostResponseDto(post, viewer, 0),
+        created: true,
+      };
+    } catch (err) {
+      if (
+        normalizedKey &&
+        payloadHash &&
+        err instanceof QueryFailedError &&
+        (err.driverError as { code?: string } | undefined)?.code === '23505'
+      ) {
+        const replayed = await this.findAndValidateReplay(
+          client.id,
+          normalizedKey,
+          payloadHash,
+          viewer,
+        );
+        if (replayed) {
+          return replayed;
+        }
+      }
+      throw err;
+    }
+  }
+
+  private async findAndValidateReplay(
+    clientId: string,
+    idempotencyKey: string,
+    payloadHash: string,
+    viewer: JwtPayload,
+  ): Promise<CreatePostResult | null> {
+    const existing = await this.postsRepo.findOne({
+      where: { clientId, idempotencyKey },
+      relations: { category: true, client: true, assignedProvider: true },
+    });
+    if (!existing) {
+      return null;
+    }
+    if (existing.idempotencyPayloadHash !== payloadHash) {
+      throw new ConflictException({
+        code: 'CONFLICT',
+        message: 'Idempotency-Key already used with different post parameters',
+      });
+    }
+    const counts = await this.offerCounts([existing.id]);
+    return {
+      post: this.toPostResponseDto(
+        existing,
+        viewer,
+        counts.get(existing.id) ?? 0,
+      ),
+      created: false,
+    };
   }
 
   async listOpen(viewer: JwtPayload, query: FilterPostsQueryDto) {
