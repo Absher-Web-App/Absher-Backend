@@ -27,6 +27,8 @@ import {
 } from '@absher/contracts';
 import { ProviderProfile } from './entities/provider-profile.entity.js';
 
+export type VerificationSort = 'oldest' | 'newest';
+
 export interface ProviderVerificationItemResponse {
   userId: string;
   fullName: string;
@@ -36,6 +38,8 @@ export interface ProviderVerificationItemResponse {
   bio: string | null;
   verificationStatus: VerificationStatus;
   hasIdDocument: boolean;
+  submissionId: string | null;
+  submittedAt: string | null;
   verificationRejectionReason: string | null;
   updatedAt: string;
 }
@@ -112,6 +116,8 @@ export class ProvidersService {
           { userId },
           {
             idDocumentUrl: key,
+            submissionId: randomUUID(),
+            submittedAt: new Date(),
             verificationStatus: 'pending',
             verificationRejectionReason: null,
           },
@@ -191,6 +197,7 @@ export class ProvidersService {
 
   async listVerifications(filter: {
     status?: string;
+    sort?: VerificationSort;
     page: number;
     limit: number;
   }): Promise<PaginatedProviderVerificationsResponse> {
@@ -200,16 +207,31 @@ export class ProvidersService {
     ) {
       throw new BadRequestException('Invalid verification status');
     }
-    const [profiles, total] = await this.profilesRepo.findAndCount({
-      where:
-        status === 'all'
-          ? {}
-          : { verificationStatus: status as VerificationStatus },
-      relations: { user: true },
-      order: { updatedAt: 'DESC', id: 'DESC' },
-      skip: (filter.page - 1) * filter.limit,
-      take: filter.limit,
-    });
+    const sort: VerificationSort = filter.sort ?? 'oldest';
+    if (sort !== 'oldest' && sort !== 'newest') {
+      throw new BadRequestException('Invalid verification sort order');
+    }
+    const query = this.profilesRepo
+      .createQueryBuilder('profile')
+      .innerJoinAndSelect('profile.user', 'user');
+    if (status !== 'all') {
+      query.where('profile.verificationStatus = :status', {
+        status: status as VerificationStatus,
+      });
+    }
+    if (sort === 'oldest') {
+      query
+        .orderBy('profile.submittedAt', 'ASC', 'NULLS LAST')
+        .addOrderBy('profile.id', 'ASC');
+    } else {
+      query
+        .orderBy('profile.submittedAt', 'DESC', 'NULLS LAST')
+        .addOrderBy('profile.id', 'DESC');
+    }
+    const [profiles, total] = await query
+      .skip((filter.page - 1) * filter.limit)
+      .take(filter.limit)
+      .getManyAndCount();
     return {
       data: profiles.map((profile) => this.toVerificationItem(profile)),
       total,
@@ -223,14 +245,28 @@ export class ProvidersService {
     return profile?.idDocumentUrl ?? null;
   }
 
+  async getVerificationDocumentInfo(
+    userId: string,
+  ): Promise<{ key: string; submissionId: string | null } | null> {
+    const profile = await this.findByUserId(userId);
+    if (!profile?.idDocumentUrl) return null;
+    return {
+      key: profile.idDocumentUrl,
+      submissionId: profile.submissionId,
+    };
+  }
+
   async setVerificationResult(
     userId: string,
     status: 'verified' | 'rejected',
     rejectionReason?: string,
+    expectedSubmissionId?: string,
   ): Promise<ProviderVerificationItemResponse> {
     const reason = rejectionReason?.trim();
-    if (status === 'rejected' && !reason) {
-      throw new BadRequestException('A rejection reason is required');
+    if (status === 'rejected' && (!reason || reason.length < 3)) {
+      throw new BadRequestException(
+        'A rejection reason of at least 3 characters is required',
+      );
     }
 
     const updated = await this.profilesRepo.manager.transaction(
@@ -241,8 +277,27 @@ export class ProvidersService {
           lock: { mode: 'pessimistic_write' },
         });
         if (!profile) throw new NotFoundException('Provider not found');
-        if (status === 'verified' && !profile.idDocumentUrl) {
-          throw new ConflictException('An uploaded ID document is required');
+        if (profile.verificationStatus !== 'pending') {
+          throw new ConflictException({
+            code: 'VERIFICATION_NOT_PENDING',
+            message: 'Verification request is not pending review',
+          });
+        }
+        if (!profile.idDocumentUrl || !profile.submissionId) {
+          throw new ConflictException({
+            code: 'VERIFICATION_DOCUMENT_MISSING',
+            message: 'An uploaded ID document is required',
+          });
+        }
+        if (
+          expectedSubmissionId !== undefined &&
+          profile.submissionId !== expectedSubmissionId
+        ) {
+          throw new ConflictException({
+            code: 'VERIFICATION_DOCUMENT_STALE',
+            message:
+              'Verification document has changed; refresh before reviewing',
+          });
         }
         await repo.update(
           { userId },
@@ -304,6 +359,10 @@ export class ProvidersService {
       bio: profile.bio,
       verificationStatus: profile.verificationStatus,
       hasIdDocument: Boolean(profile.idDocumentUrl),
+      submissionId: profile.submissionId,
+      submittedAt: profile.submittedAt
+        ? profile.submittedAt.toISOString()
+        : null,
       verificationRejectionReason: profile.verificationRejectionReason,
       updatedAt: profile.updatedAt.toISOString(),
     };

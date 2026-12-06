@@ -1227,6 +1227,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "submissionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1399,6 +1408,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "submissionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1502,6 +1520,15 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "submissionId",
+            "required": false,
+            "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2628,6 +2655,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "submissionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2715,6 +2751,19 @@
               "type": "string",
               "default": "pending"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "oldest",
+                "newest"
+              ],
+              "type": "string",
+              "default": "oldest"
+            }
           }
         ],
         "responses": {
@@ -2761,6 +2810,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "submissionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2788,7 +2846,7 @@
             }
           },
           "400": {
-            "description": "Invalid provider ID"
+            "description": "Invalid provider or submission ID"
           },
           "401": {
             "description": "Bearer token is missing or invalid"
@@ -2798,6 +2856,9 @@
           },
           "404": {
             "description": "Verification document not found"
+          },
+          "409": {
+            "description": "Verification document version is stale"
           }
         },
         "security": [
@@ -2819,6 +2880,15 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "submissionId",
+            "required": false,
+            "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2847,7 +2917,7 @@
             }
           },
           "400": {
-            "description": "Invalid status or rejection reason"
+            "description": "Invalid submissionId, status, or rejection reason"
           },
           "401": {
             "description": "Bearer token is missing or invalid"
@@ -2859,7 +2929,7 @@
             "description": "Provider not found"
           },
           "409": {
-            "description": "Approval requires an uploaded ID document"
+            "description": "Verification is not pending, document is missing, or submissionId is stale"
           }
         },
         "security": [
@@ -3044,6 +3114,15 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "submissionId",
+            "required": false,
+            "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -5449,6 +5528,16 @@
           "hasIdDocument": {
             "type": "boolean"
           },
+          "submissionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "verificationRejectionReason": {
             "type": "string",
             "nullable": true
@@ -5466,6 +5555,8 @@
           "city",
           "verificationStatus",
           "hasIdDocument",
+          "submissionId",
+          "submittedAt",
           "updatedAt"
         ]
       },
@@ -5498,6 +5589,11 @@
       "ReviewVerificationDto": {
         "type": "object",
         "properties": {
+          "submissionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Immutable submission version shown to the Admin."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -5513,6 +5609,7 @@
           }
         },
         "required": [
+          "submissionId",
           "status"
         ]
       },

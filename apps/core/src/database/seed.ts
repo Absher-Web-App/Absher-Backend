@@ -63,6 +63,9 @@ const SEED_PROFILE_IDS = {
   pendingProvider: '33333333-3333-4333-8333-333333333302',
 } as const;
 
+const SEED_PENDING_SUBMISSION_ID = '44444444-4444-4444-8444-444444444401';
+const SEED_PENDING_SUBMITTED_AT = new Date('2026-12-01T00:00:00.000Z');
+
 const PENDING_ID_FILENAME = 'seed-pending-provider-id.png';
 
 // Valid 1x1 PNG sample for testing Admin private ID verification document streaming
@@ -160,6 +163,8 @@ async function seed(): Promise<void> {
             bio: 'Demo verified provider account.',
             verificationStatus: 'verified',
             idDocumentUrl: null,
+            submissionId: null,
+            submittedAt: null,
             verificationRejectionReason: null,
             avgRating: '4.85',
             completedJobsCount: 12,
@@ -170,6 +175,8 @@ async function seed(): Promise<void> {
             bio: 'Demo pending provider account.',
             verificationStatus: 'pending',
             idDocumentUrl: PENDING_ID_FILENAME,
+            submissionId: SEED_PENDING_SUBMISSION_ID,
+            submittedAt: SEED_PENDING_SUBMITTED_AT,
             verificationRejectionReason: null,
             avgRating: '0.00',
             completedJobsCount: 0,

@@ -55,8 +55,7 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
   const providers = {
     countPendingVerifications: vi.fn(),
     listVerifications: vi.fn(),
-    getVerificationDocumentKey: vi.fn(),
-    findByUserId: vi.fn(),
+    getVerificationDocumentInfo: vi.fn(),
     setVerificationResult: vi.fn(),
   };
   const offers = {
@@ -342,12 +341,13 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       limit: 5,
     });
     const result = await request(app.getHttpServer())
-      .get('/v1/admin/verifications?status=rejected&page=2&limit=5')
+      .get('/v1/admin/verifications?status=rejected&sort=newest&page=2&limit=5')
       .auth(adminToken, { type: 'bearer' })
       .expect(200);
     expect(result.body).toEqual({ data: [], total: 0, page: 2, limit: 5 });
     expect(providers.listVerifications).toHaveBeenCalledWith({
       status: 'rejected',
+      sort: 'newest',
       page: 2,
       limit: 5,
     });
@@ -363,11 +363,20 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       .expect(200);
     expect(providers.listVerifications).toHaveBeenLastCalledWith({
       status: 'pending',
+      sort: 'oldest',
       page: 1,
       limit: 20,
     });
     await request(app.getHttpServer())
+      .get('/v1/admin/verifications?sort=oldest')
+      .auth(adminToken, { type: 'bearer' })
+      .expect(200);
+    await request(app.getHttpServer())
       .get('/v1/admin/verifications?status=unknown')
+      .auth(adminToken, { type: 'bearer' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/v1/admin/verifications?sort=invalid')
       .auth(adminToken, { type: 'bearer' })
       .expect(400);
     await request(app.getHttpServer())
@@ -384,20 +393,40 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
   });
 
   it('streams only safe private documents to Admins (mocked document key)', async () => {
-    providers.getVerificationDocumentKey.mockResolvedValue('sample.png');
+    const submissionId = '44444444-4444-4444-8444-444444444401';
+    const staleSubmissionId = '44444444-4444-4444-8444-444444444499';
+    providers.getVerificationDocumentInfo.mockResolvedValue({
+      key: 'sample.png',
+      submissionId,
+    });
     const result = await request(app.getHttpServer())
-      .get(`/v1/admin/verifications/${targetId}/document`)
+      .get(
+        `/v1/admin/verifications/${targetId}/document?submissionId=${submissionId}`,
+      )
       .auth(adminToken, { type: 'bearer' })
       .expect(200);
     expect(result.headers['content-type']).toMatch(/^image\/png/);
     expect(result.headers['cache-control']).toBe('private, no-store');
+    await request(app.getHttpServer())
+      .get(
+        `/v1/admin/verifications/${targetId}/document?submissionId=${staleSubmissionId}`,
+      )
+      .auth(adminToken, { type: 'bearer' })
+      .expect(409);
+    await request(app.getHttpServer())
+      .get(
+        `/v1/admin/verifications/${targetId}/document?submissionId=not-a-uuid`,
+      )
+      .auth(adminToken, { type: 'bearer' })
+      .expect(400);
     for (const [extension, mime] of [
       ['jpg', 'image/jpeg'],
       ['webp', 'image/webp'],
     ]) {
-      providers.getVerificationDocumentKey.mockResolvedValue(
-        `sample.${extension}`,
-      );
+      providers.getVerificationDocumentInfo.mockResolvedValue({
+        key: `sample.${extension}`,
+        submissionId,
+      });
       const image = await request(app.getHttpServer())
         .get(`/v1/admin/verifications/${targetId}/document`)
         .auth(adminToken, { type: 'bearer' })
@@ -405,7 +434,10 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       expect(image.headers['content-type']).toBe(mime);
       expect(image.headers['cache-control']).toBe('private, no-store');
     }
-    providers.getVerificationDocumentKey.mockResolvedValue('external.png');
+    providers.getVerificationDocumentInfo.mockResolvedValue({
+      key: 'external.png',
+      submissionId,
+    });
     await request(app.getHttpServer())
       .get(`/v1/admin/verifications/${targetId}/document`)
       .auth(adminToken, { type: 'bearer' })
@@ -421,12 +453,18 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       .get('/v1/admin/verifications/invalid/document')
       .auth(adminToken, { type: 'bearer' })
       .expect(400);
-    providers.getVerificationDocumentKey.mockResolvedValue('../sample.png');
+    providers.getVerificationDocumentInfo.mockResolvedValue({
+      key: '../sample.png',
+      submissionId,
+    });
     await request(app.getHttpServer())
       .get(`/v1/admin/verifications/${targetId}/document`)
       .auth(adminToken, { type: 'bearer' })
       .expect(404);
-    providers.getVerificationDocumentKey.mockResolvedValue('missing.webp');
+    providers.getVerificationDocumentInfo.mockResolvedValue({
+      key: 'missing.webp',
+      submissionId,
+    });
     await request(app.getHttpServer())
       .get(`/v1/admin/verifications/${targetId}/document`)
       .auth(adminToken, { type: 'bearer' })
@@ -434,7 +472,7 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
   });
 
   it('reviews verification via ProvidersService with validation and auth checks', async () => {
-    providers.findByUserId.mockResolvedValue({ idDocumentUrl: 'sample.png' });
+    const submissionId = '44444444-4444-4444-8444-444444444401';
     providers.setVerificationResult.mockResolvedValue({
       userId: targetId,
       fullName: 'Provider',
@@ -444,49 +482,59 @@ describe('Admin H1 HTTP (real CategoriesService/core_test; mocked teammate servi
       bio: null,
       verificationStatus: 'verified',
       hasIdDocument: true,
+      submissionId,
+      submittedAt: '2026-12-01T00:00:00.000Z',
       verificationRejectionReason: null,
       updatedAt: '2026-12-01T00:00:00.000Z',
     });
     const result = await request(app.getHttpServer())
       .patch(`/v1/admin/verifications/${targetId}`)
       .auth(adminToken, { type: 'bearer' })
-      .send({ status: 'verified' })
+      .send({ submissionId, status: 'verified' })
       .expect(200);
     expect(result.body).toMatchObject({
       userId: targetId,
+      submissionId,
+      submittedAt: '2026-12-01T00:00:00.000Z',
       verificationStatus: 'verified',
     });
     expect(providers.setVerificationResult).toHaveBeenCalledWith(
       targetId,
       'verified',
       undefined,
+      submissionId,
     );
     await request(app.getHttpServer())
       .patch(`/v1/admin/verifications/${targetId}`)
-      .auth(clientToken, { type: 'bearer' })
+      .auth(adminToken, { type: 'bearer' })
       .send({ status: 'verified' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(`/v1/admin/verifications/${targetId}`)
+      .auth(adminToken, { type: 'bearer' })
+      .send({ submissionId: 'not-a-uuid', status: 'verified' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(`/v1/admin/verifications/${targetId}`)
+      .auth(clientToken, { type: 'bearer' })
+      .send({ submissionId, status: 'verified' })
       .expect(403);
     await request(app.getHttpServer())
       .patch(`/v1/admin/verifications/${targetId}`)
       .auth(adminToken, { type: 'bearer' })
-      .send({ status: 'rejected', reason: '  ' })
+      .send({ submissionId, status: 'rejected', reason: '  ' })
       .expect(400);
-    providers.findByUserId.mockResolvedValue({ idDocumentUrl: null });
-    await request(app.getHttpServer())
-      .patch(`/v1/admin/verifications/${targetId}`)
-      .auth(adminToken, { type: 'bearer' })
-      .send({ status: 'verified' })
-      .expect(409);
   });
 
   it('propagates provider DB errors on verification review', async () => {
+    const submissionId = '44444444-4444-4444-8444-444444444401';
     providers.setVerificationResult.mockRejectedValue(
       new NotFoundException('Provider not found'),
     );
     await request(app.getHttpServer())
       .patch(`/v1/admin/verifications/${targetId}`)
       .auth(adminToken, { type: 'bearer' })
-      .send({ status: 'rejected', reason: 'Incorrect image' })
+      .send({ submissionId, status: 'rejected', reason: 'Incorrect image' })
       .expect(404);
   });
 

@@ -35,6 +35,12 @@ export class ProviderProfile {
   @Column({ name: 'id_document_url', type: 'text', nullable: true })
   idDocumentUrl: string | null;
 
+  @Column({ name: 'submission_id', type: 'uuid', nullable: true })
+  submissionId: string | null;
+
+  @Column({ name: 'submitted_at', type: 'timestamptz', nullable: true })
+  submittedAt: Date | null;
+
   @Column({
     name: 'verification_rejection_reason',
     type: 'text',
