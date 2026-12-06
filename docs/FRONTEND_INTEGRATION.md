@@ -103,7 +103,11 @@ If your frontend runs on another port (e.g. `http://localhost:4200` or `5174`), 
    - Call `POST /v1/auth/refresh` with **`credentials: 'include'`** (or `withCredentials: true` in Axios) and an empty body.
    - The browser automatically attaches the `absher_refresh_token` cookie.
    - The backend rotates the cookie and returns `{ accessToken, expiresIn }`.
-   - **Important:** Do **not** retry refresh in an infinite loop — Auth routes are rate-limited to **5 requests per 60 seconds** (except `POST /v1/auth/logout`). Deduplicate concurrent `401` refreshes with a single in-flight promise.
+   - **Important:** Do **not** retry refresh in an infinite loop — deduplicate concurrent `401` refreshes with a single in-flight promise. Auth endpoints use separate, env-configurable rate limits:
+     - `POST /v1/auth/refresh`: **60 req / 60s per IP** (plus **5 req / 60s** per replayed stale cookie hash).
+     - `POST /v1/auth/login`: **30 req / 60s per IP** for normal traffic, plus **failure-only** abuse limits over a 15-minute window (**5** wrong passwords per IP+email, **15** per IP, **10** per email). Valid logins do not trip credential-abuse limits for other users on the same IP.
+     - `POST /v1/auth/register/*`: **10 req / 60s per IP**; `POST /v1/auth/password/forgot` & `verify`: **5 req / 60s per IP**; `POST /v1/auth/password/reset`: **10 req / 60s per IP**; `POST /v1/auth/logout`: unthrottled.
+     - On `429 Too Many Requests`, the backend returns both an RFC `Retry-After` header (exposed via CORS `Access-Control-Expose-Headers`) and `error.retryAfterSeconds` in the JSON body.
 4. **Logout**:
    - Call `POST /v1/auth/logout` with both `Authorization: Bearer <accessToken>` and `credentials: 'include'`. Returns `204 No Content` and clears the cookie.
 
@@ -131,7 +135,7 @@ Every error from all 3 services follows **one exact JSON shape**:
 - `403 Forbidden` — Authenticated, but wrong role (`client` vs `provider` vs `admin`), suspended account, or unverified provider.
 - `404 Not Found` — Resource does not exist or not visible to current user.
 - `409 Conflict` — Duplicate resource (`ALREADY_EXISTS`) or invalid state transition (e.g. cancelling an `in_progress` post, or approving a provider without an ID document).
-- `429 Too Many Requests` — Rate limit hit (especially on `/v1/auth/*`: 5 req/min).
+- `429 Too Many Requests` — Rate limit hit (`code: "TOO_MANY_REQUESTS"`). Includes `Retry-After` response header (CORS-exposed) and `error.retryAfterSeconds` in the JSON body so clients can show a cooldown before retrying.
 
 > **Strict DTO Rule (`forbidNonWhitelisted: true`):** Never send extra fields that are not defined in the endpoint's schema (for example, don't send `confirmPassword` or `id` inside a create/update body) — the backend will reject the request with `400 VALIDATION_FAILED`.
 

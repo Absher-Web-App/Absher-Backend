@@ -133,11 +133,25 @@ describe('Gateway-aware throttling and trust proxy policy', () => {
         .set('X-Forwarded-For', '203.0.113.10')
         .expect(200);
 
-      // Client A exceeds limit -> 429
-      await request(app.getHttpServer())
+      // Client A exceeds limit -> 429 with usable Retry-After header, CORS exposure, and JSON retryAfterSeconds
+      const throttled = await request(app.getHttpServer())
         .get('/v1/proxy-test/ip')
+        .set('Origin', 'http://localhost:5173')
         .set('X-Forwarded-For', '203.0.113.10')
         .expect(429);
+      const retryAfter = Number(throttled.headers['retry-after']);
+      expect(retryAfter).toBeGreaterThanOrEqual(1);
+      expect(throttled.headers['access-control-expose-headers']).toContain(
+        'Retry-After',
+      );
+      expect(throttled.body).toEqual({
+        error: {
+          code: 'TOO_MANY_REQUESTS',
+          message: expect.stringContaining(`${retryAfter}`),
+          retryAfterSeconds: retryAfter,
+          details: [],
+        },
+      });
 
       // Client B remains unaffected -> 200
       await request(app.getHttpServer())

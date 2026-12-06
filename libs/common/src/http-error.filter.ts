@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { QueryFailedError } from 'typeorm';
+import { RateLimitExceededException } from './exceptions/rate-limit-exceeded.exception.js';
 
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
@@ -49,6 +50,22 @@ export class HttpErrorFilter implements ExceptionFilter {
         ? (raw as Record<string, unknown>)
         : {};
 
+    const retryAfterSeconds =
+      exception instanceof RateLimitExceededException
+        ? exception.retryAfterSeconds
+        : typeof body.retryAfterSeconds === 'number' &&
+            Number.isFinite(body.retryAfterSeconds) &&
+            body.retryAfterSeconds > 0
+          ? Math.ceil(body.retryAfterSeconds)
+          : undefined;
+
+    if (
+      retryAfterSeconds !== undefined &&
+      typeof res.setHeader === 'function'
+    ) {
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+    }
+
     res.status(status).json({
       error: {
         code: (body.code as string) ?? HttpStatus[status] ?? 'ERROR',
@@ -58,6 +75,7 @@ export class HttpErrorFilter implements ExceptionFilter {
             : Array.isArray(body.message)
               ? body.message.join(', ')
               : exception.message,
+        ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
         details: Array.isArray(body.details) ? body.details : [],
       },
     });

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ErrorDetailDto {
   @ApiProperty({ example: 'offeredPrice' })
@@ -14,6 +14,9 @@ export class ErrorBodyDto {
 
   @ApiProperty({ example: 'Request payload is invalid' })
   message: string;
+
+  @ApiPropertyOptional({ example: 42 })
+  retryAfterSeconds?: number;
 
   @ApiProperty({ type: [ErrorDetailDto] })
   details: ErrorDetailDto[];
