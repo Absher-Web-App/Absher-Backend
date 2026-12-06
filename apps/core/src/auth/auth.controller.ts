@@ -16,11 +16,19 @@ import {
   ApiOkResponse,
   ApiCreatedResponse,
   ApiOperation,
+  ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
-import { CurrentUser, Public, type JwtPayload } from '@absher/common';
+import {
+  CurrentUser,
+  ErrorResponseDto,
+  Public,
+  ThrottleFailClosed,
+  type JwtPayload,
+} from '@absher/common';
+import { AuthThrottle } from './auth-throttle.decorator.js';
 import {
   AccessTokenResponse,
   AuthResponse,
@@ -38,7 +46,6 @@ import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.
 const REFRESH_COOKIE = 'absher_refresh_token';
 
 @ApiTags('Auth')
-@Throttle({ default: { limit: 5, ttl: 60_000 } })
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -48,9 +55,12 @@ export class AuthController {
   ) {}
 
   @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('register')
   @Post('register/client')
   @ApiOperation({ operationId: 'registerClient' })
   @ApiCreatedResponse({ type: AuthResponse })
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
   async registerClient(
     @Body() dto: RegisterClientRequest,
     @Res({ passthrough: true }) response: Response,
@@ -59,9 +69,12 @@ export class AuthController {
   }
 
   @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('register')
   @Post('register/provider')
   @ApiOperation({ operationId: 'registerProvider' })
   @ApiCreatedResponse({ type: AuthResponse })
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
   async registerProvider(
     @Body() dto: RegisterProviderRequest,
     @Res({ passthrough: true }) response: Response,
@@ -70,23 +83,29 @@ export class AuthController {
   }
 
   @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('login')
   @Post('login')
   @HttpCode(200)
   @ApiOperation({ operationId: 'login' })
   @ApiOkResponse({ type: AuthResponse })
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
   async login(
     @Body() dto: LoginRequest,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthResponse> {
-    return this.sendSession(response, await this.auth.login(dto));
+    return this.sendSession(response, await this.auth.login(dto, request.ip));
   }
 
   @Public()
+  @AuthThrottle('refresh')
   @Post('refresh')
   @HttpCode(200)
   @ApiCookieAuth('RefreshCookieAuth')
   @ApiOperation({ operationId: 'refreshToken' })
   @ApiOkResponse({ type: AccessTokenResponse })
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -121,19 +140,25 @@ export class AuthController {
   }
 
   @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('passwordForgot')
   @Post('password/forgot')
   @HttpCode(204)
   @ApiOperation({ operationId: 'forgotPassword' })
   @ApiNoContentResponse()
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
   async forgotPassword(@Body() dto: ForgotPasswordRequest): Promise<void> {
     await this.auth.forgotPassword(dto);
   }
 
   @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('passwordVerify')
   @Post('password/verify')
   @HttpCode(200)
   @ApiOperation({ operationId: 'verifyResetCode' })
   @ApiOkResponse({ type: VerifyResetCodeResponse })
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
   async verifyResetCode(
     @Body() dto: VerifyResetCodeRequest,
   ): Promise<VerifyResetCodeResponse> {
@@ -141,10 +166,13 @@ export class AuthController {
   }
 
   @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('passwordReset')
   @Post('password/reset')
   @HttpCode(204)
   @ApiOperation({ operationId: 'resetPassword' })
   @ApiNoContentResponse()
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
   async resetPassword(@Body() dto: ResetPasswordRequest): Promise<void> {
     await this.auth.resetPassword(dto);
   }

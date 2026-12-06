@@ -5,18 +5,20 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { RateLimitExceededException } from './exceptions/rate-limit-exceeded.exception.js';
 import { HttpErrorFilter } from './http-error.filter.js';
 
 function createMockHost() {
   const json = vi.fn();
   const status = vi.fn().mockReturnValue({ json });
+  const setHeader = vi.fn();
   const host = {
     switchToHttp: () => ({
-      getResponse: () => ({ status }),
+      getResponse: () => ({ status, setHeader }),
     }),
   } as unknown as ArgumentsHost;
 
-  return { host, status, json };
+  return { host, status, json, setHeader };
 }
 
 describe('HttpErrorFilter', () => {
@@ -74,6 +76,40 @@ describe('HttpErrorFilter', () => {
       error: {
         code: 'CONFLICT',
         message: 'Cannot cancel post',
+        details: [],
+      },
+    });
+  });
+
+  it('sets Retry-After header and includes retryAfterSeconds on RateLimitExceededException', () => {
+    const { host, status, json, setHeader } = createMockHost();
+
+    filter.catch(new RateLimitExceededException(37), host);
+
+    expect(setHeader).toHaveBeenCalledWith('Retry-After', '37');
+    expect(status).toHaveBeenCalledWith(HttpStatus.TOO_MANY_REQUESTS);
+    expect(json).toHaveBeenCalledWith({
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many requests. Please try again in 37 seconds.',
+        retryAfterSeconds: 37,
+        details: [],
+      },
+    });
+  });
+
+  it('clamps non-positive retryAfterSeconds to 1 second', () => {
+    const { host, status, json, setHeader } = createMockHost();
+
+    filter.catch(new RateLimitExceededException(0), host);
+
+    expect(setHeader).toHaveBeenCalledWith('Retry-After', '1');
+    expect(status).toHaveBeenCalledWith(HttpStatus.TOO_MANY_REQUESTS);
+    expect(json).toHaveBeenCalledWith({
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many requests. Please try again in 1 second.',
+        retryAfterSeconds: 1,
         details: [],
       },
     });

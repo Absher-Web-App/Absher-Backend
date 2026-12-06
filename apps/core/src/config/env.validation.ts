@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { DEFAULT_AUTH_THROTTLE } from './auth-throttle.config.js';
 
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -33,6 +34,86 @@ export const envValidationSchema = Joi.object({
     'http://localhost:5173,http://localhost:3000',
   ),
   TRUST_PROXY: Joi.string().invalid('true').default('uniquelocal'),
+  AUTH_THROTTLE_REFRESH_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(10_000)
+    .default(DEFAULT_AUTH_THROTTLE.refreshLimit),
+  AUTH_THROTTLE_REFRESH_TTL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(DEFAULT_AUTH_THROTTLE.refreshTtlMs),
+  AUTH_THROTTLE_REFRESH_TOKEN_REPLAY_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.refreshTokenReplayLimit),
+  AUTH_THROTTLE_REFRESH_TOKEN_REPLAY_TTL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(DEFAULT_AUTH_THROTTLE.refreshTokenReplayTtlMs),
+  AUTH_THROTTLE_LOGIN_IP_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(10_000)
+    .default(DEFAULT_AUTH_THROTTLE.loginIpLimit),
+  AUTH_THROTTLE_LOGIN_IP_TTL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(DEFAULT_AUTH_THROTTLE.loginIpTtlMs),
+  AUTH_THROTTLE_LOGIN_FAILURE_WINDOW_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(86_400_000)
+    .default(DEFAULT_AUTH_THROTTLE.loginFailureWindowMs),
+  AUTH_THROTTLE_LOGIN_FAILURE_IP_EMAIL_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.loginFailureIpEmailLimit),
+  AUTH_THROTTLE_LOGIN_FAILURE_IP_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(10_000)
+    .default(DEFAULT_AUTH_THROTTLE.loginFailureIpLimit),
+  AUTH_THROTTLE_LOGIN_FAILURE_EMAIL_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.loginFailureEmailLimit),
+  AUTH_THROTTLE_REGISTER_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.registerLimit),
+  AUTH_THROTTLE_REGISTER_TTL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(DEFAULT_AUTH_THROTTLE.registerTtlMs),
+  AUTH_THROTTLE_PASSWORD_FORGOT_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.passwordForgotLimit),
+  AUTH_THROTTLE_PASSWORD_VERIFY_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.passwordVerifyLimit),
+  AUTH_THROTTLE_PASSWORD_RESET_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.passwordResetLimit),
+  AUTH_THROTTLE_PASSWORD_TTL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(DEFAULT_AUTH_THROTTLE.passwordTtlMs),
   UPLOAD_DIR: Joi.string().default('./uploads/verifications'),
   PAYMENTS_SERVICE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })

@@ -45,7 +45,9 @@ import { SettlementsProcessor } from './settlements.processor.js';
     ThrottlerModule.forRootAsync({
       inject: [REDIS],
       useFactory: (redis: Redis) => ({
-        throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+        throttlers: [
+          { name: 'default', ttl: 60_000, limit: 120, blockDuration: 0 },
+        ],
         storage: new RedisThrottlerStorage(redis),
       }),
     }),
