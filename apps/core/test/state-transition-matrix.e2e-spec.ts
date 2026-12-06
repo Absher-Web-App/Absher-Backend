@@ -95,18 +95,49 @@ describe('Post State-Transition Matrix (e2e)', () => {
     await Promise.all(jobs.map((job) => job?.remove().catch(() => undefined)));
   };
 
+  const registerViaOtp = async (
+    role: 'client' | 'provider',
+    payload: {
+      fullName: string;
+      email: string;
+      phone: string;
+      city: string;
+      password: string;
+      bio?: string;
+    },
+  ) => {
+    await coreHttp()
+      .post(`/v1/auth/register/${role}`)
+      .send(payload)
+      .expect(202);
+    const jobs = await notificationsQueue().getJobs([
+      'waiting',
+      'delayed',
+      'prioritized',
+    ]);
+    const matched = jobs.filter(
+      (job) =>
+        job?.data.type === 'auth.email_verification' &&
+        job.data.recipientEmail === payload.email.trim().toLowerCase(),
+    );
+    await Promise.all(matched.map((job) => job.remove()));
+    const code = matched[0]?.data.verificationCode;
+    expect(code).toMatch(/^\d{6}$/);
+    return coreHttp()
+      .post('/v1/auth/register/verify')
+      .send({ email: payload.email, code })
+      .expect(201);
+  };
+
   const registerClient = async () => {
     userSeq += 1;
-    const res = await coreHttp()
-      .post('/v1/auth/register/client')
-      .send({
-        fullName: `Matrix Client ${userSeq}`,
-        email: `matrix-client-${userSeq}@absher-e2e.test`,
-        phone: `+96391${String(1000000 + userSeq)}`,
-        city: 'Damascus',
-        password: 'StrongTestPassword123!',
-      })
-      .expect(201);
+    const res = await registerViaOtp('client', {
+      fullName: `Matrix Client ${userSeq}`,
+      email: `matrix-client-${userSeq}@absher-e2e.test`,
+      phone: `+96391${String(1000000 + userSeq)}`,
+      city: 'Damascus',
+      password: 'StrongTestPassword123!',
+    });
 
     return {
       id: res.body.user.id as string,
@@ -116,17 +147,14 @@ describe('Post State-Transition Matrix (e2e)', () => {
 
   const registerVerifiedProvider = async () => {
     userSeq += 1;
-    const res = await coreHttp()
-      .post('/v1/auth/register/provider')
-      .send({
-        fullName: `Matrix Provider ${userSeq}`,
-        email: `matrix-provider-${userSeq}@absher-e2e.test`,
-        phone: `+96392${String(1000000 + userSeq)}`,
-        city: 'Damascus',
-        password: 'StrongTestPassword123!',
-        bio: 'Matrix test provider',
-      })
-      .expect(201);
+    const res = await registerViaOtp('provider', {
+      fullName: `Matrix Provider ${userSeq}`,
+      email: `matrix-provider-${userSeq}@absher-e2e.test`,
+      phone: `+96392${String(1000000 + userSeq)}`,
+      city: 'Damascus',
+      password: 'StrongTestPassword123!',
+      bio: 'Matrix test provider',
+    });
 
     const token = res.body.accessToken as string;
     const id = res.body.user.id as string;

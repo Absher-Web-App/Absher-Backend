@@ -144,7 +144,7 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
   };
 
   const clearRedisTestKeys = async (): Promise<void> => {
-    for (const pattern of ['throttle:*', 'chat:notify:*']) {
+    for (const pattern of ['throttle:*', 'chat:notify:*', 'auth:reg:*']) {
       let cursor = '0';
       do {
         const [nextCursor, keys] = await redis.scan(
@@ -173,18 +173,49 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
     await Promise.all(jobs.map((job) => job?.remove().catch(() => undefined)));
   };
 
+  const registerViaOtp = async (
+    role: 'client' | 'provider',
+    payload: {
+      fullName: string;
+      email: string;
+      phone: string;
+      city: string;
+      password: string;
+      bio?: string;
+    },
+  ) => {
+    await coreHttp()
+      .post(`/v1/auth/register/${role}`)
+      .send(payload)
+      .expect(202);
+
+    const emailCall = await vi.waitFor(() => {
+      const match = mockSendMail.mock.calls.findLast(
+        ([to]) => to === payload.email.trim().toLowerCase(),
+      );
+      if (!match) throw new Error('Waiting for registration OTP email');
+      return match;
+    });
+    const codeMatch = /\b(\d{6})\b/.exec(String(emailCall[2]));
+    if (!codeMatch?.[1]) {
+      throw new Error('Could not extract 6-digit OTP from registration email');
+    }
+
+    return coreHttp()
+      .post('/v1/auth/register/verify')
+      .send({ email: payload.email, code: codeMatch[1] })
+      .expect(201);
+  };
+
   const registerClient = async (label = 'Client') => {
     userSeq += 1;
-    const res = await coreHttp()
-      .post('/v1/auth/register/client')
-      .send({
-        fullName: `${label} ${userSeq}`,
-        email: `chat-client-${userSeq}@absher-e2e.test`,
-        phone: `+96390${String(2000000 + userSeq)}`,
-        city: 'Damascus',
-        password: 'StrongTestPassword123!',
-      })
-      .expect(201);
+    const res = await registerViaOtp('client', {
+      fullName: `${label} ${userSeq}`,
+      email: `chat-client-${userSeq}@absher-e2e.test`,
+      phone: `+96390${String(2000000 + userSeq)}`,
+      city: 'Damascus',
+      password: 'StrongTestPassword123!',
+    });
 
     return {
       user: res.body.user as { id: string; email: string; fullName: string },
@@ -194,17 +225,14 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
 
   const registerVerifiedProvider = async (label = 'Provider') => {
     userSeq += 1;
-    const res = await coreHttp()
-      .post('/v1/auth/register/provider')
-      .send({
-        fullName: `${label} ${userSeq}`,
-        email: `chat-provider-${userSeq}@absher-e2e.test`,
-        phone: `+96395${String(2000000 + userSeq)}`,
-        city: 'Damascus',
-        password: 'StrongTestPassword123!',
-        bio: 'Verified provider',
-      })
-      .expect(201);
+    const res = await registerViaOtp('provider', {
+      fullName: `${label} ${userSeq}`,
+      email: `chat-provider-${userSeq}@absher-e2e.test`,
+      phone: `+96395${String(2000000 + userSeq)}`,
+      city: 'Damascus',
+      password: 'StrongTestPassword123!',
+      bio: 'Verified provider',
+    });
 
     const token = res.body.accessToken as string;
     const providerId = res.body.user.id as string;
@@ -228,16 +256,13 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
   const registerAdmin = async () => {
     userSeq += 1;
     const email = `chat-admin-${userSeq}@absher-e2e.test`;
-    await coreHttp()
-      .post('/v1/auth/register/client')
-      .send({
-        fullName: `Admin ${userSeq}`,
-        email,
-        phone: `+96399${String(2000000 + userSeq)}`,
-        city: 'Damascus',
-        password: 'StrongTestPassword123!',
-      })
-      .expect(201);
+    await registerViaOtp('client', {
+      fullName: `Admin ${userSeq}`,
+      email,
+      phone: `+96399${String(2000000 + userSeq)}`,
+      city: 'Damascus',
+      password: 'StrongTestPassword123!',
+    });
 
     await coreDb.getRepository(User).update({ email }, { role: 'admin' });
 

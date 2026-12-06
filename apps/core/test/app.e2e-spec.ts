@@ -17,7 +17,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { Queue } from 'bullmq';
 import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
 import request from 'supertest';
-import { configureApp } from '@absher/common';
+import { configureApp, REDIS } from '@absher/common';
+import type { Redis } from 'ioredis';
 import { AppModule } from '../src/app.module.js';
 import { ServiceCategory } from '../src/categories/entities/service-category.entity.js';
 import { JobPost } from '../src/posts/entities/job-post.entity.js';
@@ -51,6 +52,31 @@ describe('Core App (e2e)', () => {
     return taken.map((job) => job.data);
   };
 
+  const registerAndVerify = async (
+    role: 'client' | 'provider',
+    payload: {
+      fullName: string;
+      email: string;
+      phone: string;
+      city: string;
+      password: string;
+      bio?: string;
+    },
+  ) => {
+    const http = request(app.getHttpServer());
+    await http.post(`/v1/auth/register/${role}`).send(payload).expect(202);
+    const [otpJob] = await takeNotifications(
+      (job) =>
+        job.type === 'auth.email_verification' &&
+        job.recipientEmail === payload.email.trim().toLowerCase(),
+    );
+    expect(otpJob?.verificationCode).toMatch(/^\d{6}$/);
+    return http
+      .post('/v1/auth/register/verify')
+      .send({ email: payload.email, code: otpJob.verificationCode })
+      .expect(201);
+  };
+
   beforeAll(async () => {
     uploadDir = await mkdtemp(join(tmpdir(), 'absher-verification-'));
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -78,6 +104,19 @@ describe('Core App (e2e)', () => {
     await db.query(
       'TRUNCATE users, service_categories RESTART IDENTITY CASCADE',
     );
+    const redis = app.get<Redis>(REDIS);
+    let cursor = '0';
+    do {
+      const [nextCursor, keys] = await redis.scan(
+        cursor,
+        'MATCH',
+        'throttle:*',
+        'COUNT',
+        100,
+      );
+      cursor = nextCursor;
+      if (keys.length > 0) await redis.del(...keys);
+    } while (cursor !== '0');
   });
 
   afterAll(async () => {
@@ -104,9 +143,34 @@ describe('Core App (e2e)', () => {
       return headers[0].split(';')[0];
     };
     try {
-      const created = await http
+      const initiated = await http
         .post('/v1/auth/register/provider')
         .send(registration)
+        .expect(202);
+      expect(initiated.headers['set-cookie']).toBeUndefined();
+      expect(initiated.body).toMatchObject({
+        email,
+        expiresInSeconds: 600,
+        resendCooldownSeconds: 60,
+      });
+      expect(await db.getRepository(User).findOneBy({ email })).toBeNull();
+
+      const [otpJob] = await takeNotifications(
+        (job) =>
+          job.type === 'auth.email_verification' &&
+          job.recipientEmail === email,
+      );
+      expect(otpJob?.verificationCode).toMatch(/^\d{6}$/);
+      const wrongCode =
+        otpJob.verificationCode === '000000' ? '999999' : '000000';
+      await http
+        .post('/v1/auth/register/verify')
+        .send({ email, code: wrongCode })
+        .expect(401);
+
+      const created = await http
+        .post('/v1/auth/register/verify')
+        .send({ email, code: otpJob.verificationCode })
         .expect(201);
       expect(created.body.user).toMatchObject({ email, role: 'provider' });
       expect(created.body.user).not.toHaveProperty('passwordHash');
@@ -116,6 +180,12 @@ describe('Core App (e2e)', () => {
           .getRepository(ProviderProfile)
           .findOneBy({ userId: created.body.user.id }),
       ).toMatchObject({ verificationStatus: 'unverified', bio: 'Test bio' });
+
+      // OTP is single-use and cannot be replayed
+      await http
+        .post('/v1/auth/register/verify')
+        .send({ email, code: otpJob.verificationCode })
+        .expect(401);
       const loggedIn = await http
         .post('/v1/auth/login')
         .send({
@@ -405,17 +475,14 @@ describe('Core App (e2e)', () => {
     });
 
     const registerProvider = async (name: string) => {
-      const reg = await http
-        .post('/v1/auth/register/provider')
-        .send({
-          fullName: name,
-          email: `${randomUUID()}@example.com`,
-          phone: randomUUID().slice(0, 18),
-          city: 'Damascus',
-          password: 'StrongTestPass123!',
-          bio: `${name} bio`,
-        })
-        .expect(201);
+      const reg = await registerAndVerify('provider', {
+        fullName: name,
+        email: `${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        password: 'StrongTestPass123!',
+        bio: `${name} bio`,
+      });
       return {
         id: reg.body.user.id as string,
         token: reg.body.accessToken as string,
@@ -590,16 +657,13 @@ describe('Core App (e2e)', () => {
       iconName: 'package',
       isActive: true,
     });
-    const clientReg = await http
-      .post('/v1/auth/register/client')
-      .send({
-        fullName: 'Audit Client',
-        email: `${randomUUID()}@example.com`,
-        phone: randomUUID().slice(0, 18),
-        city: 'Damascus',
-        password: 'StrongTestPass123!',
-      })
-      .expect(201);
+    const clientReg = await registerAndVerify('client', {
+      fullName: 'Audit Client',
+      email: `${randomUUID()}@example.com`,
+      phone: randomUUID().slice(0, 18),
+      city: 'Damascus',
+      password: 'StrongTestPass123!',
+    });
     const postRes = await http
       .post('/v1/posts')
       .set('Authorization', `Bearer ${clientReg.body.accessToken}`)
@@ -664,16 +728,13 @@ describe('Core App (e2e)', () => {
       isActive: true,
     });
     const register = async (role: 'client' | 'provider') => {
-      const result = await http
-        .post(`/v1/auth/register/${role}`)
-        .send({
-          fullName: 'Test User',
-          city,
-          email: `${randomUUID()}@example.com`,
-          phone: randomUUID().slice(0, 18),
-          password: 'StrongTestPassword123!',
-        })
-        .expect(201);
+      const result = await registerAndVerify(role, {
+        fullName: 'Test User',
+        city,
+        email: `${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        password: 'StrongTestPassword123!',
+      });
       ids.push(result.body.user.id);
       return {
         id: result.body.user.id as string,

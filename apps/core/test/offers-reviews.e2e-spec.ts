@@ -118,18 +118,42 @@ describe('Offers & Reviews End-to-End (Core + Payments + Postgres + Redis)', () 
     return job;
   };
 
+  const registerViaOtp = async (
+    role: 'client' | 'provider',
+    payload: {
+      fullName: string;
+      email: string;
+      phone: string;
+      city: string;
+      password: string;
+      bio?: string;
+    },
+  ) => {
+    await coreHttp()
+      .post(`/v1/auth/register/${role}`)
+      .send(payload)
+      .expect(202);
+    const [otpJob] = await takeNotifications(
+      (job) =>
+        job.type === 'auth.email_verification' &&
+        job.recipientEmail === payload.email.trim().toLowerCase(),
+    );
+    expect(otpJob?.verificationCode).toMatch(/^\d{6}$/);
+    return coreHttp()
+      .post('/v1/auth/register/verify')
+      .send({ email: payload.email, code: otpJob.verificationCode })
+      .expect(201);
+  };
+
   const registerClient = async (label = 'Client') => {
     userSeq += 1;
-    const res = await coreHttp()
-      .post('/v1/auth/register/client')
-      .send({
-        fullName: `${label} ${userSeq}`,
-        email: `client-${userSeq}@absher-e2e.test`,
-        phone: `+96390${String(1000000 + userSeq)}`,
-        city: 'Damascus',
-        password: 'StrongTestPassword123!',
-      })
-      .expect(201);
+    const res = await registerViaOtp('client', {
+      fullName: `${label} ${userSeq}`,
+      email: `client-${userSeq}@absher-e2e.test`,
+      phone: `+96390${String(1000000 + userSeq)}`,
+      city: 'Damascus',
+      password: 'StrongTestPassword123!',
+    });
 
     return {
       user: res.body.user as { id: string; email: string; fullName: string },
@@ -139,17 +163,14 @@ describe('Offers & Reviews End-to-End (Core + Payments + Postgres + Redis)', () 
 
   const registerVerifiedProvider = async (label = 'Provider') => {
     userSeq += 1;
-    const res = await coreHttp()
-      .post('/v1/auth/register/provider')
-      .send({
-        fullName: `${label} ${userSeq}`,
-        email: `provider-${userSeq}@absher-e2e.test`,
-        phone: `+96395${String(1000000 + userSeq)}`,
-        city: 'Damascus',
-        password: 'StrongTestPassword123!',
-        bio: 'Experienced technician',
-      })
-      .expect(201);
+    const res = await registerViaOtp('provider', {
+      fullName: `${label} ${userSeq}`,
+      email: `provider-${userSeq}@absher-e2e.test`,
+      phone: `+96395${String(1000000 + userSeq)}`,
+      city: 'Damascus',
+      password: 'StrongTestPassword123!',
+      bio: 'Experienced technician',
+    });
 
     const token = res.body.accessToken as string;
     const providerId = res.body.user.id as string;

@@ -4,6 +4,8 @@ export type AuthThrottleBucket =
   | 'refresh'
   | 'login'
   | 'register'
+  | 'registerVerify'
+  | 'registerResend'
   | 'passwordForgot'
   | 'passwordVerify'
   | 'passwordReset';

@@ -7,9 +7,12 @@ import {
 } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import {
+  BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
@@ -18,7 +21,7 @@ import { compare, hash } from 'bcrypt';
 import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { DataSource } from 'typeorm';
-import { REDIS } from '@absher/common';
+import { REDIS, RateLimitExceededException } from '@absher/common';
 import { NOTIFICATIONS_QUEUE, type NotificationJob } from '@absher/contracts';
 import { jwtConfig } from '../config/jwt.config.js';
 import { ProvidersService } from '../providers/providers.service.js';
@@ -32,8 +35,11 @@ import {
   type LoginRequest,
   type RegisterClientRequest,
   type RegisterProviderRequest,
+  type RegistrationOtpResponse,
+  type ResendRegistrationCodeRequest,
   type ResetPasswordRequest,
   UserResponse,
+  type VerifyRegistrationRequest,
   type VerifyResetCodeRequest,
   type VerifyResetCodeResponse,
 } from './auth.dto.js';
@@ -44,6 +50,10 @@ const DUMMY_HASH =
 const DAY_MS = 86_400_000;
 const PASSWORD_RESET_TTL_SECONDS = 600;
 const PASSWORD_RESET_MAX_ATTEMPTS = 5;
+const REGISTRATION_OTP_TTL_SECONDS = 600;
+const REGISTRATION_OTP_MAX_ATTEMPTS = 5;
+const REGISTRATION_RESEND_COOLDOWN_SECONDS = 60;
+const REGISTRATION_MAX_RESENDS = 5;
 
 interface StoredResetOtp {
   hash: string;
@@ -51,16 +61,50 @@ interface StoredResetOtp {
   attempts: number;
 }
 
+interface PendingRegistration {
+  hash: string;
+  attempts: number;
+  resendCount: number;
+  lastSentAt: number;
+  registration: {
+    fullName: string;
+    email: string;
+    phone: string;
+    city: string;
+    role: 'client' | 'provider';
+    passwordHash: string;
+    bio: string | null;
+  };
+}
+
+function normalizeEmailAddress(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 function digest(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function registrationOtpKey(email: string): string {
+  return `auth:reg:otp:${digest(normalizeEmailAddress(email))}`;
+}
+
 function resetOtpKey(email: string): string {
-  return `auth:pwd_reset:otp:${digest(email)}`;
+  return `auth:pwd_reset:otp:${digest(normalizeEmailAddress(email))}`;
 }
 
 function resetTokenKey(token: string): string {
   return `auth:pwd_reset:token:${digest(token)}`;
+}
+
+function generateOtpCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
+}
+
+function hashesMatch(expectedHex: string, rawCode: string): boolean {
+  const expected = Buffer.from(expectedHex, 'hex');
+  const actual = Buffer.from(digest(rawCode), 'hex');
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
 @Injectable()
@@ -84,42 +128,223 @@ export class AuthService {
     return this.config.refreshTtlDays * DAY_MS;
   }
 
-  registerClient(dto: RegisterClientRequest) {
-    return this.register(dto, 'client');
+  registerClient(dto: RegisterClientRequest): Promise<RegistrationOtpResponse> {
+    return this.startRegistration(dto, 'client');
   }
 
-  registerProvider(dto: RegisterProviderRequest) {
-    return this.register(dto, 'provider');
+  registerProvider(
+    dto: RegisterProviderRequest,
+  ): Promise<RegistrationOtpResponse> {
+    return this.startRegistration(dto, 'provider');
   }
 
-  private async register(
+  /**
+   * Validates uniqueness, stages pending signup data (with bcrypt-hashed password)
+   * in Redis, and emails a 6-digit single-use verification OTP via BullMQ.
+   */
+  private async startRegistration(
     dto: RegisterProviderRequest,
     role: 'client' | 'provider',
-  ) {
+  ): Promise<RegistrationOtpResponse> {
+    const email = normalizeEmailAddress(dto.email);
+    const existingAccount = await this.users.findByEmailOrPhone(
+      email,
+      dto.phone,
+    );
+    if (existingAccount) {
+      throw new ConflictException({
+        code: 'ALREADY_EXISTS',
+        message: 'An account with this email or phone already exists',
+      });
+    }
+    if (Buffer.byteLength(dto.password, 'utf8') > 72) {
+      throw new BadRequestException('password must not exceed 72 UTF-8 bytes');
+    }
+
+    const key = registrationOtpKey(email);
+    const previousRaw = await this.redis.get(key);
+    let previousPending: PendingRegistration | null = null;
+    if (previousRaw) {
+      try {
+        previousPending = JSON.parse(previousRaw) as PendingRegistration;
+      } catch {
+        previousPending = null;
+      }
+    }
+    if (
+      previousPending &&
+      previousPending.resendCount >= REGISTRATION_MAX_RESENDS
+    ) {
+      throw new RateLimitExceededException(
+        await this.remainingTtlSeconds(key, REGISTRATION_OTP_TTL_SECONDS),
+      );
+    }
+
     const passwordHash = await hash(dto.password, 10);
+    const code = generateOtpCode();
+    const pending: PendingRegistration = {
+      hash: digest(code),
+      attempts: 0,
+      resendCount: previousPending ? previousPending.resendCount + 1 : 0,
+      lastSentAt: Date.now(),
+      registration: {
+        fullName: dto.fullName,
+        email,
+        phone: dto.phone,
+        city: dto.city,
+        role,
+        passwordHash,
+        bio: role === 'provider' ? (dto.bio ?? null) : null,
+      },
+    };
+    await this.redis.set(
+      key,
+      JSON.stringify(pending),
+      'EX',
+      REGISTRATION_OTP_TTL_SECONDS,
+    );
+
+    try {
+      await this.enqueueRegistrationOtp(email, dto.fullName, code);
+    } catch (error) {
+      if (previousRaw && previousPending) {
+        await this.redis
+          .set(key, previousRaw, 'EX', REGISTRATION_OTP_TTL_SECONDS)
+          .catch(() => undefined);
+      } else {
+        await this.redis.del(key).catch(() => undefined);
+      }
+      this.logger.error(
+        `Failed to enqueue registration verification email for ${email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new ServiceUnavailableException({
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Verification email service temporarily unavailable',
+      });
+    }
+
+    return {
+      email,
+      expiresInSeconds: REGISTRATION_OTP_TTL_SECONDS,
+      resendCooldownSeconds: REGISTRATION_RESEND_COOLDOWN_SECONDS,
+    };
+  }
+
+  /** Verifies the registration OTP and atomically creates the user account and session. */
+  async verifyRegistration(
+    dto: VerifyRegistrationRequest,
+  ): Promise<{ body: AuthResponse; token: string }> {
+    const email = normalizeEmailAddress(dto.email);
+    const pending = await this.consumeOtpRecord<PendingRegistration>(
+      registrationOtpKey(email),
+      dto.code,
+      REGISTRATION_OTP_MAX_ATTEMPTS,
+    );
+
     const session = this.createSession();
     return this.db.transaction(async (manager) => {
       const user = await this.users.createAccount(
         {
-          fullName: dto.fullName,
-          email: dto.email,
-          phone: dto.phone,
-          city: dto.city,
-          role,
-          passwordHash,
+          fullName: pending.registration.fullName,
+          email: pending.registration.email,
+          phone: pending.registration.phone,
+          city: pending.registration.city,
+          role: pending.registration.role,
+          passwordHash: pending.registration.passwordHash,
           ...session.fields,
         },
         manager,
       );
-      if (role === 'provider') {
+      if (pending.registration.role === 'provider') {
         await this.providers.createInitialProfile(
           user.id,
-          dto.bio ?? null,
+          pending.registration.bio,
           manager,
         );
       }
       return this.authResponse(user, session.token);
     });
+  }
+
+  /** Re-sends a fresh 6-digit OTP for an active pending registration after cooldown. */
+  async resendRegistrationCode(
+    dto: ResendRegistrationCodeRequest,
+  ): Promise<RegistrationOtpResponse> {
+    const email = normalizeEmailAddress(dto.email);
+    const key = registrationOtpKey(email);
+    const raw = await this.redis.get(key);
+    if (!raw) {
+      throw new UnauthorizedException(
+        'Registration verification has expired or does not exist',
+      );
+    }
+
+    let stored: PendingRegistration;
+    try {
+      stored = JSON.parse(raw) as PendingRegistration;
+    } catch {
+      await this.redis.del(key);
+      throw new UnauthorizedException(
+        'Registration verification has expired or does not exist',
+      );
+    }
+
+    const cooldownMs = REGISTRATION_RESEND_COOLDOWN_SECONDS * 1000;
+    const elapsedMs = Date.now() - stored.lastSentAt;
+    if (elapsedMs < cooldownMs) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((cooldownMs - elapsedMs) / 1000),
+      );
+      throw new RateLimitExceededException(retryAfterSeconds);
+    }
+    if (stored.resendCount >= REGISTRATION_MAX_RESENDS) {
+      throw new RateLimitExceededException(
+        await this.remainingTtlSeconds(key, REGISTRATION_OTP_TTL_SECONDS),
+      );
+    }
+
+    const code = generateOtpCode();
+    const updated: PendingRegistration = {
+      ...stored,
+      hash: digest(code),
+      attempts: 0,
+      resendCount: stored.resendCount + 1,
+      lastSentAt: Date.now(),
+    };
+    await this.redis.set(
+      key,
+      JSON.stringify(updated),
+      'EX',
+      REGISTRATION_OTP_TTL_SECONDS,
+    );
+
+    try {
+      await this.enqueueRegistrationOtp(
+        email,
+        stored.registration.fullName,
+        code,
+      );
+    } catch (error) {
+      await this.redis
+        .set(key, raw, 'EX', REGISTRATION_OTP_TTL_SECONDS)
+        .catch(() => undefined);
+      this.logger.error(
+        `Failed to enqueue registration resend email for ${email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new ServiceUnavailableException({
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Verification email service temporarily unavailable',
+      });
+    }
+
+    return {
+      email,
+      expiresInSeconds: REGISTRATION_OTP_TTL_SECONDS,
+      resendCooldownSeconds: REGISTRATION_RESEND_COOLDOWN_SECONDS,
+    };
   }
 
   async login(dto: LoginRequest, clientIp?: string) {
@@ -181,10 +406,10 @@ export class AuthService {
    * Always returns without error for unknown/suspended emails to prevent enumeration.
    */
   async forgotPassword(dto: ForgotPasswordRequest): Promise<void> {
-    const user = await this.users.findByEmail(dto.email);
+    const user = await this.users.findByEmail(normalizeEmailAddress(dto.email));
     if (!user || user.isSuspended) return;
 
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const code = generateOtpCode();
     const payload: StoredResetOtp = {
       hash: digest(code),
       userId: user.id,
@@ -208,12 +433,7 @@ export class AuthService {
       expiresInMinutes: PASSWORD_RESET_TTL_SECONDS / 60,
     };
     try {
-      await this.notificationsQueue.add(job.type, job, {
-        jobId: `notify-${eventId}`,
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 1000 },
-        removeOnFail: false,
-      });
+      await this.enqueueNotificationJob(job);
     } catch (error) {
       this.logger.error(
         `Failed to enqueue ${job.type} notification (eventId=${eventId})`,
@@ -226,28 +446,77 @@ export class AuthService {
   async verifyResetCode(
     dto: VerifyResetCodeRequest,
   ): Promise<VerifyResetCodeResponse> {
+    const stored = await this.consumeOtpRecord<StoredResetOtp>(
+      resetOtpKey(dto.email),
+      dto.code,
+      PASSWORD_RESET_MAX_ATTEMPTS,
+    );
+
+    const resetToken = randomBytes(32).toString('base64url');
+    await this.redis.set(
+      resetTokenKey(resetToken),
+      stored.userId,
+      'EX',
+      PASSWORD_RESET_TTL_SECONDS,
+    );
+    return { resetToken };
+  }
+
+  private async enqueueRegistrationOtp(
+    email: string,
+    fullName: string,
+    code: string,
+  ): Promise<void> {
+    const eventId = randomUUID();
+    await this.enqueueNotificationJob({
+      eventId,
+      type: 'auth.email_verification',
+      recipientEmail: email,
+      recipientName: fullName,
+      verificationCode: code,
+      expiresInMinutes: REGISTRATION_OTP_TTL_SECONDS / 60,
+    });
+  }
+
+  private async enqueueNotificationJob(job: NotificationJob): Promise<void> {
+    await this.notificationsQueue.add(job.type, job, {
+      jobId: `notify-${job.eventId}`,
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 1000 },
+      removeOnFail: false,
+    });
+  }
+
+  private async remainingTtlSeconds(
+    key: string,
+    fallbackSeconds: number,
+  ): Promise<number> {
+    if (typeof this.redis.ttl !== 'function') return fallbackSeconds;
+    const ttl = await this.redis.ttl(key);
+    return ttl > 0 ? ttl : fallbackSeconds;
+  }
+
+  private async consumeOtpRecord<T extends { hash: string; attempts: number }>(
+    key: string,
+    code: string,
+    maxAttempts: number,
+  ): Promise<T> {
     const invalid = () =>
       new UnauthorizedException('Invalid or expired verification code');
-    const key = resetOtpKey(dto.email);
     const raw = await this.redis.get(key);
     if (!raw) throw invalid();
 
-    let stored: StoredResetOtp;
+    let stored: T;
     try {
-      stored = JSON.parse(raw) as StoredResetOtp;
+      stored = JSON.parse(raw) as T;
     } catch {
       await this.redis.del(key);
       throw invalid();
     }
 
-    const expected = Buffer.from(stored.hash, 'hex');
-    const actual = Buffer.from(digest(dto.code), 'hex');
-    const matches =
-      expected.length === actual.length && timingSafeEqual(expected, actual);
-
-    if (!matches) {
+    if (!hashesMatch(stored.hash, code)) {
       const nextAttempts = stored.attempts + 1;
-      if (nextAttempts >= PASSWORD_RESET_MAX_ATTEMPTS) {
+      if (nextAttempts >= maxAttempts) {
         await this.redis.del(key);
       } else {
         await this.redis.set(
@@ -261,15 +530,7 @@ export class AuthService {
 
     const consumed = await this.redis.del(key);
     if (!consumed) throw invalid();
-
-    const resetToken = randomBytes(32).toString('base64url');
-    await this.redis.set(
-      resetTokenKey(resetToken),
-      stored.userId,
-      'EX',
-      PASSWORD_RESET_TTL_SECONDS,
-    );
-    return { resetToken };
+    return stored;
   }
 
   /** Atomically consumes a reset token, updates the password, and revokes all refresh sessions. */

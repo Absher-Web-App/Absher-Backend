@@ -94,6 +94,21 @@ export const envValidationSchema = Joi.object({
     .min(1_000)
     .max(3_600_000)
     .default(DEFAULT_AUTH_THROTTLE.registerTtlMs),
+  AUTH_THROTTLE_REGISTER_VERIFY_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.registerVerifyLimit),
+  AUTH_THROTTLE_REGISTER_RESEND_LIMIT: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000)
+    .default(DEFAULT_AUTH_THROTTLE.registerResendLimit),
+  AUTH_THROTTLE_REGISTER_OTP_TTL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(DEFAULT_AUTH_THROTTLE.registerOtpTtlMs),
   AUTH_THROTTLE_PASSWORD_FORGOT_LIMIT: Joi.number()
     .integer()
     .min(1)

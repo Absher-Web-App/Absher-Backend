@@ -49,6 +49,27 @@ describe('renderNotificationEmail', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
 
+  it('renders the Absher-branded registration verification OTP template', () => {
+    const job: NotificationJob = {
+      eventId: 'evt-reg-1',
+      type: 'auth.email_verification',
+      recipientEmail: 'noura@gmail.com',
+      recipientName: 'Noura',
+      verificationCode: '739104',
+      expiresInMinutes: 10,
+    };
+
+    const html = renderNotificationEmail(job, {
+      title: 'Absher email verification code',
+      body: 'Plain fallback',
+    });
+
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('Verify Your Email');
+    expect(html).toContain('739104');
+    expect(html).toContain('Expires in 10 minutes');
+  });
+
   it('escapes quotes and ampersands cleanly', () => {
     expect(escapeHtml(`A & "B" 'C'`)).toBe('A &amp; &quot;B&quot; &#39;C&#39;');
   });

@@ -75,6 +75,36 @@ export class RegisterProviderRequest extends RegisterClientRequest {
   bio?: string | null;
 }
 
+export class RegistrationOtpResponse {
+  @ApiProperty({ format: 'email' })
+  email: string;
+
+  @ApiProperty({ example: 600 })
+  expiresInSeconds: number;
+
+  @ApiProperty({ example: 60 })
+  resendCooldownSeconds: number;
+}
+
+export class VerifyRegistrationRequest {
+  @ApiProperty({ format: 'email' })
+  @Transform(normalizeEmail)
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ example: '123456', minLength: 6, maxLength: 6 })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'code must be a 6-digit number' })
+  code: string;
+}
+
+export class ResendRegistrationCodeRequest {
+  @ApiProperty({ format: 'email' })
+  @Transform(normalizeEmail)
+  @IsEmail()
+  email: string;
+}
+
 export class LoginRequest {
   @ApiProperty({ format: 'email' })
   @Transform(normalizeEmail)

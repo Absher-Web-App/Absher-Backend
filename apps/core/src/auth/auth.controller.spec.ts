@@ -10,6 +10,10 @@ import { ExpiredRefreshTokenException } from './expired-refresh-token.exception.
 
 describe('AuthController refresh cookie ordering', () => {
   let app: INestApplication;
+  let registerClient: ReturnType<typeof vi.fn>;
+  let registerProvider: ReturnType<typeof vi.fn>;
+  let verifyRegistration: ReturnType<typeof vi.fn>;
+  let resendRegistrationCode: ReturnType<typeof vi.fn>;
   let refresh: ReturnType<typeof vi.fn>;
   let forgotPassword: ReturnType<typeof vi.fn>;
   let verifyResetCode: ReturnType<typeof vi.fn>;
@@ -17,6 +21,39 @@ describe('AuthController refresh cookie ordering', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    registerClient = vi.fn().mockResolvedValue({
+      email: 'client@example.com',
+      expiresInSeconds: 600,
+      resendCooldownSeconds: 60,
+    });
+    registerProvider = vi.fn().mockResolvedValue({
+      email: 'provider@example.com',
+      expiresInSeconds: 600,
+      resendCooldownSeconds: 60,
+    });
+    verifyRegistration = vi.fn().mockResolvedValue({
+      body: {
+        accessToken: 'access-new',
+        expiresIn: 900,
+        user: {
+          id: 'user-1',
+          fullName: 'New User',
+          email: 'client@example.com',
+          phone: '+963900000001',
+          role: 'client',
+          city: 'Damascus',
+          avatarUrl: null,
+          isSuspended: false,
+          createdAt: '2026-12-06T00:00:00.000Z',
+        },
+      },
+      token: 'refresh-tok-123',
+    });
+    resendRegistrationCode = vi.fn().mockResolvedValue({
+      email: 'client@example.com',
+      expiresInSeconds: 600,
+      resendCooldownSeconds: 60,
+    });
     refresh = vi.fn();
     forgotPassword = vi.fn().mockResolvedValue(undefined);
     verifyResetCode = vi
@@ -29,6 +66,10 @@ describe('AuthController refresh cookie ordering', () => {
         {
           provide: AuthService,
           useValue: {
+            registerClient,
+            registerProvider,
+            verifyRegistration,
+            resendRegistrationCode,
             refresh,
             refreshMaxAge: 60_000,
             forgotPassword,
@@ -127,5 +168,60 @@ describe('AuthController refresh cookie ordering', () => {
       resetToken: 'reset-tok-1234567890',
       password: 'NewPassword123!',
     });
+  });
+
+  it('returns 202 without session cookie on register, and issues session cookie on register/verify', async () => {
+    const http = request(app.getHttpServer());
+
+    const regRes = await http
+      .post('/v1/auth/register/client')
+      .send({
+        fullName: 'New User',
+        email: '  Client@Example.COM  ',
+        phone: '+963900000001',
+        city: 'Damascus',
+        password: 'StrongPassword123!',
+      })
+      .expect(202);
+    expect(regRes.headers['set-cookie']).toBeUndefined();
+    expect(regRes.body).toEqual({
+      email: 'client@example.com',
+      expiresInSeconds: 600,
+      resendCooldownSeconds: 60,
+    });
+    expect(registerClient).toHaveBeenCalledWith({
+      fullName: 'New User',
+      email: 'client@example.com',
+      phone: '+963900000001',
+      city: 'Damascus',
+      password: 'StrongPassword123!',
+    });
+
+    await http
+      .post('/v1/auth/register/verify')
+      .send({ email: 'Client@Example.COM', code: '12345' })
+      .expect(400);
+
+    const verifyRes = await http
+      .post('/v1/auth/register/verify')
+      .send({ email: '  Client@Example.COM ', code: '123456' })
+      .expect(201);
+    expect(verifyRegistration).toHaveBeenCalledWith({
+      email: 'client@example.com',
+      code: '123456',
+    });
+    expect(verifyRes.body.accessToken).toBe('access-new');
+    expect(verifyRes.headers['set-cookie'][0]).toContain(
+      'absher_refresh_token=refresh-tok-123;',
+    );
+
+    const resendRes = await http
+      .post('/v1/auth/register/resend')
+      .send({ email: '  Client@Example.COM ' })
+      .expect(202);
+    expect(resendRegistrationCode).toHaveBeenCalledWith({
+      email: 'client@example.com',
+    });
+    expect(resendRes.body.expiresInSeconds).toBe(600);
   });
 });

@@ -302,6 +302,16 @@ describe('BE-03: Auth shared-IP session restoration, sign-in, and abuse throttli
             limit: throttleCfg.registerLimit,
             ttl: throttleCfg.registerTtlMs,
           };
+        case 'registerVerify':
+          return {
+            limit: throttleCfg.registerVerifyLimit,
+            ttl: throttleCfg.registerOtpTtlMs,
+          };
+        case 'registerResend':
+          return {
+            limit: throttleCfg.registerResendLimit,
+            ttl: throttleCfg.registerOtpTtlMs,
+          };
         case 'passwordForgot':
           return {
             limit: throttleCfg.passwordForgotLimit,
@@ -523,6 +533,20 @@ describe('BE-03: Auth shared-IP session restoration, sign-in, and abuse throttli
       .send({ email: 'client@absher.sy' })
       .expect(503);
     expect(forgotRes.body.error.code).toBe('SERVICE_UNAVAILABLE');
+
+    const verifyRegRes = await http
+      .post('/v1/auth/register/verify')
+      .set('X-Forwarded-For', sharedIp)
+      .send({ email: 'client@absher.sy', code: '123456' })
+      .expect(503);
+    expect(verifyRegRes.body.error.code).toBe('SERVICE_UNAVAILABLE');
+
+    const resendRegRes = await http
+      .post('/v1/auth/register/resend')
+      .set('X-Forwarded-For', sharedIp)
+      .send({ email: 'client@absher.sy' })
+      .expect(503);
+    expect(resendRegRes.body.error.code).toBe('SERVICE_UNAVAILABLE');
 
     // Refresh fails open so active sessions are not broken by a brief Redis blip
     await http

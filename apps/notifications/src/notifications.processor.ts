@@ -54,6 +54,14 @@ function messageFor(job: NotificationJob): Message {
         title: 'Absher password reset code',
         body: `Hello ${job.recipientName || 'there'},\n\nYour Absher password reset verification code is: ${job.resetCode}\n\nThis code expires in ${job.expiresInMinutes ?? 10} minutes. If you did not request a password reset, you can safely ignore this email.`,
       };
+    case 'auth.email_verification':
+      if (!job.verificationCode || !/^\d{6}$/.test(job.verificationCode)) {
+        throw new UnrecoverableError('Invalid email verification code');
+      }
+      return {
+        title: 'Absher email verification code',
+        body: `Hello ${job.recipientName || 'there'},\n\nYour Absher email verification code is: ${job.verificationCode}\n\nThis code expires in ${job.expiresInMinutes ?? 10} minutes. If you did not create an Absher account, you can safely ignore this email.`,
+      };
     case 'chat.message_received': {
       const sender = job.senderName?.trim() || 'Your counterparty';
       return {
@@ -85,8 +93,14 @@ export class NotificationsProcessor extends WorkerHost {
 
   async process(job: Job<NotificationJob>): Promise<void> {
     const message = messageFor(job.data);
+    const isOtpEmail =
+      job.data.type === 'auth.password_reset' ||
+      job.data.type === 'auth.email_verification';
     // OTP codes are ephemeral and must not be stored in the bell notification inbox.
-    if (job.data.type !== 'auth.password_reset') {
+    if (!isOtpEmail) {
+      if (!job.data.recipientUserId) {
+        throw new UnrecoverableError('Missing notification recipient user id');
+      }
       const inserted = await this.notifications.record(job.data, message);
       if (inserted) {
         this.realtimeEmitter.emitNotification(

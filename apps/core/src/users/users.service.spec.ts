@@ -16,6 +16,7 @@ function mocks() {
   return {
     query,
     update: vi.fn().mockResolvedValue({ affected: 1 }),
+    findOne: vi.fn(),
     findOneBy: vi.fn(),
     createQueryBuilder: vi.fn(() => query),
   };
@@ -143,5 +144,16 @@ describe('UsersService', () => {
     expect(manager.getRepository).toHaveBeenCalledWith(User);
     expect(transactionalRepo.save).toHaveBeenCalledWith(input);
     expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('looks up existing accounts by email or phone', async () => {
+    const existing = { id: 'user-1', email: 'a@test.com' };
+    repo.findOne.mockResolvedValue(existing);
+    await expect(
+      service.findByEmailOrPhone('a@test.com', '+963900000001'),
+    ).resolves.toEqual(existing);
+    expect(repo.findOne).toHaveBeenCalledWith({
+      where: [{ email: 'a@test.com' }, { phone: '+963900000001' }],
+    });
   });
 });
