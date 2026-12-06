@@ -8,12 +8,15 @@ vi.mock('node:fs/promises', () => ({ open: vi.fn(), realpath: vi.fn() }));
 
 describe('Private document descriptor lifecycle (mocked filesystem)', () => {
   const root = resolve('test-verifications');
-  const providers = { getVerificationDocumentKey: vi.fn() };
+  const providers = { getVerificationDocumentInfo: vi.fn() };
   let service: AdminService;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    providers.getVerificationDocumentKey.mockResolvedValue('sample.png');
+    providers.getVerificationDocumentInfo.mockResolvedValue({
+      key: 'sample.png',
+      submissionId: '44444444-4444-4444-8444-444444444401',
+    });
     vi.mocked(realpath)
       .mockResolvedValueOnce(root)
       .mockResolvedValueOnce(resolve(root, 'sample.png'));

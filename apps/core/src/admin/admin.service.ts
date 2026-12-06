@@ -83,6 +83,8 @@ function toVerificationItem(
     bio,
     verificationStatus,
     hasIdDocument,
+    submissionId,
+    submittedAt,
     verificationRejectionReason,
     updatedAt,
   } = item;
@@ -95,6 +97,8 @@ function toVerificationItem(
     bio,
     verificationStatus,
     hasIdDocument,
+    submissionId,
+    submittedAt,
     verificationRejectionReason,
     updatedAt,
   };
@@ -275,6 +279,7 @@ export class AdminService {
   ): Promise<PaginatedProviderVerificationsDto> {
     const result = await this.providers.listVerifications({
       status: query.status,
+      sort: query.sort,
       page: query.page,
       limit: query.limit,
     });
@@ -288,11 +293,21 @@ export class AdminService {
 
   async getVerificationDocument(
     userId: string,
+    expectedSubmissionId?: string,
   ): Promise<{ file: StreamableFile; contentType: string }> {
-    const fileKey = await this.providers.getVerificationDocumentKey(userId);
-    if (!fileKey)
-      throw new NotFoundException('Verification document not found');
+    const doc = await this.providers.getVerificationDocumentInfo(userId);
+    if (!doc) throw new NotFoundException('Verification document not found');
+    if (
+      expectedSubmissionId !== undefined &&
+      doc.submissionId !== expectedSubmissionId
+    ) {
+      throw new ConflictException({
+        code: 'VERIFICATION_DOCUMENT_STALE',
+        message: 'Verification document has changed; refresh before reviewing',
+      });
+    }
 
+    const fileKey = doc.key;
     const safeName = basename(fileKey);
     if (
       safeName !== fileKey ||
@@ -344,6 +359,7 @@ export class AdminService {
   async reviewVerification(
     userId: string,
     dto: ReviewVerificationDto,
+    adminId?: string,
   ): Promise<ProviderVerificationItemDto> {
     const reason = dto.reason?.trim();
     if (dto.status === 'rejected' && (!reason || reason.length < 3)) {
@@ -351,19 +367,20 @@ export class AdminService {
         'A rejection reason of at least 3 characters is required',
       );
     }
-    if (dto.status === 'verified') {
-      const profile = await this.providers.findByUserId(userId);
-      if (!profile) throw new NotFoundException('Provider not found');
-      if (!profile.idDocumentUrl) {
-        throw new ConflictException('An uploaded ID document is required');
-      }
-    }
 
     const updated = await this.providers.setVerificationResult(
       userId,
       dto.status,
       dto.status === 'rejected' ? reason : undefined,
+      dto.submissionId,
     );
+    this.logger.log({
+      event: 'admin.verification_reviewed',
+      adminId: adminId ?? null,
+      targetUserId: userId,
+      submissionId: dto.submissionId,
+      status: dto.status,
+    });
     return toVerificationItem(updated);
   }
 
