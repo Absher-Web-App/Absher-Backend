@@ -238,6 +238,29 @@ export function renderNotificationEmail(
       });
     }
 
+    case 'auth.email_verification': {
+      const expires = job.expiresInMinutes ?? 10;
+      return renderEmailShell({
+        preheader: `Your Absher email verification code is ${job.verificationCode}`,
+        badge: 'Verify Your Email',
+        badgeTone: 'success',
+        title: message.title,
+        greeting,
+        paragraphs: [
+          'Welcome to Absher! Enter the 6-digit verification code below to confirm your email address and activate your account.',
+        ],
+        highlightBox: {
+          label: 'Verification Code',
+          value: job.verificationCode ?? '',
+          sublabel: `Expires in ${expires} minutes · Never share this code with anyone`,
+          tone: 'navy',
+          isCode: true,
+        },
+        footerNote:
+          'If you did not sign up for Absher, you can safely ignore this email.',
+      });
+    }
+
     case 'offer.created':
       return renderEmailShell({
         preheader: message.body,

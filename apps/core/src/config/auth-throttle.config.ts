@@ -13,6 +13,9 @@ export const DEFAULT_AUTH_THROTTLE = {
   loginFailureEmailLimit: 10,
   registerLimit: 10,
   registerTtlMs: 60_000,
+  registerVerifyLimit: 15,
+  registerResendLimit: 5,
+  registerOtpTtlMs: 60_000,
   passwordForgotLimit: 5,
   passwordVerifyLimit: 5,
   passwordResetLimit: 10,
@@ -74,6 +77,18 @@ export const authThrottleConfig = registerAs('authThrottle', () => ({
   registerTtlMs: positiveInt(
     'AUTH_THROTTLE_REGISTER_TTL_MS',
     DEFAULT_AUTH_THROTTLE.registerTtlMs,
+  ),
+  registerVerifyLimit: positiveInt(
+    'AUTH_THROTTLE_REGISTER_VERIFY_LIMIT',
+    DEFAULT_AUTH_THROTTLE.registerVerifyLimit,
+  ),
+  registerResendLimit: positiveInt(
+    'AUTH_THROTTLE_REGISTER_RESEND_LIMIT',
+    DEFAULT_AUTH_THROTTLE.registerResendLimit,
+  ),
+  registerOtpTtlMs: positiveInt(
+    'AUTH_THROTTLE_REGISTER_OTP_TTL_MS',
+    DEFAULT_AUTH_THROTTLE.registerOtpTtlMs,
   ),
   passwordForgotLimit: positiveInt(
     'AUTH_THROTTLE_PASSWORD_FORGOT_LIMIT',

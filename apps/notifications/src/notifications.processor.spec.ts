@@ -19,7 +19,7 @@ function makeRecordedRow(data: NotificationJob) {
   return {
     id: 'notif-1',
     eventId: data.eventId,
-    userId: data.recipientUserId,
+    userId: data.recipientUserId ?? 'test-user',
     type: data.type,
     title: 'New offer received',
     body: 'You received a new offer of 65 SYP on your request.',
@@ -174,6 +174,42 @@ describe('NotificationsProcessor', () => {
           recipientUserId: 'test-user',
           recipientEmail: 'person@example.com',
           recipientName: 'Test Person',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(record).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('emails registration verification OTPs without persisting them to the bell inbox', async () => {
+    await processor.process(
+      job({
+        eventId: 'reg-otp-1',
+        type: 'auth.email_verification',
+        recipientEmail: 'newuser@example.com',
+        recipientName: 'New User',
+        verificationCode: '739104',
+        expiresInMinutes: 10,
+      }),
+    );
+    expect(record).not.toHaveBeenCalled();
+    expect(emitNotification).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith(
+      'newuser@example.com',
+      'Absher email verification code',
+      expect.stringContaining('739104'),
+      expect.stringContaining('739104'),
+    );
+  });
+
+  it('rejects registration verification jobs missing a valid 6-digit code', async () => {
+    await expect(
+      processor.process(
+        job({
+          eventId: 'reg-otp-bad',
+          type: 'auth.email_verification',
+          recipientEmail: 'newuser@example.com',
+          recipientName: 'New User',
         }),
       ),
     ).rejects.toBeInstanceOf(UnrecoverableError);

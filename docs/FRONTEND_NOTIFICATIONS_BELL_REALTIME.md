@@ -21,7 +21,7 @@ Domain action (offer / job / verification / unread chat message)
 1. **One Shared Socket.IO Connection:** Do **not** create a separate Socket.IO client for notifications. Mount a single shared `RealtimeProvider` (see [FRONTEND_CHAT_REALTIME.md](./FRONTEND_CHAT_REALTIME.md#41-shared-realtime-layer-srcfeaturesrealtime)) that connects once to `/realtime` and dispatches both `chat:*` and `notification:new` events into React Query.
 2. **At-Most-Once Live Push (No Duplicate Emits on Retry):** The backend inserts with `ON CONFLICT (event_id) DO NOTHING RETURNING *` and emits `notification:new` **only** when a brand-new row is created — never on BullMQ SMTP retries.
 3. **Persistence Over Ephemerality:** Redis Pub/Sub does **not** buffer events while a user is offline. Every bell notification is persisted in `notifications_db` *before* emitting, so missed notifications are always recovered via `GET /v1/notifications` on initial load and on socket reconnect.
-4. **No OTP Leaks:** `auth.password_reset` OTP emails are never stored in the bell inbox and never emitted over Socket.IO.
+4. **No OTP Leaks:** `auth.password_reset` and `auth.email_verification` OTP emails are never stored in the bell inbox and never emitted over Socket.IO.
 5. **Read Mutations Are REST-Only:** `PATCH /v1/notifications/:id/read` and `POST /v1/notifications/read-all` do **not** emit a Socket.IO event back. Use React Query cache updates on mutation success (and refetch on window focus / reconnect to keep multi-tab read state aligned).
 
 ---

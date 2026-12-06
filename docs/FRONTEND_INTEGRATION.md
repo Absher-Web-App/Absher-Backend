@@ -91,9 +91,13 @@ If your frontend runs on another port (e.g. `http://localhost:4200` or `5174`), 
 ## 3. Authentication, Refresh Cookies & Rate Limits
 
 ### How Sessions Work
-1. **Register or Login** (`POST /v1/auth/login`, `/register/client`, `/register/provider`):
-   - Returns JSON: `{ accessToken, expiresIn, user }` (`expiresIn` is seconds, default `900` = 15 minutes).
-   - Also sets an **`HttpOnly` cookie** named `absher_refresh_token` (`SameSite=Lax`, `Path=/v1/auth`, `HttpOnly=true`, `Secure` in production).
+1. **Register or Login**:
+   - **Registration (2-step email OTP):**
+     1. Submit `POST /v1/auth/register/client` or `/register/provider` → returns `202 Accepted` `{ email, expiresInSeconds, resendCooldownSeconds }` and emails a 6-digit OTP (no session yet).
+     2. Verify via `POST /v1/auth/register/verify` `{ email, code }` (or request a new code via `POST /v1/auth/register/resend` `{ email }` after 60s cooldown) → creates the account and returns `201 Created` `{ accessToken, expiresIn, user }` + refresh cookie.
+   - **Login** (`POST /v1/auth/login`):
+     - Returns JSON: `{ accessToken, expiresIn, user }` (`expiresIn` is seconds, default `900` = 15 minutes).
+     - Also sets an **`HttpOnly` cookie** named `absher_refresh_token` (`SameSite=Lax`, `Path=/v1/auth`, `HttpOnly=true`, `Secure` in production).
 2. **Authenticated Requests**:
    - Store `accessToken` in memory (recommended) and send it on every protected request:
      ```http
@@ -106,7 +110,7 @@ If your frontend runs on another port (e.g. `http://localhost:4200` or `5174`), 
    - **Important:** Do **not** retry refresh in an infinite loop — deduplicate concurrent `401` refreshes with a single in-flight promise. Auth endpoints use separate, env-configurable rate limits:
      - `POST /v1/auth/refresh`: **60 req / 60s per IP** (plus **5 req / 60s** per replayed stale cookie hash).
      - `POST /v1/auth/login`: **30 req / 60s per IP** for normal traffic, plus **failure-only** abuse limits over a 15-minute window (**5** wrong passwords per IP+email, **15** per IP, **10** per email). Valid logins do not trip credential-abuse limits for other users on the same IP.
-     - `POST /v1/auth/register/*`: **10 req / 60s per IP**; `POST /v1/auth/password/forgot` & `verify`: **5 req / 60s per IP**; `POST /v1/auth/password/reset`: **10 req / 60s per IP**; `POST /v1/auth/logout`: unthrottled.
+     - `POST /v1/auth/register/client` & `provider`: **10 req / 60s per IP**; `POST /v1/auth/register/verify`: **15 req / 60s per IP** (max 5 wrong attempts per OTP); `POST /v1/auth/register/resend`: **5 req / 60s per IP** (plus 60s per-email resend cooldown); `POST /v1/auth/password/forgot` & `verify`: **5 req / 60s per IP**; `POST /v1/auth/password/reset`: **10 req / 60s per IP**; `POST /v1/auth/logout`: unthrottled.
      - On `429 Too Many Requests`, the backend returns both an RFC `Retry-After` header (exposed via CORS `Access-Control-Expose-Headers`) and `error.retryAfterSeconds` in the JSON body.
 4. **Logout**:
    - Call `POST /v1/auth/logout` with both `Authorization: Bearer <accessToken>` and `credentials: 'include'`. Returns `204 No Content` and clears the cookie.
@@ -170,8 +174,10 @@ Every error from all 3 services follows **one exact JSON shape**:
 
 | Method | Path | Auth | Body / Notes | Response |
 | --- | --- | --- | --- | --- |
-| `POST` | `/v1/auth/register/client` | Public | `{ fullName, email, phone, city, password }` | `201` `{ accessToken, expiresIn, user }` + refresh cookie |
-| `POST` | `/v1/auth/register/provider` | Public | `{ fullName, email, phone, city, password, bio? }` | `201` `{ accessToken, expiresIn, user }` + refresh cookie |
+| `POST` | `/v1/auth/register/client` | Public | `{ fullName, email, phone, city, password }` (emails 6-digit OTP; `409` if email/phone taken) | `202` `{ email, expiresInSeconds, resendCooldownSeconds }` |
+| `POST` | `/v1/auth/register/provider` | Public | `{ fullName, email, phone, city, password, bio? }` (emails 6-digit OTP; `409` if email/phone taken) | `202` `{ email, expiresInSeconds, resendCooldownSeconds }` |
+| `POST` | `/v1/auth/register/verify` | Public | `{ email, code }` (6 digits, 10m TTL, max 5 attempts) | `201` `{ accessToken, expiresIn, user }` + refresh cookie |
+| `POST` | `/v1/auth/register/resend` | Public | `{ email }` (60s cooldown, max 5 resends) | `202` `{ email, expiresInSeconds, resendCooldownSeconds }` |
 | `POST` | `/v1/auth/login` | Public | `{ email, password }` | `200` `{ accessToken, expiresIn, user }` + refresh cookie |
 | `POST` | `/v1/auth/refresh` | Cookie (`absher_refresh_token`) | Empty body; requires `credentials: 'include'` | `200` `{ accessToken, expiresIn }` + rotated cookie |
 | `POST` | `/v1/auth/logout` | Bearer + Cookie | Empty body | `204 No Content` (clears cookie) |

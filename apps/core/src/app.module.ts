@@ -61,6 +61,16 @@ function resolveAuthThrottlePolicy(
         limit: authThrottle.registerLimit,
         ttl: authThrottle.registerTtlMs,
       };
+    case 'registerVerify':
+      return {
+        limit: authThrottle.registerVerifyLimit,
+        ttl: authThrottle.registerOtpTtlMs,
+      };
+    case 'registerResend':
+      return {
+        limit: authThrottle.registerResendLimit,
+        ttl: authThrottle.registerOtpTtlMs,
+      };
     case 'passwordForgot':
       return {
         limit: authThrottle.passwordForgotLimit,

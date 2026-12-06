@@ -6,12 +6,13 @@ export type NotificationEventType =
   | 'job.completed'
   | 'provider.verification_updated'
   | 'chat.message_received'
-  | 'auth.password_reset';
+  | 'auth.password_reset'
+  | 'auth.email_verification';
 
 export interface NotificationJob {
   eventId: string; // jobId = `notify-${eventId}` and UNIQUE(event_id) in notifications_db
   type: NotificationEventType;
-  recipientUserId: string;
+  recipientUserId?: string;
   recipientEmail: string;
   recipientName: string;
   postId?: string;
@@ -22,5 +23,6 @@ export interface NotificationJob {
   verificationStatus?: 'verified' | 'rejected';
   rejectionReason?: string;
   resetCode?: string;
+  verificationCode?: string;
   expiresInMinutes?: number;
 }

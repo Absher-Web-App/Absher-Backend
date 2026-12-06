@@ -68,6 +68,12 @@ export class UsersService {
     return this.usersRepo.findOneBy({ email });
   }
 
+  async findByEmailOrPhone(email: string, phone: string): Promise<User | null> {
+    return this.usersRepo.findOne({
+      where: [{ email }, { phone }],
+    });
+  }
+
   async findByRefreshTokenHash(refreshTokenHash: string): Promise<User | null> {
     return this.usersRepo.findOneBy({ refreshTokenHash });
   }

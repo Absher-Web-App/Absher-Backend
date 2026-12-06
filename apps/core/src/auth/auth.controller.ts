@@ -10,11 +10,12 @@ import {
 import type { ConfigType } from '@nestjs/config';
 import { jwtConfig } from '../config/jwt.config.js';
 import {
+  ApiAcceptedResponse,
   ApiBearerAuth,
   ApiCookieAuth,
+  ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
-  ApiCreatedResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -36,7 +37,10 @@ import {
   LoginRequest,
   RegisterClientRequest,
   RegisterProviderRequest,
+  RegistrationOtpResponse,
+  ResendRegistrationCodeRequest,
   ResetPasswordRequest,
+  VerifyRegistrationRequest,
   VerifyResetCodeRequest,
   VerifyResetCodeResponse,
 } from './auth.dto.js';
@@ -58,28 +62,60 @@ export class AuthController {
   @ThrottleFailClosed()
   @AuthThrottle('register')
   @Post('register/client')
+  @HttpCode(202)
   @ApiOperation({ operationId: 'registerClient' })
-  @ApiCreatedResponse({ type: AuthResponse })
+  @ApiAcceptedResponse({ type: RegistrationOtpResponse })
+  @ApiResponse({ status: 409, type: ErrorResponseDto })
   @ApiResponse({ status: 429, type: ErrorResponseDto })
   async registerClient(
     @Body() dto: RegisterClientRequest,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<AuthResponse> {
-    return this.sendSession(response, await this.auth.registerClient(dto));
+  ): Promise<RegistrationOtpResponse> {
+    return this.auth.registerClient(dto);
   }
 
   @Public()
   @ThrottleFailClosed()
   @AuthThrottle('register')
   @Post('register/provider')
+  @HttpCode(202)
   @ApiOperation({ operationId: 'registerProvider' })
-  @ApiCreatedResponse({ type: AuthResponse })
+  @ApiAcceptedResponse({ type: RegistrationOtpResponse })
+  @ApiResponse({ status: 409, type: ErrorResponseDto })
   @ApiResponse({ status: 429, type: ErrorResponseDto })
   async registerProvider(
     @Body() dto: RegisterProviderRequest,
+  ): Promise<RegistrationOtpResponse> {
+    return this.auth.registerProvider(dto);
+  }
+
+  @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('registerVerify')
+  @Post('register/verify')
+  @HttpCode(201)
+  @ApiOperation({ operationId: 'verifyRegistration' })
+  @ApiCreatedResponse({ type: AuthResponse })
+  @ApiResponse({ status: 409, type: ErrorResponseDto })
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
+  async verifyRegistration(
+    @Body() dto: VerifyRegistrationRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthResponse> {
-    return this.sendSession(response, await this.auth.registerProvider(dto));
+    return this.sendSession(response, await this.auth.verifyRegistration(dto));
+  }
+
+  @Public()
+  @ThrottleFailClosed()
+  @AuthThrottle('registerResend')
+  @Post('register/resend')
+  @HttpCode(202)
+  @ApiOperation({ operationId: 'resendRegistrationCode' })
+  @ApiAcceptedResponse({ type: RegistrationOtpResponse })
+  @ApiResponse({ status: 429, type: ErrorResponseDto })
+  async resendRegistrationCode(
+    @Body() dto: ResendRegistrationCodeRequest,
+  ): Promise<RegistrationOtpResponse> {
+    return this.auth.resendRegistrationCode(dto);
   }
 
   @Public()

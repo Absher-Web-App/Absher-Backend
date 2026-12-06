@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto';
 import { getQueueToken } from '@nestjs/bullmq';
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { REDIS } from '@absher/common';
+import { REDIS, RateLimitExceededException } from '@absher/common';
 import { NOTIFICATIONS_QUEUE } from '@absher/contracts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { jwtConfig } from '../config/jwt.config.js';
@@ -22,6 +26,7 @@ function mocks() {
     store,
     users: {
       findByEmail: vi.fn().mockResolvedValue(null),
+      findByEmailOrPhone: vi.fn().mockResolvedValue(null),
       findByRefreshTokenHash: vi.fn().mockResolvedValue({
         id: 'user-1',
         email: 'person@example.test',
@@ -54,6 +59,9 @@ function mocks() {
         const value = store.get(key) ?? null;
         store.delete(key);
         return value;
+      }),
+      ttl: vi.fn().mockImplementation(async (key: string) => {
+        return store.has(key) ? 600 : -2;
       }),
     },
     notificationsQueue: {
@@ -178,7 +186,7 @@ describe('AuthService', () => {
     expect(deps.users.clearExpiredRefreshSession).not.toHaveBeenCalled();
   });
 
-  it('passes the same transaction manager to both owning services during provider signup', async () => {
+  it('stages provider signup in Redis, emails OTP, and creates user + profile in one transaction on verify', async () => {
     const manager = {} as EntityManager;
     deps.db.transaction.mockImplementation(async (work) => work(manager));
     deps.users.createAccount.mockResolvedValue({
@@ -191,13 +199,42 @@ describe('AuthService', () => {
       createdAt: new Date(),
       isSuspended: false,
     });
-    await service.registerProvider({
+
+    const otpMeta = await service.registerProvider({
       fullName: 'Test Provider',
-      email: 'provider@example.test',
+      email: 'Provider@Example.TEST',
       phone: '+963900000001',
       city: 'Damascus',
       password: 'Password123!',
       bio: 'Test bio',
+    });
+
+    expect(otpMeta).toEqual({
+      email: 'provider@example.test',
+      expiresInSeconds: 600,
+      resendCooldownSeconds: 60,
+    });
+    expect(deps.users.createAccount).not.toHaveBeenCalled();
+    expect(deps.jwt.sign).not.toHaveBeenCalled();
+    expect(deps.notificationsQueue.add).toHaveBeenCalledTimes(1);
+    const queuedJob = deps.notificationsQueue.add.mock.calls[0][1];
+    expect(queuedJob.type).toBe('auth.email_verification');
+    expect(queuedJob.recipientEmail).toBe('provider@example.test');
+    expect(queuedJob.verificationCode).toMatch(/^\d{6}$/);
+
+    // Stored pending Redis payload must contain bcrypt hash, never plaintext password
+    const storedJson = Array.from(deps.store.values())[0]!;
+    expect(storedJson).not.toContain('Password123!');
+    expect(storedJson).toMatch(/\$2[ab]\$/);
+
+    const verified = await service.verifyRegistration({
+      email: 'provider@example.test',
+      code: queuedJob.verificationCode,
+    });
+
+    expect(verified.body.user).toMatchObject({
+      id: 'provider-1',
+      role: 'provider',
     });
     expect(deps.users.createAccount).toHaveBeenCalledWith(
       expect.objectContaining({ role: 'provider' }),
@@ -211,23 +248,138 @@ describe('AuthService', () => {
     expect(deps.users.createAccount).toHaveBeenCalledBefore(
       deps.providers.createInitialProfile,
     );
+
+    // OTP cannot be reused once verified
+    await expect(
+      service.verifyRegistration({
+        email: 'provider@example.test',
+        code: queuedJob.verificationCode,
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('propagates profile creation failure through the signup transaction', async () => {
+  it('propagates profile creation failure through the verify signup transaction', async () => {
     deps.db.transaction.mockImplementation(async (work) => work({}));
     deps.users.createAccount.mockResolvedValue({ id: 'provider-1' });
     const error = new Error('Profile insert failed');
     deps.providers.createInitialProfile.mockRejectedValue(error);
+
+    await service.registerProvider({
+      fullName: 'Test Provider',
+      email: 'provider@example.test',
+      phone: '+963900000001',
+      city: 'Damascus',
+      password: 'Password123!',
+    });
+    const code = deps.notificationsQueue.add.mock.calls[0][1].verificationCode;
+
     await expect(
-      service.registerProvider({
-        fullName: 'Test Provider',
-        email: 'provider@example.test',
-        phone: '+963900000001',
+      service.verifyRegistration({ email: 'provider@example.test', code }),
+    ).rejects.toBe(error);
+    expect(deps.jwt.sign).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate email or phone during registration before staging OTP', async () => {
+    deps.users.findByEmailOrPhone.mockResolvedValueOnce({
+      id: 'existing-user',
+      email: 'taken@example.test',
+    });
+
+    await expect(
+      service.registerClient({
+        fullName: 'Duplicate Client',
+        email: 'taken@example.test',
+        phone: '+963900000002',
         city: 'Damascus',
         password: 'Password123!',
       }),
-    ).rejects.toBe(error);
-    expect(deps.jwt.sign).not.toHaveBeenCalled();
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(deps.redis.set).not.toHaveBeenCalled();
+    expect(deps.notificationsQueue.add).not.toHaveBeenCalled();
+  });
+
+  it('cleans up pending signup in Redis and throws 503 if notification enqueue fails', async () => {
+    deps.notificationsQueue.add.mockRejectedValueOnce(new Error('Redis down'));
+
+    await expect(
+      service.registerClient({
+        fullName: 'Test Client',
+        email: 'client@example.test',
+        phone: '+963900000003',
+        city: 'Damascus',
+        password: 'Password123!',
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(deps.store.size).toBe(0);
+  });
+
+  it('locks out a registration OTP after 5 wrong verification attempts', async () => {
+    await service.registerClient({
+      fullName: 'Test Client',
+      email: 'client@example.test',
+      phone: '+963900000004',
+      city: 'Damascus',
+      password: 'Password123!',
+    });
+    const realCode =
+      deps.notificationsQueue.add.mock.calls[0][1].verificationCode;
+    const wrongCode = realCode === '000000' ? '999999' : '000000';
+
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        service.verifyRegistration({
+          email: 'client@example.test',
+          code: wrongCode,
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+
+    await expect(
+      service.verifyRegistration({
+        email: 'client@example.test',
+        code: realCode,
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('enforces resend cooldown, refreshes OTP after cooldown, and caps total resends', async () => {
+    await service.registerClient({
+      fullName: 'Test Client',
+      email: 'client@example.test',
+      phone: '+963900000005',
+      city: 'Damascus',
+      password: 'Password123!',
+    });
+
+    await expect(
+      service.resendRegistrationCode({ email: 'client@example.test' }),
+    ).rejects.toBeInstanceOf(RateLimitExceededException);
+
+    // Simulate elapsed cooldown by moving lastSentAt back 61 seconds
+    const [key] = Array.from(deps.store.keys());
+    for (let i = 0; i < 5; i++) {
+      const current = JSON.parse(deps.store.get(key!)!) as {
+        lastSentAt: number;
+      };
+      deps.store.set(
+        key!,
+        JSON.stringify({ ...current, lastSentAt: Date.now() - 61_000 }),
+      );
+      await service.resendRegistrationCode({ email: 'client@example.test' });
+    }
+    expect(deps.notificationsQueue.add).toHaveBeenCalledTimes(6);
+
+    // 6th resend exceeds max resends
+    const current = JSON.parse(deps.store.get(key!)!) as {
+      lastSentAt: number;
+    };
+    deps.store.set(
+      key!,
+      JSON.stringify({ ...current, lastSentAt: Date.now() - 61_000 }),
+    );
+    await expect(
+      service.resendRegistrationCode({ email: 'client@example.test' }),
+    ).rejects.toBeInstanceOf(RateLimitExceededException);
   });
 
   it('revokes the refresh session on logout through UsersService', async () => {
