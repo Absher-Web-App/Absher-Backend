@@ -673,6 +673,207 @@ describe('Core App (e2e)', () => {
     }
   });
 
+  it('handles idempotent POST /v1/posts replay, concurrent retries, payload conflicts, and client scoping', async () => {
+    const db = app.get(DataSource);
+    const http = request(app.getHttpServer());
+    const users = db.getRepository(User);
+    const posts = db.getRepository(JobPost);
+    const categories = db.getRepository(ServiceCategory);
+
+    const passwordHash = 'unused-test-hash';
+    const [clientA, clientB, provider] = await Promise.all([
+      users.save({
+        fullName: 'Client A',
+        email: `client-a-${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        role: 'client',
+        passwordHash,
+      }),
+      users.save({
+        fullName: 'Client B',
+        email: `client-b-${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        role: 'client',
+        passwordHash,
+      }),
+      users.save({
+        fullName: 'Provider Viewer',
+        email: `provider-v-${randomUUID()}@example.com`,
+        phone: randomUUID().slice(0, 18),
+        city: 'Damascus',
+        role: 'provider',
+        passwordHash,
+      }),
+    ]);
+
+    const category = await categories.save({
+      nameAr: 'اختبار',
+      nameEn: 'Idempotency Test',
+      slug: `idempotency-${randomUUID().slice(0, 8)}`,
+      iconName: 'wrench',
+    });
+
+    const jwt = new JwtService({ secret: process.env.JWT_SECRET });
+    const bearerFor = (u: User) =>
+      `Bearer ${jwt.sign({ sub: u.id, email: u.email, role: u.role })}`;
+    const bearerA = bearerFor(clientA);
+    const bearerB = bearerFor(clientB);
+    const bearerProvider = bearerFor(provider);
+
+    const sharedKey = randomUUID();
+    const basePayload = {
+      categoryId: category.id,
+      description: `Synthetic publish marker ${randomUUID()}`,
+      city: `City-${randomUUID().slice(0, 8)}`,
+      area: 'Mazzeh',
+      maxPrice: 150,
+      timingType: 'asap' as const,
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    };
+
+    // 1. CORS preflight allows Idempotency-Key header
+    const preflight = await http
+      .options('/v1/posts')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+      .set(
+        'Access-Control-Request-Headers',
+        'authorization,content-type,idempotency-key',
+      )
+      .expect(204);
+    expect(
+      String(preflight.headers['access-control-allow-headers']).toLowerCase(),
+    ).toContain('idempotency-key');
+
+    // 2. Invalid Idempotency-Key header fails with 400 VALIDATION_FAILED
+    for (const invalidKey of ['', '   ', 'x'.repeat(256)]) {
+      const invalidRes = await http
+        .post('/v1/posts')
+        .set('Authorization', bearerA)
+        .set('Idempotency-Key', invalidKey)
+        .send(basePayload)
+        .expect(400);
+      expect(invalidRes.body.error.code).toBe('VALIDATION_FAILED');
+    }
+
+    // 3. Lost-response retry resolves to the exact same post (201 then 200)
+    const first = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', sharedKey)
+      .send(basePayload)
+      .expect(201);
+    expect(first.headers.location).toBe(`/v1/posts/${first.body.id}`);
+
+    const replay = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', sharedKey)
+      .send(basePayload)
+      .expect(200);
+    expect(replay.headers.location).toBe(`/v1/posts/${first.body.id}`);
+    expect(replay.body.id).toBe(first.body.id);
+
+    expect(
+      await posts.count({ where: { description: basePayload.description } }),
+    ).toBe(1);
+
+    const feed = await http
+      .get('/v1/posts')
+      .set('Authorization', bearerProvider)
+      .query({ city: basePayload.city })
+      .expect(200);
+    expect(feed.body.data).toHaveLength(1);
+    expect(feed.body.data[0].id).toBe(first.body.id);
+
+    // 4. Payload mismatch with reused key fails with 409 Conflict
+    const conflict = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', sharedKey)
+      .send({ ...basePayload, maxPrice: 200 })
+      .expect(409);
+    expect(conflict.body.error.code).toBe('CONFLICT');
+    expect(
+      await posts.count({ where: { description: basePayload.description } }),
+    ).toBe(1);
+
+    // 5. Same key scoped to a different client creates a distinct post
+    const otherClientPost = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerB)
+      .set('Idempotency-Key', sharedKey)
+      .send(basePayload)
+      .expect(201);
+    expect(otherClientPost.body.id).not.toBe(first.body.id);
+
+    // 6. Intentional second publication by same client with a new key creates a second post
+    const intentionalSecond = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', randomUUID())
+      .send(basePayload)
+      .expect(201);
+    expect(intentionalSecond.body.id).not.toBe(first.body.id);
+
+    // 7. Concurrent retries converge to exactly 1 row and 1 post ID
+    const concurrentKey = randomUUID();
+    const concurrentPayload = {
+      ...basePayload,
+      description: `Concurrent marker ${randomUUID()}`,
+    };
+    const concurrentResponses = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        http
+          .post('/v1/posts')
+          .set('Authorization', bearerA)
+          .set('Idempotency-Key', concurrentKey)
+          .send(concurrentPayload),
+      ),
+    );
+    const statuses = concurrentResponses.map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 200, 200, 200, 201]);
+    const concurrentIds = new Set(
+      concurrentResponses.map((r) => r.body.id as string),
+    );
+    expect(concurrentIds.size).toBe(1);
+    expect(
+      await posts.count({
+        where: { description: concurrentPayload.description },
+      }),
+    ).toBe(1);
+
+    // 8. Slow retry after expiry & category deactivation still replays 200
+    const slowKey = randomUUID();
+    const shortPayload = {
+      ...basePayload,
+      description: `Short expiry marker ${randomUUID()}`,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    const shortCreated = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', slowKey)
+      .send(shortPayload)
+      .expect(201);
+
+    await posts.update(shortCreated.body.id, {
+      expiresAt: new Date(Date.now() - 1000),
+    });
+    await categories.update(category.id, { isActive: false });
+
+    const slowReplay = await http
+      .post('/v1/posts')
+      .set('Authorization', bearerA)
+      .set('Idempotency-Key', slowKey)
+      .send(shortPayload)
+      .expect(200);
+    expect(slowReplay.body.id).toBe(shortCreated.body.id);
+    expect(slowReplay.body.isExpired).toBe(true);
+  });
+
   describe('review regressions', () => {
     const bearer = (sub: string, role: 'client' | 'provider' | 'admin') =>
       `Bearer ${new JwtService({ secret: process.env.JWT_SECRET }).sign({
@@ -1250,6 +1451,13 @@ describe('Core App (e2e)', () => {
     const document = SwaggerModule.createDocument(app, config);
     expect(document.paths['/v1/posts']?.post).toMatchObject({
       operationId: 'createPost',
+      parameters: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Idempotency-Key',
+          in: 'header',
+          required: false,
+        }),
+      ]),
       requestBody: {
         content: {
           'application/json': {
@@ -1258,6 +1466,13 @@ describe('Core App (e2e)', () => {
         },
       },
       responses: {
+        '200': {
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/PostResponse' },
+            },
+          },
+        },
         '201': {
           content: {
             'application/json': {
