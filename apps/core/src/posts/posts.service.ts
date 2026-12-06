@@ -553,12 +553,10 @@ export class PostsService {
   }
 
   async complete(manager: EntityManager, postId: string): Promise<JobPost> {
-    return this.transition(
-      manager,
-      postId,
-      ['assigned', 'on_the_way', 'in_progress'],
-      { status: 'completed', completedAt: new Date() },
-    );
+    return this.transition(manager, postId, ['in_progress'], {
+      status: 'completed',
+      completedAt: new Date(),
+    });
   }
 
   async cancelIfOpen(manager: EntityManager, postId: string): Promise<JobPost> {

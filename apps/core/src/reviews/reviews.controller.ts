@@ -39,7 +39,7 @@ export class ReviewsController {
   @ApiOperation({
     operationId: 'completePost',
     summary:
-      'Complete job, submit 1-5 star public rating + optional Admin-only private note, and queue payment release',
+      'Complete in-progress job, submit 1-5 star public rating + optional Admin-only private note, and queue payment release',
   })
   @ApiOkResponse({ type: CompletePostResponseDto })
   @ApiResponse({ status: 400, type: ErrorResponseDto })

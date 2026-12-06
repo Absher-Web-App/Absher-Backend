@@ -126,7 +126,7 @@ Frontend talks to **one single base URL** via Nginx: **`http://localhost:8080/v1
 
 | Method | Path | `operationId` | BE Owner | Auth | Status | Purpose |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
-| `POST` | `/v1/posts/:id/complete` | `completePost` | **`BE-3`** | `client` | `200` | Allowed from `assigned`, `on_the_way`, or `in_progress`. Saves 1–5 star `REVIEWS`, updates provider `avgRating` & `completedJobsCount`, stores optional `privateNote` strictly in `ADMIN_NOTES`, re-hides phones/pin, and queues `release` (minus `PLATFORM_FEE_PERCENT`) + `job.completed` notification. |
+| `POST` | `/v1/posts/:id/complete` | `completePost` | **`BE-3`** | `client` | `200` | Allowed only when `status === 'in_progress'` (`409` otherwise). Saves 1–5 star `REVIEWS`, updates provider `avgRating` & `completedJobsCount`, stores optional `privateNote` strictly in `ADMIN_NOTES`, re-hides phones/pin, and queues `release` (minus `PLATFORM_FEE_PERCENT`) + `job.completed` notification. |
 
 ---
 

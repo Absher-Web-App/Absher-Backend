@@ -781,6 +781,31 @@ describe('Offers & Reviews End-to-End (Core + Payments + Postgres + Redis)', () 
       .set('Authorization', `Bearer ${client.token}`)
       .expect(200);
 
+    // Completing before provider departs or starts work must be rejected with 409
+    const earlyAssignedRes = await coreHttp()
+      .post(`/v1/posts/${post2.id}/complete`)
+      .set('Authorization', `Bearer ${client.token}`)
+      .send({ rating: 3 })
+      .expect(409);
+    expect(earlyAssignedRes.body.error.code).toBe('CONFLICT');
+
+    await coreHttp()
+      .post(`/v1/posts/${post2.id}/depart`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .expect(200);
+
+    const earlyOnTheWayRes = await coreHttp()
+      .post(`/v1/posts/${post2.id}/complete`)
+      .set('Authorization', `Bearer ${client.token}`)
+      .send({ rating: 3 })
+      .expect(409);
+    expect(earlyOnTheWayRes.body.error.code).toBe('CONFLICT');
+
+    await coreHttp()
+      .post(`/v1/posts/${post2.id}/start`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .expect(200);
+
     await coreHttp()
       .post(`/v1/posts/${post2.id}/complete`)
       .set('Authorization', `Bearer ${client.token}`)

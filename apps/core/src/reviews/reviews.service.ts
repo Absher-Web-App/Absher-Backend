@@ -29,7 +29,7 @@ import type {
 import { AdminNote } from './entities/admin-note.entity.js';
 import { Review } from './entities/review.entity.js';
 
-const COMPLETABLE_STATUSES = new Set(['assigned', 'on_the_way', 'in_progress']);
+const COMPLETABLE_STATUSES = new Set(['in_progress']);
 
 @Injectable()
 export class ReviewsService {
@@ -64,7 +64,7 @@ export class ReviewsService {
         }
         if (!COMPLETABLE_STATUSES.has(post.status)) {
           throw new ConflictException(
-            'Post cannot be completed in its current status',
+            'Post can only be completed once work is in progress',
           );
         }
 

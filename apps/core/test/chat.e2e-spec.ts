@@ -630,7 +630,16 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
       .expect(200);
     expect(adminMsgs.body.data).toHaveLength(3);
 
-    // Completing job locks chat to read-only and pushes chat:conversation:closed
+    // Completing job (after provider departs and starts work) locks chat to read-only and pushes chat:conversation:closed
+    await coreHttp()
+      .post(`/v1/posts/${postId}/depart`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .expect(200);
+    await coreHttp()
+      .post(`/v1/posts/${postId}/start`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .expect(200);
+
     const closedPromise = waitForEvent<{
       conversationId: string;
       status: string;
