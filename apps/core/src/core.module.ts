@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RedisModule } from '@absher/common';
+import { chatConfig } from './config/chat.config.js';
 import { databaseConfig } from './config/database.config.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { jwtConfig } from './config/jwt.config.js';
@@ -25,6 +26,7 @@ import { uploadConfig } from './config/upload.config.js';
         redisQueueConfig,
         redisPubsubConfig,
         uploadConfig,
+        chatConfig,
       ],
     }),
     RedisModule,

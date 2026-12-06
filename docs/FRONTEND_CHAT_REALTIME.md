@@ -23,8 +23,9 @@ Understanding these backend invariants avoids almost every UI bug:
    - Non-participants receive a uniform **`404 Conversation not found`** on conversation/message routes (never `403`).
    - `admin` accounts receive **`403 Forbidden`** on `/v1/conversations/*` and must use the dedicated read-only `/v1/admin/*` endpoints.
    - `counterparty` exposes **only** `{ id, fullName, avatarUrl }` — never phone numbers or emails.
-5. **Offline Bell Notification Fallback:**
-   - When a message is sent and the recipient has **no active socket** on `/realtime`, the backend enqueues a `chat.message_received` bell notification (with a 300s per-conversation cooldown, no email sent).
+5. **Unread Bell Notification Fallback (Offline & Away-From-Chat):**
+   - If the recipient has **no active socket** on `/realtime`, the backend enqueues a `chat.message_received` bell notification immediately (with a 300s per-conversation cooldown, no email sent).
+   - If the recipient **does** have an active socket (e.g. browsing another page), the backend schedules a 5-second unread check and enqueues `chat.message_received` if the message is still unread (`PATCH /v1/conversations/:id/read` was not called). Reading the conversation clears the per-conversation cooldown.
 
 ---
 

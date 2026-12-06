@@ -14,6 +14,8 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { configureApp, REDIS } from '@absher/common';
 import {
+  CHAT_UNREAD_NOTIFICATIONS_QUEUE,
+  type ChatUnreadCheckJob,
   NOTIFICATIONS_QUEUE,
   type NotificationJob,
   PAYMENT_SETTLEMENTS_QUEUE,
@@ -24,6 +26,7 @@ import {
 import { AppModule } from '../src/app.module.js';
 import { ServiceCategory } from '../src/categories/entities/service-category.entity.js';
 import { attachRedisIoAdapter } from '../src/chat/redis-io.adapter.js';
+import { chatConfig } from '../src/config/chat.config.js';
 import { redisPubsubConfig } from '../src/config/redis.config.js';
 import { uploadConfig } from '../src/config/upload.config.js';
 import { offersPaymentsConfig } from '../src/offers/offers-payments.config.js';
@@ -115,6 +118,12 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
   const settlementsQueue = () =>
     coreApp.get<Queue<SettlePaymentJob>>(
       getQueueToken(PAYMENT_SETTLEMENTS_QUEUE),
+      { strict: false },
+    );
+
+  const unreadNotificationsQueue = () =>
+    coreApp.get<Queue<ChatUnreadCheckJob>>(
+      getQueueToken(CHAT_UNREAD_NOTIFICATIONS_QUEUE),
       { strict: false },
     );
 
@@ -341,6 +350,11 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
         paymentsServiceUrl,
         internalApiKey: process.env.INTERNAL_API_KEY ?? '',
       })
+      .overrideProvider(chatConfig.KEY)
+      .useValue({
+        unreadNotifyDelayMs: 250,
+        cooldownSeconds: 300,
+      })
       .compile();
 
     coreApp = coreModule.createNestApplication();
@@ -391,6 +405,7 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
     await clearRedisTestKeys();
     await drainQueue(notificationsQueue());
     await drainQueue(settlementsQueue());
+    await drainQueue(unreadNotificationsQueue());
   });
 
   afterAll(async () => {
@@ -399,6 +414,7 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
     if (coreApp) {
       await drainQueue(notificationsQueue());
       await drainQueue(settlementsQueue());
+      await drainQueue(unreadNotificationsQueue());
     }
     if (redis) {
       await clearRedisTestKeys();
@@ -813,5 +829,84 @@ describe('Chat & Live Notifications End-to-End (Core + Payments + Notifications 
 
     await new Promise((r) => setTimeout(r, 150));
     expect(receivedNotifications).toHaveLength(1);
+  });
+
+  it('notifies an online recipient if they do not read the message in time, and suppresses notification when read', async () => {
+    const client = await registerClient('UnreadClient');
+    const provider = await registerVerifiedProvider('UnreadProvider');
+    const category = await seedCategory();
+
+    const clientSocket = trackSocket(
+      await connectRealtimeSocket(coreBaseUrl, client.token),
+    );
+    const providerSocket = trackSocket(
+      await connectRealtimeSocket(coreBaseUrl, provider.token),
+    );
+
+    const { postId } = await createPostAndAcceptOffer(
+      client.token,
+      provider.token,
+      category.id,
+    );
+
+    const convRes = await coreHttp()
+      .get(`/v1/conversations/by-post/${postId}`)
+      .set('Authorization', `Bearer ${client.token}`)
+      .expect(200);
+    const convId = convRes.body.id as string;
+
+    // Drain any earlier offer.accepted notification so we only assert chat notifications
+    await new Promise((r) => setTimeout(r, 250));
+    await notificationsDb.query(
+      'TRUNCATE TABLE notifications RESTART IDENTITY CASCADE',
+    );
+
+    // Case 1: Provider is online (socket connected on another page) and does NOT read -> receives chat.message_received
+    const unreadBellPromise = waitForEvent<{
+      id: string;
+      type: string;
+      title: string;
+      postId: string;
+    }>(providerSocket, REALTIME_EVENTS.NOTIFICATION_NEW);
+
+    await coreHttp()
+      .post(`/v1/conversations/${convId}/messages`)
+      .set('Authorization', `Bearer ${client.token}`)
+      .send({ body: 'hi, did you see this?' })
+      .expect(201);
+
+    const pushedUnread = await unreadBellPromise;
+    expect(pushedUnread).toMatchObject({
+      type: 'chat.message_received',
+      title: 'New chat message',
+      postId,
+    });
+
+    // Case 2: Provider opens chat and marks read -> clears cooldown, and subsequent message read quickly does NOT notify
+    await coreHttp()
+      .patch(`/v1/conversations/${convId}/read`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .expect(200);
+
+    const receivedAfterRead: unknown[] = [];
+    providerSocket.on(REALTIME_EVENTS.NOTIFICATION_NEW, (n) => {
+      receivedAfterRead.push(n);
+    });
+
+    await coreHttp()
+      .post(`/v1/conversations/${convId}/messages`)
+      .set('Authorization', `Bearer ${client.token}`)
+      .send({ body: 'quick follow up' })
+      .expect(201);
+
+    // Provider reads immediately within the 250ms grace period
+    await coreHttp()
+      .patch(`/v1/conversations/${convId}/read`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .expect(200);
+
+    await new Promise((r) => setTimeout(r, 450));
+    expect(receivedAfterRead).toHaveLength(0);
+    expect(clientSocket.connected).toBe(true);
   });
 });

@@ -2,6 +2,12 @@ export type ConversationStatus = 'active' | 'closed';
 
 export type ConversationClosedReason = 'completed' | 'cancelled';
 
+export interface ChatUnreadCheckJob {
+  conversationId: string;
+  messageId: string;
+  recipientId: string;
+}
+
 export const REALTIME_NAMESPACE = '/realtime';
 
 export const REALTIME_EVENTS = {
