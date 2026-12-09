@@ -528,4 +528,140 @@ describe('AuthService', () => {
     );
     expect(deps.rateLimit.consumeRefreshTokenReplay).not.toHaveBeenCalled();
   });
+
+  describe('DEMO_OTP_CODE mode', () => {
+    async function createDemoService(configOverride: {
+      isProduction: boolean;
+      demoOtpCode?: string;
+    }) {
+      const demoDeps = mocks();
+      const demoModule = await Test.createTestingModule({
+        providers: [
+          AuthService,
+          { provide: UsersService, useValue: demoDeps.users },
+          { provide: ProvidersService, useValue: demoDeps.providers },
+          { provide: JwtService, useValue: demoDeps.jwt },
+          { provide: DataSource, useValue: demoDeps.db },
+          {
+            provide: jwtConfig.KEY,
+            useValue: { refreshTtlDays: 7, ...configOverride },
+          },
+          { provide: REDIS, useValue: demoDeps.redis },
+          {
+            provide: getQueueToken(NOTIFICATIONS_QUEUE),
+            useValue: demoDeps.notificationsQueue,
+          },
+          { provide: AuthRateLimitService, useValue: demoDeps.rateLimit },
+        ],
+      }).compile();
+      return {
+        demoDeps,
+        demoModule,
+        demoService: demoModule.get(AuthService),
+      };
+    }
+
+    it('uses the fixed demo OTP for registration, still rejects wrong codes, and skips email enqueue', async () => {
+      const { demoDeps, demoModule, demoService } = await createDemoService({
+        isProduction: false,
+        demoOtpCode: '123456',
+      });
+      try {
+        const createdUser = {
+          id: 'user-demo-1',
+          fullName: 'Demo User',
+          email: 'demo@example.test',
+          phone: '+963900009999',
+          city: 'Damascus',
+          role: 'client' as const,
+          avatarUrl: null,
+          isSuspended: false,
+          createdAt: new Date(),
+        };
+        demoDeps.users.createAccount.mockResolvedValue(createdUser);
+        demoDeps.db.transaction.mockImplementation(
+          async (cb: (manager: EntityManager) => Promise<unknown>) =>
+            cb({} as EntityManager),
+        );
+
+        await demoService.registerClient({
+          fullName: 'Demo User',
+          email: 'demo@example.test',
+          phone: '+963900009999',
+          city: 'Damascus',
+          password: 'Password123!',
+        });
+
+        expect(demoDeps.notificationsQueue.add).not.toHaveBeenCalled();
+
+        await expect(
+          demoService.verifyRegistration({
+            email: 'demo@example.test',
+            code: '999999',
+          }),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+
+        const verified = await demoService.verifyRegistration({
+          email: 'demo@example.test',
+          code: '123456',
+        });
+        expect(verified.body.user.email).toBe('demo@example.test');
+      } finally {
+        await demoModule.close();
+      }
+    });
+
+    it('uses the fixed demo OTP for password reset and skips email enqueue', async () => {
+      const { demoDeps, demoModule, demoService } = await createDemoService({
+        isProduction: false,
+        demoOtpCode: '654321',
+      });
+      try {
+        demoDeps.users.findByEmail.mockResolvedValue({
+          id: 'user-1',
+          email: 'person@example.test',
+          fullName: 'Person Name',
+          isSuspended: false,
+        });
+
+        await demoService.forgotPassword({ email: 'person@example.test' });
+        expect(demoDeps.notificationsQueue.add).not.toHaveBeenCalled();
+
+        await expect(
+          demoService.verifyResetCode({
+            email: 'person@example.test',
+            code: '000000',
+          }),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+
+        const res = await demoService.verifyResetCode({
+          email: 'person@example.test',
+          code: '654321',
+        });
+        expect(res.resetToken).toBeTruthy();
+      } finally {
+        await demoModule.close();
+      }
+    });
+
+    it('ignores demoOtpCode when isProduction is true', async () => {
+      const { demoDeps, demoModule, demoService } = await createDemoService({
+        isProduction: true,
+        demoOtpCode: '123456',
+      });
+      try {
+        demoDeps.users.findByEmail.mockResolvedValue({
+          id: 'user-1',
+          email: 'person@example.test',
+          fullName: 'Person Name',
+          isSuspended: false,
+        });
+
+        await demoService.forgotPassword({ email: 'person@example.test' });
+        expect(demoDeps.notificationsQueue.add).toHaveBeenCalledTimes(1);
+      } finally {
+        await demoModule.close();
+      }
+    });
+  });
 });
