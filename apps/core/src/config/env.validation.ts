@@ -141,4 +141,19 @@ export const envValidationSchema = Joi.object({
     .max(300_000)
     .default(5000),
   SEED_DEFAULT_PASSWORD: Joi.string().min(12).optional(),
+  DEMO_OTP_CODE: Joi.string()
+    .allow('')
+    .optional()
+    .custom((value: string, helpers) => {
+      if (!value) return value;
+      const root = helpers.state.ancestors[0] as
+        { NODE_ENV?: string } | undefined;
+      if (root?.NODE_ENV === 'production') {
+        return helpers.error('any.invalid');
+      }
+      if (!/^\d{6}$/.test(value)) {
+        return helpers.error('string.pattern.base');
+      }
+      return value;
+    }),
 });

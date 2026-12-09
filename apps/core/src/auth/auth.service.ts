@@ -128,6 +128,15 @@ export class AuthService {
     return this.config.refreshTtlDays * DAY_MS;
   }
 
+  private get demoOtpCode(): string | undefined {
+    if (this.config.isProduction) return undefined;
+    return this.config.demoOtpCode;
+  }
+
+  private nextOtpCode(): string {
+    return this.demoOtpCode ?? generateOtpCode();
+  }
+
   registerClient(dto: RegisterClientRequest): Promise<RegistrationOtpResponse> {
     return this.startRegistration(dto, 'client');
   }
@@ -181,7 +190,7 @@ export class AuthService {
     }
 
     const passwordHash = await hash(dto.password, 10);
-    const code = generateOtpCode();
+    const code = this.nextOtpCode();
     const pending: PendingRegistration = {
       hash: digest(code),
       attempts: 0,
@@ -204,24 +213,26 @@ export class AuthService {
       REGISTRATION_OTP_TTL_SECONDS,
     );
 
-    try {
-      await this.enqueueRegistrationOtp(email, dto.fullName, code);
-    } catch (error) {
-      if (previousRaw && previousPending) {
-        await this.redis
-          .set(key, previousRaw, 'EX', REGISTRATION_OTP_TTL_SECONDS)
-          .catch(() => undefined);
-      } else {
-        await this.redis.del(key).catch(() => undefined);
+    if (!this.demoOtpCode) {
+      try {
+        await this.enqueueRegistrationOtp(email, dto.fullName, code);
+      } catch (error) {
+        if (previousRaw && previousPending) {
+          await this.redis
+            .set(key, previousRaw, 'EX', REGISTRATION_OTP_TTL_SECONDS)
+            .catch(() => undefined);
+        } else {
+          await this.redis.del(key).catch(() => undefined);
+        }
+        this.logger.error(
+          `Failed to enqueue registration verification email for ${email}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        throw new ServiceUnavailableException({
+          code: 'SERVICE_UNAVAILABLE',
+          message: 'Verification email service temporarily unavailable',
+        });
       }
-      this.logger.error(
-        `Failed to enqueue registration verification email for ${email}`,
-        error instanceof Error ? error.stack : String(error),
-      );
-      throw new ServiceUnavailableException({
-        code: 'SERVICE_UNAVAILABLE',
-        message: 'Verification email service temporarily unavailable',
-      });
     }
 
     return {
@@ -305,7 +316,7 @@ export class AuthService {
       );
     }
 
-    const code = generateOtpCode();
+    const code = this.nextOtpCode();
     const updated: PendingRegistration = {
       ...stored,
       hash: digest(code),
@@ -320,24 +331,26 @@ export class AuthService {
       REGISTRATION_OTP_TTL_SECONDS,
     );
 
-    try {
-      await this.enqueueRegistrationOtp(
-        email,
-        stored.registration.fullName,
-        code,
-      );
-    } catch (error) {
-      await this.redis
-        .set(key, raw, 'EX', REGISTRATION_OTP_TTL_SECONDS)
-        .catch(() => undefined);
-      this.logger.error(
-        `Failed to enqueue registration resend email for ${email}`,
-        error instanceof Error ? error.stack : String(error),
-      );
-      throw new ServiceUnavailableException({
-        code: 'SERVICE_UNAVAILABLE',
-        message: 'Verification email service temporarily unavailable',
-      });
+    if (!this.demoOtpCode) {
+      try {
+        await this.enqueueRegistrationOtp(
+          email,
+          stored.registration.fullName,
+          code,
+        );
+      } catch (error) {
+        await this.redis
+          .set(key, raw, 'EX', REGISTRATION_OTP_TTL_SECONDS)
+          .catch(() => undefined);
+        this.logger.error(
+          `Failed to enqueue registration resend email for ${email}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        throw new ServiceUnavailableException({
+          code: 'SERVICE_UNAVAILABLE',
+          message: 'Verification email service temporarily unavailable',
+        });
+      }
     }
 
     return {
@@ -409,7 +422,7 @@ export class AuthService {
     const user = await this.users.findByEmail(normalizeEmailAddress(dto.email));
     if (!user || user.isSuspended) return;
 
-    const code = generateOtpCode();
+    const code = this.nextOtpCode();
     const payload: StoredResetOtp = {
       hash: digest(code),
       userId: user.id,
@@ -421,6 +434,8 @@ export class AuthService {
       'EX',
       PASSWORD_RESET_TTL_SECONDS,
     );
+
+    if (this.demoOtpCode) return;
 
     const eventId = randomUUID();
     const job: NotificationJob = {
