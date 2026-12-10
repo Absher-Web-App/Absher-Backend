@@ -132,7 +132,23 @@ export const envValidationSchema = Joi.object({
   UPLOAD_DIR: Joi.string().default('./uploads/verifications'),
   PAYMENTS_SERVICE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
-    .default('http://localhost:3002'),
+    .allow('')
+    .optional(),
+  DEMO_SKIP_PAYMENT_HOLD: Joi.string()
+    .allow('')
+    .optional()
+    .custom((value: string, helpers) => {
+      if (!value) return value;
+      const root = helpers.state.ancestors[0] as
+        { NODE_ENV?: string } | undefined;
+      if (root?.NODE_ENV === 'production') {
+        return helpers.error('any.invalid');
+      }
+      if (value !== 'true' && value !== 'false') {
+        return helpers.error('any.only', { valids: ['true', 'false'] });
+      }
+      return value;
+    }),
   INTERNAL_API_KEY: Joi.string().min(16).required(),
   PLATFORM_FEE_PERCENT: Joi.number().min(0).max(100).default(10),
   CHAT_UNREAD_NOTIFY_DELAY_MS: Joi.number()

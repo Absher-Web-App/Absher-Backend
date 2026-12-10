@@ -776,6 +776,140 @@ describe('OffersService', () => {
       ).rejects.toThrow(ConflictException);
       expect(mockSettlementsQueue.add).not.toHaveBeenCalled();
     });
+
+    it('synthesizes a demo hold and skips payments fetch and Saga refund when skipPaymentHold is enabled outside production', async () => {
+      const demoModule = await Test.createTestingModule({
+        providers: [
+          OffersService,
+          { provide: getRepositoryToken(Offer), useValue: mockOffersRepo },
+          {
+            provide: getRepositoryToken(PostCancellation),
+            useValue: mockCancellationsRepo,
+          },
+          { provide: DataSource, useValue: mockDataSource },
+          { provide: PostsService, useValue: mockPostsService },
+          { provide: UsersService, useValue: mockUsersService },
+          { provide: ProvidersService, useValue: mockProvidersService },
+          { provide: ChatService, useValue: mockChatService },
+          {
+            provide: getQueueToken(PAYMENT_SETTLEMENTS_QUEUE),
+            useValue: mockSettlementsQueue,
+          },
+          {
+            provide: getQueueToken(NOTIFICATIONS_QUEUE),
+            useValue: mockNotificationsQueue,
+          },
+          {
+            provide: offersPaymentsConfig.KEY,
+            useValue: {
+              isProduction: false,
+              paymentsServiceUrl: 'http://localhost:3002',
+              internalApiKey: 'test-internal-api-key-value',
+              skipPaymentHold: true,
+            },
+          },
+        ],
+      }).compile();
+
+      try {
+        const demoService = demoModule.get(OffersService);
+        const openPost = makePost();
+        const assignedPost = makePost({
+          status: 'assigned',
+          assignedProviderId: providerViewer.sub,
+        });
+        const mappedPost = { id: postId, status: 'assigned' };
+
+        mockPostsService.findById.mockResolvedValue(openPost);
+        mockOffersRepo.findOne.mockResolvedValue(makeOffer());
+        mockProvidersService.isVerified.mockResolvedValue(true);
+        mockOffersRepo.update.mockResolvedValue({ affected: 1 });
+        mockOffersQb.execute.mockResolvedValue({ affected: 0 });
+        mockPostsService.markAssigned.mockResolvedValue(assignedPost);
+        mockPostsService.toPostResponseDto.mockReturnValue(mappedPost);
+
+        const result = await demoService.acceptOffer(
+          postId,
+          offerId,
+          clientViewer,
+        );
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(mockPostsService.markAssigned).toHaveBeenCalledWith(
+          mockManager,
+          postId,
+          providerViewer.sub,
+        );
+        expect(result).toEqual({
+          post: mappedPost,
+          acceptedOfferId: offerId,
+          paymentHoldId: expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+          ),
+          heldAmount: 65,
+        });
+
+        mockPostsService.markAssigned.mockRejectedValueOnce(
+          new Error('DB failure in demo mode'),
+        );
+        await expect(
+          demoService.acceptOffer(postId, offerId, clientViewer),
+        ).rejects.toThrow('DB failure in demo mode');
+        expect(mockSettlementsQueue.add).not.toHaveBeenCalled();
+      } finally {
+        await demoModule.close();
+      }
+    });
+
+    it('still calls payments fetch when isProduction is true even if skipPaymentHold is set', async () => {
+      const prodModule = await Test.createTestingModule({
+        providers: [
+          OffersService,
+          { provide: getRepositoryToken(Offer), useValue: mockOffersRepo },
+          {
+            provide: getRepositoryToken(PostCancellation),
+            useValue: mockCancellationsRepo,
+          },
+          { provide: DataSource, useValue: mockDataSource },
+          { provide: PostsService, useValue: mockPostsService },
+          { provide: UsersService, useValue: mockUsersService },
+          { provide: ProvidersService, useValue: mockProvidersService },
+          { provide: ChatService, useValue: mockChatService },
+          {
+            provide: getQueueToken(PAYMENT_SETTLEMENTS_QUEUE),
+            useValue: mockSettlementsQueue,
+          },
+          {
+            provide: getQueueToken(NOTIFICATIONS_QUEUE),
+            useValue: mockNotificationsQueue,
+          },
+          {
+            provide: offersPaymentsConfig.KEY,
+            useValue: {
+              isProduction: true,
+              paymentsServiceUrl: 'http://payments:3002',
+              internalApiKey: 'test-internal-api-key-value',
+              skipPaymentHold: true,
+            },
+          },
+        ],
+      }).compile();
+
+      try {
+        const prodService = prodModule.get(OffersService);
+        mockPostsService.findById.mockResolvedValue(makePost());
+        mockOffersRepo.findOne.mockResolvedValue(makeOffer());
+        mockProvidersService.isVerified.mockResolvedValue(true);
+        fetchMock.mockResolvedValue({ ok: false, status: 502 });
+
+        await expect(
+          prodService.acceptOffer(postId, offerId, clientViewer),
+        ).rejects.toThrow(BadGatewayException);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      } finally {
+        await prodModule.close();
+      }
+    });
   });
 
   describe('cancelAndReopenPost', () => {
