@@ -364,16 +364,28 @@ export class OffersService {
       );
     }
 
-    const hold = await this.requestPaymentHold(
-      {
-        postId: post.id,
-        offerId: offer.id,
-        clientId: post.clientId,
-        providerId: offer.providerId,
-        totalAmount: Number(offer.offeredPrice),
-      },
-      correlationId,
-    );
+    const skipPaymentHold =
+      this.paymentsCfg.skipPaymentHold === true &&
+      !this.paymentsCfg.isProduction;
+
+    const hold = skipPaymentHold
+      ? this.createDemoPaymentHold(
+          post.id,
+          offer.id,
+          post.clientId,
+          offer.providerId,
+          Number(offer.offeredPrice),
+        )
+      : await this.requestPaymentHold(
+          {
+            postId: post.id,
+            offerId: offer.id,
+            clientId: post.clientId,
+            providerId: offer.providerId,
+            totalAmount: Number(offer.offeredPrice),
+          },
+          correlationId,
+        );
 
     let acceptTxResult: {
       assignedPost: Awaited<ReturnType<PostsService['markAssigned']>>;
@@ -432,7 +444,9 @@ export class OffersService {
         return { assignedPost: assigned, conversation };
       });
     } catch (error) {
-      await this.compensateUnacceptedHold(offer.id, post.id);
+      if (!skipPaymentHold) {
+        await this.compensateUnacceptedHold(offer.id, post.id);
+      }
       throw error;
     }
 
@@ -658,6 +672,32 @@ export class OffersService {
 
   async countUnreadCancellations(): Promise<number> {
     return this.cancellationsRepo.count({ where: { adminStatus: 'unread' } });
+  }
+
+  private createDemoPaymentHold(
+    postId: string,
+    offerId: string,
+    clientId: string,
+    providerId: string,
+    totalAmount: number,
+  ): PaymentResponse {
+    this.logger.warn(
+      `Skipping external payment hold in non-production demo mode (postId=${postId}, offerId=${offerId})`,
+    );
+    return {
+      id: randomUUID(),
+      postId,
+      offerId,
+      clientId,
+      providerId,
+      totalAmount,
+      providerPayoutAmount: 0,
+      clientRefundAmount: 0,
+      platformFeeAmount: 0,
+      status: 'held',
+      heldAt: new Date().toISOString(),
+      settledAt: null,
+    };
   }
 
   private async requestPaymentHold(

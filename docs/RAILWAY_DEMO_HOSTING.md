@@ -67,3 +67,4 @@ This creates all tables and safely upserts the **5 service categories** and **4 
 - **`Production databases require verified TLS` / SSL error:** Make sure both `NODE_ENV=development` and `DATABASE_SSL=false` are set, then redeploy.
 - **Browser shows CORS error:** Check that `CORS_ORIGINS` matches the frontend URL **exactly** (correct `https://`, no trailing slash) and redeploy.
 - **OTP verification fails:** Make sure `DEMO_OTP_CODE=123456` (exact 6 digits) and `NODE_ENV=development` are set on `core`, and redeploy so the latest commit with `DEMO_OTP_CODE` support is live.
+- **Offer acceptance without a separate `payments` service:** In non-production (`NODE_ENV=development`), `core` automatically skips the external escrow hold call when `PAYMENTS_SERVICE_URL` is unset (or when `DEMO_SKIP_PAYMENT_HOLD=true`). Never set `DEMO_SKIP_PAYMENT_HOLD` in `NODE_ENV=production`.
